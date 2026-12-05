@@ -25,3 +25,4 @@ Site Türkçedir; tüm metin, commit mesajı ve rapor Türkçe yazılır. Yer ad
 - Ödemiş durağında ve yemek satırlarında Kültür Cafe "Adventure İzmir Üyesidir" rozetiyle gösterilir.
 - Perşembe buluşmaları iki haftada bir yapılır; ilki 2026-12-03, yer 288 Pub & Kitchen (Bayraklı).
 - Üyelerin kişisel ve acil durum bilgileri yalnızca yönetici içindir.
+- Ana sayfadaki "Grubun Tavsiyesi" (`TAV` / `tavHTML()` in `index.html`): sıradaki tur yokken (`PZDONE()`) gösterilir; Ege'de bir antik kent, yakınındaki lokantalar (site verisindeki `D.lunch` kayıtları) ve altında grubun blog yazısı. Yeni bir tur eklenince kendiliğinden gizlenir; o turdan sonra eski tavsiye kaldırılır ve yerine yenisi (farklı bir antik kent) yazılır.

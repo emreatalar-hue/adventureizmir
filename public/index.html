@@ -91,6 +91,9 @@ button,input,select{font:inherit;font-size:16px}
 .hbw{border:1px solid #f08c00;background:#fff4e6;color:#5c3c00;border-radius:14px;padding:12px 16px;margin:0 0 14px}.hbw.r{border-color:#c92a2a;background:#fff5f5;color:#7d1414}.hbw.ok{border-color:#2b8a3e;background:#ebfbee;color:#1b5e2c}.hbw.adm{border-color:var(--line);background:var(--bg2);color:var(--ink)}
 .hbw ul{margin:6px 0 0;padding-left:20px}.hbw li{margin:3px 0}.hbw a{color:inherit;font-weight:600}#acHb{margin-top:14px}#acHb:empty{display:none}
 .mot{border-top:1px dashed var(--line);padding-top:8px;margin-top:10px}.mot .kh{display:flex;justify-content:space-between;align-items:center;margin:0 0 4px}
+.tav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}@media(max-width:860px){.tav{grid-template-columns:1fr}}
+.tavc h3{font-size:22px;margin:8px 0 0}.tavl,.tavr{margin:10px 0 0;padding-left:18px;display:grid;gap:6px}.tavr{list-style:none;padding:0}.tavr li{display:grid;gap:2px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}.tavr span{font-size:13px;color:var(--mute)}
+.tavb{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.tavblog{margin-top:16px;max-width:none}.tavblog h3{font-size:24px;margin:8px 0 10px}.tavblog h4{margin:16px 0 4px;font-size:17px}.tavblog p{line-height:1.65;max-width:78ch}.tavblog ul{line-height:1.6}
 .lgf{display:grid;gap:10px;max-width:420px}.lgf label{display:grid;gap:4px;font-weight:600;font-size:14px}.lgf input{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg2);color:var(--ink)}.lgb{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .gsteps{margin:8px 0 10px;padding-left:22px;display:grid;gap:8px}.gsteps li{line-height:1.5}.gsteps b{display:inline}
 .maptag{position:absolute;left:14px;top:14px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14px;box-shadow:0 6px 18px rgba(0,0,0,.08)}
@@ -533,6 +536,10 @@ g.cv .cvbk,g.cv .cvbk *{pointer-events:auto;cursor:pointer}
   <div class="band"><div class="wrap">
     <h2>Sıradaki tur</h2>
     <div class="next" id="nextCard"></div>
+  </div></div>
+  <div class="band" id="tavB" hidden style="padding-top:0"><div class="wrap">
+    <h2>Grubun Tavsiyesi</h2>
+    <div id="tavsiye"></div>
   </div></div>
   <div class="band" style="padding-top:0"><div class="wrap">
     <h2>Ne yapıyoruz?</h2>
@@ -1531,6 +1538,30 @@ function pz2Hourly(){if(!LV||!LV.dh||SUN>3)return '';const A=PZ2.wx.map(w=>LV.dh
  for(let k=0;k<A[0][0].length;k++){let c=0;A.forEach(a=>{const sv=x=>x>=95?9:(x>=71&&x<=77)||x===85||x===86?8:(x>=61&&x<=67)||(x>=80&&x<=82)?6:x>=51?5:x>=45?4:x===3?3:x>=1?2:1;if(sv(a[0][k])>sv(c))c=a[0][k]});o[0].push(c);o[1].push(Math.min(...A.map(a=>a[1][k])));o[2].push(Math.max(...A.map(a=>a[2][k])));o[3].push(Math.max(...A.map(a=>a[3][k])));o[4].push(Math.max(...A.map(a=>a[4][k])))}
  return hourStrip(o,SUN,PZ2.d+' '+PZ2.m+' · 2. tur saatlik (Çiğli, Foça, Kozbeyli; en kötü değerler)')}
 const pz2W=()=>PZ2.prog.map(x=>[x[1],x[3][1],x[3][0]]);
+/*TAV*/
+/* ---------- Grubun Tavsiyesi: sıradaki tur yokken ana sayfada gösterilir; yeni tur eklenince gizlenir ---------- */
+const TAV={id:'priene-2026-12',rota:'b18',yer:'Priene Antik Kenti',il:'Güllübahçe, Söke · Aydın',gm:'https://www.google.com/maps/search/?api=1&query=Priene%20Antik%20Kenti&query_place_id=ChIJQ8Uy1W6ivhQRu-oq8O00CTI',site:'https://priene.soke.bel.tr/',
+ lok:['Günbatımı Restaurant (Güllübahçe)','Gelebec Cafe Restaurant','Gün Işığı Kahvaltı Evi','Mehmet Usta']};
+function tavHTML(){const r=R.find(x=>x.id===TAV.rota);const L=[...(D.lunch.Priene||[]),...(D.lunch['Söke']||[])];const lok=TAV.lok.map(n=>L.find(x=>x.n===n)).filter(Boolean);
+ return `<div class="tav"><div class="card tavc"><span class="tagl">🏛 Antik kent</span><h3>${esc(TAV.yer)}</h3><p class="mute" style="margin:2px 0 10px">${esc(TAV.il)} · İzmir'den en kısa yoldan yaklaşık 130 km</p>
+  <p>Mykale'nin, bugünkü Dilek Dağı'nın eteğine teraslar halinde kurulmuş bir İyon kenti. Sokakları birbirini dik kesen ızgara planı o kadar iyi korunmuş ki şehri bir mimari maket gibi okuyabiliyorsun. Efes'in kalabalığı yok; çam ağaçlarının arasında sessiz, rüzgârı serin bir ören yeri.</p>
+  <ul class="tavl"><li><b>Athena Polias Tapınağı</b> · ayakta kalan beş İon sütunu kentin simgesi</li><li><b>Tiyatro</b> · ön sıradaki mermer onur koltuklarıyla</li><li><b>Bouleuterion</b> · kentin meclis binası, sıra sıra oturma basamaklarıyla</li><li><b>Agora ve evler</b> · ızgara sokaklarda yürüyüp şehrin düzenini görmek</li></ul>
+  <p class="note" style="margin:8px 0 0">Müzekart geçerli. Kışın ören yeri gün batımından önce kapanır; ziyaret saatlerini gitmeden <a href="${TAV.site}" target="_blank" rel="noopener">resmi sitesinden</a> kontrol et.</p>
+  <div class="tavb"><a class="btn sm pri" href="${TAV.gm}" target="_blank" rel="noopener">Haritada aç</a>${r?`<a class="btn sm" href="#rota-${r.id}">Rotamız: ${esc(r.name)} · ${r.km} km</a>`:''}</div></div>
+ <div class="card tavc"><span class="tagl">🍽 Yakınında ne yenir?</span><h3>Güllübahçe ve Söke lokantaları</h3><p class="mute" style="margin:2px 0 10px">Ören yerinin hemen üstündeki eski köy Gelebeç ve Söke merkezi</p>
+  <ul class="tavr">${lok.map(x=>`<li><a href="${gmLink(x)}" target="_blank" rel="noopener"><b>${esc(x.n)}</b></a><span>★ ${Number(x.r).toFixed(1).replace('.',',')} · ${Number(x.c).toLocaleString('tr-TR')} yorum · ${esc(x.sunTxt||'')}</span></li>`).join('')}</ul>
+  <p style="margin:10px 0 0">Ören yerinden yukarı çıkan yol, terk edilmiş eski Rum köyü Gelebeç'e varır; Günbatımı ve Gelebec bu yamaçta, ovaya bakan mekânlar. Pazar günü açık olanları listeledik. Söke'ye dönüyorsan tescilli <b>tahinli Söke pidesini</b> tatmadan geçme.</p>
+  <p class="note" style="margin:8px 0 0">Puanlar ve Pazar saatleri Google Haritalar kayıtlarından; gitmeden telefonla teyit et.</p></div></div>
+ <article class="card tavblog"><span class="tagl">✍ Grubun yazısı</span><h3>Kışın Priene: İyon kıyısında sakin bir Pazar</h3>
+  <p>Aralık güneşi Ege'de alçaktan vurur; asfalt öğleye kadar soğuk kalır, ovalarda sabah sisi geç dağılır. Böyle günlerde uzun dağ geçitleri yerine denize yakın, alçak rakımlı bir rota seçmek hem lastik hem pilot için daha akıllıcadır. Priene tam da böyle bir hedef: İzmir'den kıyıyı izleyerek keyifli bir yarım günde varılan, kışın neredeyse bomboş bir antik kent.</p>
+  <h4>Rota</h4>
+  <p>Kulübün <a href="#rota-${TAV.rota}">Priene – Milet – Didim</a> rotası 09:00'da Forum Bornova'dan çıkar, Seferihisar ve Gümüldür üzerinden kıyıya iner. Gümüldür'de kahve molası verip Kuşadası'ndan Söke'ye geçeriz; Söke ovasının düzlüğünde yan rüzgâra hazırlıklı ol, özellikle yüklü çantalı motorlarda. Güllübahçe'ye 13:00 civarı varır, bir saat öğle yemeği yeriz. Öğleden sonra Milet'in dev tiyatrosuna ve Didim'deki Apollon Tapınağı'na uğrayıp Söke, Germencik ve Torbalı üzerinden 17:00'de Forum Bornova'ya döneriz. Toplam yaklaşık 385 km; her 100 km'de kısa bir mola var.</p>
+  <h4>Neden Priene?</h4>
+  <p>Kent bir zamanlar denize bakan bir limandı. Büyük Menderes'in yüzyıllar boyunca taşıdığı alüvyon kıyıyı kilometrelerce batıya itti ve Priene ovanın ortasında, dağa yaslanmış bir terasta kaldı. Bugün tapınak terasından baktığında gördüğün pamuk tarlaları, eskiden körfezin suları altındaydı. Athena Tapınağı'nı Halikarnas Mozolesi'nin mimarı Pytheos tasarladı; tapınağın Büyük İskender tarafından adandığını yazan taş bugün British Museum'da duruyor. Izgara planlı sokaklarda yürürken iki bin üç yüz yıl önceki bir mahallenin içinden geçtiğini hissediyorsun.</p>
+  <h4>Pilot notları</h4>
+  <ul><li>Ören yerine grupla girerken sıra bozma; motorları otoparkta düz zemine, yan yana park et.</li><li>Kış öğleden sonralarında hava erken kararır; dönüşü 17:00'yi geçirme, vizörü temiz ve şeffaf tut.</li><li>Kent teraslar ve taş merdivenlerle yükselir; motor botuyla gezeceksen yanında rahat bir ayakkabı bulundur.</li><li>Yakıtı Söke'de tamamla; Rota sayfasındaki yakıt durumu kutusu istasyonsuz bölümleri gösterir.</li></ul>
+  <p class="note" style="margin:12px 0 0">Bu tavsiye, sıradaki tur duyurulana kadar burada kalır.</p></article>`}
+
 const PZDONE=()=>new Date().toLocaleDateString('sv',{timeZone:'Europe/Istanbul'})>PZ.date;
 function home(){
  const all=R.map(r=>({pts:r.geo,c:'#8a99a6',w:1.6,o:.55}));
@@ -1542,7 +1573,7 @@ function home(){
  enablePanZoom($('#heroMap'));
  $('#figs').innerHTML=[[R.length,'günübirlik rota önerisi'],[totalKm.toLocaleString('tr-TR')+' km','önerilen rota toplamı'],['Her Pazar','İzmir çıkışlı tur'],[(()=>{const b=bulNext();return b.today?'Bugün':b.date.toLocaleDateString('tr-TR',{day:'numeric',month:'long'})})(),`<span class="bulY">Perşembe buluşması · ${esc((CL.pub&&CL.pub.bilgi&&CL.pub.bilgi.yer)||'288 Pub')}</span>`]].map(f=>`<div><strong class="${typeof f[0]==='string'&&isNaN(+String(f[0]).replace(/\./g,''))?'t':''}">${f[0]}</strong><span>${f[1]}</span></div>`).join('');
  const n=$('#nextCard');
- if(PZDONE()){n.innerHTML=`<div class="tx"><h3 style="font-size:24px;margin:0 0 6px">Sıradaki tur yakında duyurulacak</h3><p class="mute">6 Aralık turları tamamlandı. Programları, haritaları ve üyelerin fotoğrafları Turlar sayfasında, Geçmiş turlar bölümünde.</p><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><a class="btn pri" href="#turlar">Geçmiş turlar</a><a class="btn" href="#rotalar">Rota önerileri</a></div></div>`;}else{
+ if(PZDONE()){n.innerHTML=`<div class="tx"><h3 style="font-size:24px;margin:0 0 6px">Sıradaki tur yakında duyurulacak</h3><p class="mute">6 Aralık turları tamamlandı. Programları, haritaları ve üyelerin fotoğrafları Turlar sayfasında, Geçmiş turlar bölümünde.</p><div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><a class="btn pri" href="#tavB" onclick="document.getElementById('tavB').scrollIntoView({behavior:'smooth'});return false">Grubun tavsiyesi</a><a class="btn" href="#turlar">Geçmiş turlar</a><a class="btn" href="#rotalar">Rota önerileri</a></div></div>`;{const tb=$('#tavB');if(tb){tb.hidden=false;$('#tavsiye').innerHTML=tavHTML()}}}else{const tb=$('#tavB');if(tb)tb.hidden=true;
  n.innerHTML=`<div class="tx"><div class="date"><b>${PZ.d}</b><span>${PZ.m}<br>${PZ.dow}</span></div>
   <h3 style="font-size:26px;margin:14px 0 4px">${PZ.name}</h3><p class="mute" style="margin:0">≈ ${PZ.km} km rota + 52 km Forum Bornova dönüşü · 09:00 Shell (Torbalı) çıkış · 13:00 Mikado Pide · 17:00 Forum Bornova</p>
   <div class="stops">${PZ.prog.map(x=>`<span><b style="color:var(--sun2);margin-right:4px">${x[0]}</b>${esc(x[1].replace('İzmir · ',''))}</span>`).join('')}</div>
