@@ -81,6 +81,15 @@ button,input,select{font:inherit;font-size:16px}
 #plOut .tabp>.mtl,#plMt .mtl{margin-top:14px}#plMt{margin-top:44px}#plMt>.note{margin-top:6px}#plUye{margin-top:36px}
 #plOut .pday .mapbtns{margin-top:12px}#plOut .pday .cheap{margin-bottom:4px}#plOut .embox .emme+.emnote{margin-top:10px!important}#plOut .embox .eml+.note,#plOut .srvbox .srvl+.note{margin-top:14px!important}
 #plForm .linkb{margin-top:8px}#plForm .vias3{margin-top:10px}
+.hbf{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}.hbl{display:grid;gap:12px}
+.hbc{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:16px 18px;scroll-margin-top:90px;transition:box-shadow .3s}.hbc h3{font-size:18px;margin:8px 0 4px}.hbc p{margin:6px 0 0}
+.hbc.hbs{border-left:5px solid #c92a2a}.hbc.hbm{border-color:var(--sun2);box-shadow:0 0 0 2px color-mix(in srgb,var(--sun) 40%,transparent)}.hbc.hbfl{box-shadow:0 0 0 4px var(--sun)}
+.hbh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px}.hbh time{color:var(--mute)}.hbb{font-size:14px}
+.hbt{display:inline-block;padding:2px 9px;border-radius:999px;font-weight:700;font-size:12px}.hbt.r{background:#ffe3e3;color:#a61e1e}.hbt.b{background:#e7f5ff;color:#1864ab}.hbt.r2{background:#c92a2a;color:#fff}.hbt.y{background:var(--sun);color:#141414}
+.hbmd{color:var(--mute);font-size:14px}.hbcz{background:var(--soft);border-radius:10px;padding:8px 12px}
+.hbx{margin-top:28px}
+.hbw{border:1px solid #f08c00;background:#fff4e6;color:#5c3c00;border-radius:14px;padding:12px 16px;margin:0 0 14px}.hbw.r{border-color:#c92a2a;background:#fff5f5;color:#7d1414}.hbw.ok{border-color:#2b8a3e;background:#ebfbee;color:#1b5e2c}.hbw.adm{border-color:var(--line);background:var(--bg2);color:var(--ink)}
+.hbw ul{margin:6px 0 0;padding-left:20px}.hbw li{margin:3px 0}.hbw a{color:inherit;font-weight:600}#acHb{margin-top:14px}#acHb:empty{display:none}
 .lgf{display:grid;gap:10px;max-width:420px}.lgf label{display:grid;gap:4px;font-weight:600;font-size:14px}.lgf input{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg2);color:var(--ink)}.lgb{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .gsteps{margin:8px 0 10px;padding-left:22px;display:grid;gap:8px}.gsteps li{line-height:1.5}.gsteps b{display:inline}
 .maptag{position:absolute;left:14px;top:14px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14px;box-shadow:0 6px 18px rgba(0,0,0,.08)}
@@ -500,6 +509,7 @@ g.cv .cvbk,g.cv .cvbk *{pointer-events:auto;cursor:pointer}
     <a href="#rotalar" data-v="rotalar">Rota Önerilerimiz</a>
     <a href="#planla" data-v="planla">Rota Planlayıcı</a>
     <a href="#pasaport" data-v="pasaport">Yol Pasaportu</a>
+    <a href="#haberler" data-v="haberler">Haberler</a>
     <a href="#kulup" data-v="kulup">Kulüp</a>
     <a href="#hesap" data-v="hesap">Hesabım</a>
   </nav>
@@ -620,6 +630,29 @@ g.cv .cvbk,g.cv .cvbk *{pointer-events:auto;cursor:pointer}
 <section class="view" data-view="hesap">
   <div class="phead wrap"><h1>Hesabım</h1><p class="lead">Üyelik, motorun, acil durum bilgilerin, turların, rotaların ve pasaportun tek yerde. Giriş e-posta adresinle yapılır, şifre yok; üyelik kulüp yöneticisinin onayıyla açılır.</p></div>
   <div class="band" style="padding-top:8px"><div class="wrap" id="acct"><p class="note">Hesap bilgileri yükleniyor…</p></div></div>
+</section>
+
+<!-- HABERLER -->
+<section class="view" data-view="haberler">
+  <div class="phead wrap"><h1>Haberler</h1><p class="lead">Motosiklet üreticilerinin geri çağırmaları, servis kampanyaları ve garanti haklarımız. Liste her hafta güncellenir; motorun bir duyurunun kapsamındaysa Hesabım'da uyarı görürsün.</p></div>
+  <div class="band" style="padding-top:8px"><div class="wrap">
+    <div id="hbMine"></div>
+    <div class="hbf" id="hbF" role="group" aria-label="Marka filtresi"></div>
+    <div id="hbL" class="hbl"><p class="note">Yükleniyor…</p></div>
+    <div class="cols hbx">
+      <div class="card"><h3>Motorum kapsamda mı?</h3><ol class="gsteps">
+        <li><b>Şasi numaranı hazırla.</b> Ruhsattaki "Şasi No" (VIN), 17 haneli kod.</li>
+        <li><b>Yetkili servise sor.</b> Markanın Türkiye distribütörü ya da yetkili servis, açık geri çağırma ve servis kampanyalarını şasi numarasıyla sorgular. Geri çağırma onarımları ücretsizdir; ücret istenirse kampanya numarasını sor.</li>
+        <li><b>Resmi listelere bak.</b> Türkiye: <a href="https://guvensizurun.ticaret.gov.tr" target="_blank" rel="noopener">GÜBİS</a> (Ticaret Bakanlığı Güvensiz Ürün Bilgi Sistemi). Avrupa: <a href="https://ec.europa.eu/safety-gate-alerts" target="_blank" rel="noopener">Safety Gate</a>. ABD'den gelen motorlar: <a href="https://www.nhtsa.gov/recalls" target="_blank" rel="noopener">NHTSA</a> şasi sorgusu.</li>
+        <li><b>Motorunu Hesabım'a yaz.</b> Marka, model ve yıl girersen eşleşen duyurular sana uyarı olarak gösterilir.</li></ol></div>
+      <div class="card"><h3>Garanti haklarım</h3><ul>
+        <li>Yeni motosiklette garanti teslim tarihinden başlar ve en az 2 yıldır; üretici daha uzun garanti verebilir.</li>
+        <li>Garanti kapsamındaki onarımda işçilik, parça ya da başka bir ad altında ücret istenemez; serviste geçen süre garanti süresine eklenir.</li>
+        <li>Onarım yönetmelikteki azami tamir süresini aşarsa ya da arıza garanti süresinde tekrarlarsa değişim, bedel iadesi veya indirim isteyebilirsin. Servise arızayı yazılı bildir, servis fişini sakla.</li>
+        <li>Çözülmezse: 2026'da 186.000 TL'nin altındaki uyuşmazlıklarda Tüketici Hakem Heyeti'ne e-Devlet ya da <a href="https://tuketicisikayeti.ticaret.gov.tr" target="_blank" rel="noopener">tuketicisikayeti.ticaret.gov.tr</a> üzerinden ücretsiz başvurulur. Danışma: Alo 175.</li></ul>
+        <p class="note" style="margin:8px 0 0">Dayanak: 6502 sayılı Tüketicinin Korunması Hakkında Kanun, Garanti Belgesi ve Satış Sonrası Hizmetler yönetmelikleri. Bu bilgiler genel bilgilendirmedir, hukuki görüş yerine geçmez.</p></div>
+    </div>
+  </div></div>
 </section>
 
 <!-- KULÜP -->
@@ -1204,13 +1237,13 @@ async function acctRender(el){
  if(CL.err==='off'){el.innerHTML=GIRIS();return}
  if(!CL.db||!CL.uyeOK||!CL.onayOK||!CL.ozelOK){el.innerHTML='<p class="note">Hesap bilgileri yükleniyor…</p>';return}
  if(!CL.uid){el.innerHTML=GIRIS();return}
- if(!el.querySelector('#acHead'))el.innerHTML=`<div id="acHead" class="card achead"></div><div class="acgrid"><div id="acFormW"></div><div><div id="acMine"></div><div id="acAdm"></div></div></div>`;
+ if(!el.querySelector('#acHead'))el.innerHTML=`<div id="acHead" class="card achead"></div><div id="acHb"></div><div class="acgrid"><div id="acFormW"></div><div><div id="acMine"></div><div id="acAdm"></div></div></div>`;
  const me=CL.user?await CL.user.me().catch(()=>null):null;const [sc,st]=stOf(CL.uid);
  $('#acHead').innerHTML=`${avOK(me&&me.avatarUrl)?`<img alt="" src="${esc(me.avatarUrl)}">`:''}<div style="flex:1 1 220px"><b style="font-size:18px">${esc((me&&me.name)||'Üye')}</b><br><span class="st ${sc}">${st}</span>${bikeOf(CL.uid)?` <small class="mute">· ${esc(bikeOf(CL.uid))}</small>`:''}</div>
   <p class="note" style="margin:0;flex:1 1 280px">${sc==='none'?'Aşağıdaki formu doldurup başvur. Yönetici onayladığında turlara katılım, yorum, galeri ve rota paylaşımı açılır.':sc==='wait'?'Başvurun alındı. Yönetici onaylayınca turlara katılabilir, yorum yazabilir ve rota paylaşabilirsin.':sc==='no'?'Başvurun onaylanmadı. Bilgi için kulüp yöneticisiyle görüş.':(SRV?'E-posta adresinle giriş yaptın. Bilgilerini istediğin zaman güncelleyebilirsin.':'Giriş claude.ai hesabınla yapıldı. Bilgilerini istediğin zaman güncelleyebilirsin.')}</p>${SRV?`<p class="note" style="margin:0;width:100%">${esc((me&&me.email)||'')} · <a href="#hesap" data-adim="${esc((me&&me.name)||'')}" onclick="return false">Adını değiştir</a> · <a href="#anasayfa" data-cikis onclick="return false">Çıkış yap</a></p>`:''}
   ${CL.canW===false?'<p class="note" style="margin:0;width:100%;color:var(--sun2)">Bu sayfada yazma yetkin yok: kulüp yöneticisinden siteyi seninle "Katkıda bulunan" yetkisiyle paylaşmasını iste.</p>':''}`;
  if(!AC.dirty||!$('#acForm'))acForm();
- acMine();acAdm()}
+ acMine();acAdm();hbAcct()}
 
 const KANS=['0 Rh+','0 Rh−','A Rh+','A Rh−','B Rh+','B Rh−','AB Rh+','AB Rh−'];
 const MARKS=['BMW','Honda','Yamaha','KTM','Triumph','Ducati','Harley-Davidson','Suzuki','Kawasaki','Royal Enfield','CFMoto','Benelli','Moto Guzzi','Aprilia','Husqvarna','Voge','Kuba','Mondial','Bajaj','Indian'];
@@ -1383,6 +1416,40 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-ics]');if(
  else if(k==='bul'){const bi=(CL.pub&&CL.pub.bilgi)||{};const s=toM(bi.saat)??1200;const n=bulNext().date;const ds=n.toLocaleDateString('sv');
   ev={uid:'persembe-bulusmasi',date:ds,s,e:s+180,rr:'FREQ=WEEKLY;INTERVAL=2',t:'Adventure İzmir · Perşembe buluşması',loc:(bi.yer||BUL.yer)+', '+(bi.adr||BUL.adr),d:'İki haftada bir Perşembe akşamı kulüp buluşması.'+(bi.saat?'':' Saat duyuruya göre değişebilir.'),url:bulURL,al:3};fn='adventure-izmir-persembe-bulusmasi.ics'}
  if(ev)saveData(fn,icsMake(ev),'text/calendar')});
+/* ---------- haberler: geri çağırma, servis kampanyası, garanti ---------- */
+let HB=null,HBP=null,HBF='hepsi';
+function hbLoad(){return HBP||(HBP=fetch('data/haber.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{HB=j&&Array.isArray(j.items)?j:{items:[]};HB.items.sort((a,b)=>String(b.t).localeCompare(String(a.t)));return HB}).catch(e=>{HBP=null;throw e}))}
+const hbN=s=>String(s||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]+/g,' ').trim();
+function hbMatch(u){if(!HB||!u||!u.marka)return[];const mk=hbN(u.marka),md=' '+hbN(u.model)+' ',md2=md.replace(/ /g,''),y=parseInt(u.yil,10);
+ return HB.items.map(it=>{for(const e of it.eslesme||[]){if(hbN(e.marka)!==mk)continue;
+  const hit=(e.model||[]).some(k=>{const kk=hbN(k);if(!kk)return false;return md.includes(' '+kk+' ')||md.includes(' '+kk)||(kk.length>=5&&md2.includes(kk.replace(/ /g,'')))});
+  if(!hit)continue;if(y&&e.yil&&(y<e.yil[0]||y>e.yil[1]))continue;return {it,kesin:!!(y&&e.yil)}}return null}).filter(Boolean)}
+const hbD=t=>{try{return new Date(t+'T12:00:00').toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'})}catch(e){return t}};
+const hbTur={geri:'Geri çağırma',bilgi:'Servis bilgilendirmesi',garanti:'Garanti'};
+function hbCard(it,mine){const src=(it.kaynak||[]).filter(k=>/^https:\/\//.test(k.url||''));
+ return `<article class="hbc${it.surme?' hbs':''}${mine?' hbm':''}" id="hb-${esc(it.id)}"><div class="hbh"><span class="hbt ${it.tur==='geri'?'r':'b'}">${esc(hbTur[it.tur]||'Duyuru')}</span><b class="hbb">${esc(it.marka)}</b><time datetime="${esc(it.t)}">${esc(hbD(it.t))}</time>${it.surme?'<span class="hbt r2">⛔ ABD/Kanada: onarımdan önce sürmeyin</span>':''}${mine?'<span class="hbt y">Senin motorun</span>':''}</div>
+ <h3>${esc(it.baslik)}</h3><p class="hbmd">${esc(it.modeller||'')}</p><p>${esc(it.ozet||'')}</p>${it.cozum?`<p class="hbcz"><b>Ne yapmalı:</b> ${esc(it.cozum)}</p>`:''}
+ <p class="note" style="margin:8px 0 0">${it.pazar?esc(it.pazar)+' · ':''}Kaynak: ${src.map(k=>`<a href="${esc(k.url)}" target="_blank" rel="noopener">${esc(k.ad||'kaynak')}</a>`).join(', ')}</p></article>`}
+function hbMyBike(){return (typeof CL!=='undefined'&&CL.uid&&CL.uye&&CL.uye[CL.uid])||null}
+function hbBikeName(u){return [u.marka,u.model].filter(Boolean).join(' ')+(u.yil?` (${u.yil})`:'')}
+function hbWarn(u,M,link){if(!M.length)return '';const any=M.some(m=>m.it.surme);
+ return `<div class="hbw${any?' r':''}" role="alert"><b>⚠ ${esc(hbBikeName(u))} için ${M.length} duyuru var</b><ul>${M.map(m=>`<li><a href="#haberler" data-hb="${esc(m.it.id)}">${esc(m.it.baslik)}</a> <small>${esc(hbD(m.it.t))}${m.it.surme?' · onarımdan önce sürmeyin uyarısı (ABD/Kanada)':''}</small></li>`).join('')}</ul><p class="note" style="margin:6px 0 0">${M.some(m=>!m.kesin)?'Model yılını Hesabım\'da yazarsan eşleşme daha kesin olur. ':''}Motorunun kapsamda olup olmadığını şasi numaranla yetkili servise sorarak kesinleştir; geri çağırma onarımları ücretsizdir.</p></div>`}
+async function hbRender(){const L=$('#hbL');if(!L)return;
+ try{await hbLoad()}catch(e){L.innerHTML='<p class="note">Haberler yüklenemedi. Sayfayı yenileyip tekrar dene.</p>';return}
+ const u=hbMyBike(),M=u?hbMatch(u):[],mineIds=new Set(M.map(m=>m.it.id));
+ const mine=$('#hbMine');if(mine)mine.innerHTML=u&&u.marka?(M.length?hbWarn(u,M):`<div class="hbw ok"><b>✓ ${esc(hbBikeName(u))} için listede duyuru yok.</b> <small>Yeni bir duyuru çıkarsa Hesabım'da ve burada uyarı görürsün.</small></div>`):`<p class="note" style="margin:0 0 12px">Üyeysen <a href="#hesap">Hesabım</a>'da motorunun markasını, modelini ve yılını yaz; motorunla ilgili bir duyuru çıktığında sana uyarı gösterelim.</p>`;
+ const brands=[...new Set(HB.items.map(i=>i.marka))].sort((a,b)=>a.localeCompare(b,'tr'));if(HBF!=='hepsi'&&HBF!=='benim'&&!brands.includes(HBF))HBF='hepsi';
+ $('#hbF').innerHTML=[['hepsi','Tümü'],...(M.length?[['benim','Benim motorum']]:[]),...brands.map(b=>[b,b])].map(([k,l])=>`<button class="chip" type="button" data-hbf="${esc(k)}" aria-pressed="${k===HBF}">${esc(l)}</button>`).join('');
+ const list=HB.items.filter(i=>HBF==='hepsi'||(HBF==='benim'?mineIds.has(i.id):i.marka===HBF));
+ L.innerHTML=(list.length?list.map(i=>hbCard(i,mineIds.has(i.id))).join(''):'<p class="note">Bu filtrede duyuru yok.</p>')+`<p class="note" style="margin:14px 0 0">Son güncelleme: ${esc(hbD(HB.guncel||''))}. ${esc(HB.not||'')}</p>`}
+document.addEventListener('click',e=>{const f=e.target.closest('[data-hbf]');if(f){HBF=f.dataset.hbf;hbRender();return}
+ const a=e.target.closest('[data-hb]');if(a){e.preventDefault();HBF='hepsi';const id=a.dataset.hb;const go=()=>{const t=document.getElementById('hb-'+id);if(t){t.scrollIntoView({behavior:'smooth',block:'start'});t.classList.add('hbfl');setTimeout(()=>t.classList.remove('hbfl'),1800)}};if(location.hash!=='#haberler'){location.hash='haberler';setTimeout(()=>hbRender().then(()=>setTimeout(go,80)),60)}else hbRender().then(()=>setTimeout(go,80))}});
+async function hbAcct(){const w=$('#acHb');if(!w)return;const u=hbMyBike();
+ try{await hbLoad()}catch(e){w.innerHTML='';return}
+ let h='';if(u&&u.marka){const M=hbMatch(u);h=M.length?hbWarn(u,M):''}
+ if(CL.owner){const rows=Object.entries(CL.uye||{}).filter(([id])=>typeof isOk!=='function'||isOk(id)).map(([id,x])=>({id,x,M:hbMatch(x)})).filter(r=>r.M.length);
+  if(rows.length){const ps=await names(rows.map(r=>r.id));h+=`<div class="hbw adm"><b>Yönetici: geri çağırma ya da bilgilendirmeden etkilenebilecek üyeler (${rows.length})</b><ul>${rows.map(r=>`<li>${esc((ps[r.id]&&ps[r.id].name)||'Üye')} · ${esc(hbBikeName(r.x))}: ${r.M.map(m=>`<a href="#haberler" data-hb="${esc(m.it.id)}">${esc(m.it.baslik)}</a>`).join('; ')}</li>`).join('')}</ul><p class="note" style="margin:6px 0 0">Tur öncesi bu üyelere hatırlatabilirsin.</p></div>`}}
+ w.innerHTML=h}
 /* ---------- veri indirme ---------- */
 function dataHTML(){return `<div class="card dl"><h3>Veriler</h3><p class="mute">Sitedeki tüm veriler her sabah otomatik yenilenir. İstediğini indirebilirsin.</p>
  <div class="dlb"><button class="btn sm" data-dl="gpx">⬇ Tüm rotalar · GPX (${R.length} rota)</button><button class="btn sm" data-dl="rotalar">⬇ Rotalar · CSV</button><button class="btn sm" data-dl="hava">⬇ Hava tahmini · JSON</button><button class="btn sm" data-dl="kgm">⬇ KGM yol durumu · CSV</button><button class="btn sm" data-dl="servis">⬇ Yetkili servisler · CSV</button><button class="btn sm" data-dl="otel">⬇ Oteller · CSV</button><button class="btn sm" data-dl="acil">⬇ Hastaneler · CSV</button></div>
@@ -1942,6 +2009,7 @@ let ROLL=null,RSY=0;function route(){if(typeof fotoStop==='function'&&FADD)fotoS
  if(v==='pasaport'){pasaport();ppxRender()}
  if(v==='planla'){if(TR){planla();rotaRefresh()}else{const f=$('#plForm');if(f&&!f.innerHTML)f.innerHTML='<p class="note" id="plLoad">Türkiye yol ağı yükleniyor…</p>';trLoad().then(()=>{const L=$('#plLoad');if(L)L.remove();if(document.querySelector('[data-view="planla"].on')){planla();rotaRefresh()}}).catch(()=>{const L=$('#plLoad');if(L)L.innerHTML='Yol ağı yüklenemedi. <a href="#planla" onclick="location.reload();return false">Sayfayı yenile</a>.'})}}
  if(v==='hesap')acctRefresh();
+ if(v==='haberler')hbRender();
  if(v==='kulup')uyeOnly();
  maps.forEach((o,el)=>drawMap(el,o));
  if(!sel)window.scrollTo(0,v==='rotalar'&&RSY?RSY:0);if(v!=='rotalar')RSY=0;

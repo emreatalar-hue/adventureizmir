@@ -72,3 +72,17 @@ test('sunucu: sayfa, sıkıştırma, canlı veri önceliği, güvenlik', async (
     JSON.parse(zlib.gunzipSync(gz.buf).toString('utf8'));
   } finally { server.close(); }
 });
+
+test('haber.json geçerli: alanlar, tarih, https kaynak, eşleşme kuralı', () => {
+  const H = JSON.parse(fs.readFileSync(path.join(PUB, 'data', 'haber.json'), 'utf8'));
+  assert.match(H.guncel, /^\d{4}-\d{2}-\d{2}$/);
+  const ids = new Set();
+  for (const it of H.items) {
+    assert.ok(it.id && !ids.has(it.id), 'tekil id: ' + it.id); ids.add(it.id);
+    assert.match(it.t, /^\d{4}-\d{2}-\d{2}$/, it.id);
+    for (const k of ['marka', 'baslik', 'ozet', 'cozum', 'modeller']) assert.ok(typeof it[k] === 'string' && it[k].length > 2, it.id + ' ' + k);
+    assert.ok(['geri', 'bilgi', 'garanti'].includes(it.tur), it.id);
+    assert.ok(Array.isArray(it.kaynak) && it.kaynak.length && it.kaynak.every(k => /^https:\/\//.test(k.url)), it.id + ' kaynak');
+    for (const e of it.eslesme || []) { assert.ok(e.marka && Array.isArray(e.model) && e.model.length, it.id + ' eşleşme'); if (e.yil) assert.ok(e.yil[0] <= e.yil[1]); }
+  }
+});
