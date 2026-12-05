@@ -1,0 +1,4 @@
+node_modules/
+var/
+.DS_Store
+*.tmp-*

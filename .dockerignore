@@ -1,0 +1,6 @@
+.git
+.github
+tests
+var
+node_modules
+*.md
