@@ -60,6 +60,8 @@ const SEC = {
 
 async function handle(req, res) {
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }); return res.end(); }
+  const host = String(req.headers.host || '');
+  if (/^www\./i.test(host)) { res.writeHead(301, { Location: 'https://' + host.slice(4) + req.url }); return res.end(); }
   let p;
   try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch (e) { res.writeHead(400); return res.end(); }
   if (p === '/healthz') {

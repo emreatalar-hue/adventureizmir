@@ -64,6 +64,7 @@ test('sunucu: sayfa, sıkıştırma, canlı veri önceliği, güvenlik', async (
     r = await fetch(base + '/../server.js'); assert.notStrictEqual(r.status, 200);
     r = await fetch(base + '/%2e%2e/server.js'); assert.notStrictEqual(r.status, 200);
     r = await fetch(base + '/yok.png'); assert.strictEqual(r.status, 404);
+    const w = await new Promise((res, rej) => require('node:http').get(base + '/', { headers: { Host: 'www.adventureizmir.com' } }, m => { m.resume(); res(m); }).on('error', rej)); assert.strictEqual(w.statusCode, 301); assert.strictEqual(w.headers.location, 'https://adventureizmir.com/');
     r = await fetch(base + '/healthz'); assert.strictEqual((await r.json()).ok, true);
     const http = require('node:http');
     const gz = await new Promise((res, rej) => http.get(base + '/data/tr.json', { headers: { 'Accept-Encoding': 'gzip' } }, m => { const b = []; m.on('data', c => b.push(c)); m.on('end', () => res({ enc: m.headers['content-encoding'], buf: Buffer.concat(b) })); }).on('error', rej));
