@@ -22,9 +22,11 @@ const RULES = {
   ppx: { read: 'member', write: 'owner', self: { read: 'login', write: 'member' } },
   gal: FOTO, yor: FOTO, rota: FOTO, fa: FOTO, fb: FOTO, fc: FOTO, fd: FOTO
 };
-const ID = /^[A-Za-z0-9_-]{1,64}$/;
+const ID = /^(?!__proto__$|constructor$|prototype$)[A-Za-z0-9_-]{1,64}$/;
 const EMAIL = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[a-z]{2,}$/i;
-const MAX_DOC = 1200000;      // bir belge en fazla ~1,2 MB (fotoğraf parçaları 800 KB)
+const MAX_DOC = 1200000;
+// koleksiyon başına belge boyutu sınırı (fotoğraf koleksiyonları fa–fd MAX_DOC kullanır)
+const LIMIT = { uye: 20000, ozel: 20000, kan: 20000, onay: 2000, reg: 30000, ppx: 200000, pub: 200000, yor: 200000, gal: 200000, rota: 300000 };      // bir belge en fazla ~1,2 MB (fotoğraf parçaları 800 KB)
 const MAX_BODY = 1500000;
 const SESSION_DAYS = 60;
 const COOKIE = 'adv_s';
@@ -32,6 +34,7 @@ const COOKIE = 'adv_s';
 function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
   const store = createStore(dataDir);
   const S = store.S;
+  if (!S.fails) S.fails = {};
   if (!S.secret) { S.secret = crypto.randomBytes(32).toString('hex'); store.save(); }
   const SECRET = process.env.SECRET || S.secret;
   const admins = () => String(process.env.ADMIN_EMAILS || process.env.ADMIN_EMAIL || '').toLowerCase().split(/[,\s]+/).filter(Boolean);
@@ -40,14 +43,16 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
 
   // ---------- yardımcılar ----------
   const json = (res, code, obj, extra = {}) => { const b = JSON.stringify(obj); res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...extra }); res.end(b); };
-  const cookies = req => Object.fromEntries(String(req.headers.cookie || '').split(';').map(x => x.trim().split('=')).filter(x => x[0]).map(([k, ...v]) => [k, decodeURIComponent(v.join('='))]));
+  const dec = v => { try { return decodeURIComponent(v); } catch (e) { return v; } };
+  const cookies = req => Object.fromEntries(String(req.headers.cookie || '').split(';').map(x => x.trim().split('=')).filter(x => x[0]).map(([k, ...v]) => [k, dec(v.join('='))]));
   const isHttps = req => process.env.COOKIE_SECURE === '0' ? false : (req.headers['x-forwarded-proto'] === 'https' || !!req.socket.encrypted || process.env.COOKIE_SECURE === '1');
-  const ipOf = req => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+  // Ters vekil (Traefik) gerçek istemci adresini X-Forwarded-For listesinin SONUNA ekler; baştaki değerler istemcinin yazabildiği sahte değerler olabilir.
+  const ipOf = req => { const a = String(req.headers['x-forwarded-for'] || '').split(',').map(x => x.trim()).filter(Boolean); return a.length ? a[a.length - 1] : String(req.socket.remoteAddress || ''); };
   function readBody(req) {
     return new Promise((res, rej) => {
       let n = 0; const ch = [];
       req.on('data', c => { n += c.length; if (n > MAX_BODY) { rej(Object.assign(new Error('çok büyük'), { status: 413 })); req.destroy(); } else ch.push(c); });
-      req.on('end', () => { if (!ch.length) return res({}); try { res(JSON.parse(Buffer.concat(ch).toString('utf8'))); } catch (e) { rej(Object.assign(new Error('geçersiz JSON'), { status: 400 })); } });
+      req.on('end', () => { if (!ch.length) return res({}); try { const v = JSON.parse(Buffer.concat(ch).toString('utf8')); res(v && typeof v === 'object' ? v : {}); } catch (e) { rej(Object.assign(new Error('geçersiz JSON'), { status: 400 })); } });
       req.on('error', rej);
     });
   }
@@ -80,7 +85,9 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
   // ---------- canlı bildirim (SSE) ----------
   const streams = new Set();
   function notify(c, id) {
-    const line = 'data: ' + JSON.stringify({ c, id }) + '\n\n';
+    // gizli koleksiyonlarda kimin belgesinin değiştiği duyurulmaz; istemci koleksiyonu yeniler
+    const pub = RULES[c] && RULES[c].read === 'view';
+    const line = 'data: ' + JSON.stringify(pub ? { c, id } : { c }) + '\n\n';
     for (const s of streams) { try { s.write(line); } catch (e) { streams.delete(s); } }
   }
   setInterval(() => { for (const s of streams) { try { s.write(': ping\n\n'); } catch (e) { streams.delete(s); } } }, 25000).unref();
@@ -106,8 +113,10 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
     if (m !== 'GET' && m !== 'HEAD' && req.headers['x-adv'] !== '1') return json(res, 403, { error: 'istek reddedildi' });
 
     if (p === '/api/events' && m === 'GET') {
+      const ip = ipOf(req); let same = 0; for (const s of streams) if (s.__ip === ip) same++;
+      if (streams.size >= 1000 || same >= 10) return json(res, 429, { error: 'çok fazla bağlantı' });
       res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
-      res.write('retry: 4000\n\n'); streams.add(res); req.on('close', () => streams.delete(res)); return;
+      res.__ip = ip; res.write('retry: 4000\n\n'); streams.add(res); req.on('close', () => streams.delete(res)); return;
     }
     if (p === '/api/me') {
       if (m === 'POST') {
@@ -121,13 +130,14 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
     if (p === '/api/profiles' && m === 'POST') {
       const b = await readBody(req); const ids = Array.isArray(b.ids) ? b.ids.slice(0, 500) : [];
       const own = isOwner(u); const out = {};
-      ids.forEach(id => { const x = typeof id === 'string' && S.users[id]; if (x) out[id] = own ? { name: x.name, email: x.email } : { name: x.name }; });
+      ids.forEach(id => { const x = typeof id === 'string' && Object.hasOwn(S.users, id) && S.users[id]; if (x) out[id] = own ? { name: x.name, email: x.email } : { name: x.name }; });
       return json(res, 200, { profiles: out });
     }
     if (p === '/api/auth/start' && m === 'POST') {
       const b = await readBody(req); const email = String(b.email || '').trim().toLowerCase();
       if (!EMAIL.test(email) || email.length > 120) return json(res, 400, { error: 'Geçerli bir e-posta adresi yaz.' });
-      if (limited('ip:' + ipOf(req), 20, 3600e3)) return json(res, 429, { error: 'Çok fazla deneme. Biraz sonra tekrar dene.' });
+      if (limited('ip:' + ipOf(req), 20, 3600e3) || limited('global', 300, 3600e3)) return json(res, 429, { error: 'Çok fazla deneme. Biraz sonra tekrar dene.' });
+      const f0 = S.fails[email]; if (f0 && now() - f0.t < 864e5 && f0.n >= 20) return json(res, 429, { error: 'Bu adres için çok fazla hatalı kod girildi; 24 saat sonra tekrar dene.' });
       const c0 = S.codes[email];
       if (c0 && now() - c0.sent < 60000) return json(res, 429, { error: 'Kod az önce gönderildi; 1 dakika sonra yeniden isteyebilirsin.' });
       const hour = (c0 && c0.hour && now() - c0.hour.t < 3600e3) ? c0.hour : { t: now(), n: 0 };
@@ -145,7 +155,7 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
       const c = S.codes[email];
       if (!c || c.exp < now()) return json(res, 400, { error: 'Kodun süresi doldu; yeni kod iste.' });
       if (c.tries >= 5) return json(res, 429, { error: 'Çok fazla hatalı deneme; yeni kod iste.' });
-      if (!crypto.timingSafeEqual(Buffer.from(c.h), Buffer.from(hash('c', email, code)))) { c.tries++; store.save(); return json(res, 400, { error: 'Kod hatalı.' }); }
+      if (!crypto.timingSafeEqual(Buffer.from(c.h), Buffer.from(hash('c', email, code)))) { c.tries++; const f = (S.fails[email] && now() - S.fails[email].t < 864e5) ? S.fails[email] : (S.fails[email] = { n: 0, t: now() }); f.n++; store.save(); if (f.n === 20) admins().forEach(to => notifyMail(to, 'Adventure İzmir: şüpheli giriş denemeleri', `${email} adresi için 24 saatte 20 hatalı giriş kodu denendi; adres 24 saat kilitlendi.`, mailHtml('Şüpheli giriş denemeleri', `<p><b>${esc(email)}</b> için 24 saatte 20 hatalı kod denendi. Adres 24 saat kilitlendi.</p>`))); return json(res, 400, { error: 'Kod hatalı.' }); }
       let uid = S.emails[email];
       if (!uid) {
         const name = String(b.name || '').trim().replace(/\s+/g, ' ').slice(0, 60);
@@ -153,7 +163,7 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
         uid = 'u' + crypto.randomBytes(9).toString('hex');
         S.users[uid] = { email, name, t: now() }; S.emails[email] = uid;
       }
-      delete S.codes[email];
+      delete S.codes[email]; delete S.fails[email];
       const tok = crypto.randomBytes(32).toString('base64url');
       S.sessions[hash('s', tok)] = { uid, exp: now() + SESSION_DAYS * 864e5, t: now() };
       store.save();
@@ -162,7 +172,7 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
     }
     if (p === '/api/auth/logout' && m === 'POST') {
       const tok = cookies(req)[COOKIE]; if (tok) { delete S.sessions[hash('s', tok)]; store.save(); }
-      return json(res, 200, { ok: true }, { 'Set-Cookie': `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0` });
+      return json(res, 200, { ok: true }, { 'Set-Cookie': `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${isHttps(req) ? '; Secure' : ''}` });
     }
 
     const mm = /^\/api\/db\/([a-z]+)(?:\/([^/]+))?$/.exec(p);
@@ -177,7 +187,7 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
       }
       if (m === 'GET') {
         if (!can('read', c, id, u)) return json(res, 403, { error: 'izin yok' });
-        const d = coll(c)[id]; return json(res, 200, { doc: d ? { id, data: d.data } : null });
+        const d = Object.hasOwn(coll(c), id) ? coll(c)[id] : null; return json(res, 200, { doc: d ? { id, data: d.data } : null });
       }
       if (m === 'PUT' || m === 'PATCH' || m === 'DELETE') {
         if (!u) return json(res, 401, { error: 'giriş gerekli' });
@@ -185,9 +195,10 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
         if (m === 'DELETE') { delete coll(c)[id]; store.save(); notify(c, id); return json(res, 200, { ok: true }); }
         const b = await readBody(req);
         if (!b || typeof b !== 'object' || Array.isArray(b)) return json(res, 400, { error: 'belge bir nesne olmalı' });
-        const prev = coll(c)[id];
+        if (store.tooBig()) return json(res, 507, { error: 'sunucu depolama sınırı doldu; yöneticiye haber ver' });
+        const prev = Object.hasOwn(coll(c), id) ? coll(c)[id] : null;
         const data = m === 'PATCH' ? { ...(prev ? prev.data : {}), ...b } : b;
-        if (JSON.stringify(data).length > MAX_DOC) return json(res, 413, { error: 'belge çok büyük' });
+        if (JSON.stringify(data).length > (LIMIT[c] || MAX_DOC)) return json(res, 413, { error: 'belge çok büyük' });
         coll(c)[id] = { data, t: now(), by: u.id };
         store.save(); notify(c, id);
         afterWrite(c, id, prev, data, u);
@@ -199,7 +210,8 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
 
   // bildirim e-postaları: yeni başvuru → yöneticiye; onay → üyeye
   function afterWrite(c, id, prev, data, u) {
-    if (c === 'uye' && !prev && !isOwner(u)) {
+    if (c === 'uye' && !prev && !isOwner(u) && S.users[id] && !S.users[id].basvuruMail) {
+      S.users[id].basvuruMail = now(); store.save();
       const name = (S.users[id] && S.users[id].name) || 'Yeni üye';
       admins().forEach(to => notifyMail(to, `Yeni üyelik başvurusu: ${name}`, `${name} üyelik başvurusu yaptı. Onaylamak için: ${publicUrl}/#hesap`, mailHtml('Yeni üyelik başvurusu', `<p><b>${esc(name)}</b> üyelik başvurusu yaptı.</p><p><a href="${publicUrl}/#hesap">Yönetici panelini aç</a></p>`)));
     }
@@ -214,7 +226,8 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
       try { await handle(req, res, p); }
       catch (e) { if (!res.headersSent) json(res, e.status || 500, { error: e.status ? e.message : 'sunucu hatası' }); else res.end(); if (!e.status) console.error('[api]', e); }
     },
-    store, levelOf, userOf
+    store, levelOf, userOf,
+    closeStreams() { for (const r of streams) { try { r.end(); } catch (e) { /* */ } } streams.clear(); }
   };
 }
 

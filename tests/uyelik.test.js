@@ -129,3 +129,25 @@ test('veriler diske yazılır', async () => {
   assert.ok(Object.keys(j.users).length >= 3);
   assert.ok(!JSON.stringify(j).includes('"code"'), 'kodlar açık metin saklanmaz');
 });
+
+test('denetim düzeltmeleri: XFF, boyut sınırı, bozuk girdi, SSE gizliliği', async () => {
+  // bozuk JSON gövdesi ve bozuk çerez 500 vermez
+  let r = await fetch(base + '/api/auth/start', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Adv': '1' }, body: 'null' });
+  assert.strictEqual(r.status, 400);
+  r = await fetch(base + '/api/me', { headers: { Cookie: 'x=%E0%A4%A' } }); assert.strictEqual(r.status, 200);
+  // __proto__ kimliği reddedilir
+  r = await fetch(base + '/api/db/gal/__proto__'); assert.strictEqual(r.status, 400);
+  // onaysız kullanıcı büyük başvuru belgesi yazamaz
+  const a = client(); const A = await a.login('buyuk@ornek.com', 'Büyük Belge');
+  assert.strictEqual((await a.call('PUT', '/api/db/uye/' + A.uid, { x: 'y'.repeat(30000) })).status, 413);
+  // gizli koleksiyon değişikliği SSE'de kimlik içermez
+  const http = require('node:http');
+  const got = [];
+  const reqS = http.get(base + '/api/events', res => res.on('data', d => got.push(String(d))));
+  await new Promise(r2 => setTimeout(r2, 150));
+  assert.strictEqual((await a.call('PUT', '/api/db/ozel/' + A.uid, { tel: '0555' })).status, 200);
+  await new Promise(r2 => setTimeout(r2, 150));
+  reqS.destroy();
+  const ev = got.join('').split('\n').filter(l => l.startsWith('data:')).map(l => JSON.parse(l.slice(5)));
+  assert.ok(ev.some(e => e.c === 'ozel' && !('id' in e)), JSON.stringify(ev));
+});

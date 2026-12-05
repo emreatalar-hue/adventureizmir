@@ -26,11 +26,21 @@ test('SMTP istemcisi: AUTH, UTF-8 konu, mesaj gövdesi', async () => {
   });
   await new Promise(r => srv.listen(0, '127.0.0.1', r));
   try {
-    await smtpSend({ host: '127.0.0.1', port: srv.address().port, user: 'u@x.com', pass: 'p', from: 'Adventure İzmir <u@x.com>', to: 'a@b.com', subject: 'Giriş kodun: 123456 ğüş', text: 'Kod 123456\n.nokta ile başlayan satır', html: '<b>123456</b>' });
+    await smtpSend({ host: '127.0.0.1', port: srv.address().port, user: 'u@x.com', pass: 'p', from: 'Adventure İzmir <u@x.com>', to: 'a@b.com', subject: 'Giriş kodun: 123456 ğüş', text: 'Kod 123456\n.nokta ile başlayan satır', html: '<b>123456</b>', requireTls: false });
     assert.strictEqual(got.auth, '\0u@x.com\0p');
     assert.match(got.data, /Subject: =\?UTF-8\?B\?/);
     const sub = /Subject: =\?UTF-8\?B\?([^?]+)\?=/.exec(got.data)[1];
     assert.strictEqual(Buffer.from(sub, 'base64').toString(), 'Giriş kodun: 123456 ğüş');
     assert.match(got.data, /From: =\?UTF-8\?B\?[^?]+\?= <u@x.com>/);
+  } finally { srv.close(); }
+});
+
+test('SMTP: STARTTLS sunmayan sunucuya şifre gönderilmez', async () => {
+  let auth = false;
+  const srv = net.createServer(s => { s.write('220 x\r\n'); s.on('data', d => { const l = String(d); if (/^EHLO/.test(l)) s.write('250 AUTH PLAIN\r\n'); if (/^AUTH/.test(l)) auth = true; }); });
+  await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  try {
+    await assert.rejects(smtpSend({ host: '127.0.0.1', port: srv.address().port, user: 'u', pass: 'p', from: 'a@b.c', to: 'c@d.e', subject: 's', text: 't', timeout: 3000 }), /STARTTLS/);
+    assert.strictEqual(auth, false);
   } finally { srv.close(); }
 });

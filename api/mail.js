@@ -21,7 +21,7 @@ function reader(sock) {
     while ((i = buf.indexOf('\n')) >= 0) {
       const line = buf.slice(0, i).replace(/\r$/, ''); buf = buf.slice(i + 1);
       lines.push(line);
-      const m = /^(\d{3}) /.exec(line);
+      const m = /^(\d{3})(?: |$)/.exec(line);
       if (m) { const all = lines; lines = []; const w = waiters.shift(); if (w) w.res({ code: +m[1], text: all.join('\n') }); }
     }
   };
@@ -33,7 +33,7 @@ function reader(sock) {
   };
 }
 
-async function smtpSend({ host, port, user, pass, from, to, subject, text, html, timeout = 30000 }) {
+async function smtpSend({ host, port, user, pass, from, to, subject, text, html, timeout = 30000, requireTls = true }) {
   const fromAddr = (/<([^>]+)>/.exec(from) || [null, from])[1];
   const bnd = 'b' + crypto.randomBytes(8).toString('hex');
   const msg = [
@@ -47,7 +47,7 @@ async function smtpSend({ host, port, user, pass, from, to, subject, text, html,
   const secure = +port === 465;
   let sock = await new Promise((res, rej) => {
     const s = secure ? tls.connect({ host, port, servername: host }, () => res(s)) : net.connect({ host, port }, () => res(s));
-    s.once('error', rej);
+    s.once('error', rej); s.setTimeout(timeout, () => s.destroy(new Error('SMTP bağlantı zaman aşımı')));
   });
   sock.setTimeout(timeout, () => sock.destroy(new Error('SMTP zaman aşımı')));
   let r = reader(sock);
@@ -61,7 +61,8 @@ async function smtpSend({ host, port, user, pass, from, to, subject, text, html,
   try {
     await cmd(null, [220]);
     let ehlo = await cmd('EHLO ' + me, [250]);
-    if (!secure && /STARTTLS/i.test(ehlo.text)) {
+    if (!secure && (requireTls || /STARTTLS/i.test(ehlo.text))) {
+      if (!/STARTTLS/i.test(ehlo.text)) throw new Error('SMTP sunucusu STARTTLS sunmuyor; şifre düz metin gönderilmez (465 portunu deneyin)');
       await cmd('STARTTLS', [220]);
       r.detach();
       sock = await new Promise((res, rej) => { const s = tls.connect({ socket: sock, servername: host }, () => res(s)); s.once('error', rej); });

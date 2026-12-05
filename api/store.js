@@ -16,21 +16,32 @@ function createStore(dir) {
       try { fs.renameSync(file, file + '.bozuk-' + Date.now()); } catch (e3) { /* yok */ }
     }
   }
-  let timer = null;
+  let timer = null, lastError = null, size = 0;
+  const MAX_TOTAL = +process.env.UYELIK_MAX_MB > 0 ? +process.env.UYELIK_MAX_MB * 1048576 : 300 * 1048576;
   function flush() {
     timer = null;
     try {
       fs.mkdirSync(dir, { recursive: true });
       const tmp = file + '.tmp-' + process.pid;
-      fs.writeFileSync(tmp, JSON.stringify(S));
+      const text = JSON.stringify(S); size = Buffer.byteLength(text);
+      const fd = fs.openSync(tmp, 'w'); try { fs.writeSync(fd, text); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
       try { fs.copyFileSync(file, file + '.bak'); } catch (e) { /* ilk yazım */ }
       fs.renameSync(tmp, file);
-    } catch (e) { console.error('[üyelik] kaydedilemedi', e); }
+      // günlük yedek (son 14 gün)
+      const day = new Date().toISOString().slice(0, 10), daily = path.join(dir, `uyelik-${day}.json`);
+      if (!fs.existsSync(daily)) {
+        fs.copyFileSync(file, daily);
+        fs.readdirSync(dir).filter(f => /^uyelik-\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort().slice(0, -14).forEach(f => { try { fs.unlinkSync(path.join(dir, f)); } catch (e) { /* */ } });
+      }
+      lastError = null;
+    } catch (e) { lastError = String(e && e.message || e); console.error('[üyelik] kaydedilemedi', e); }
   }
   return {
     get S() { return S; },
     save() { if (!timer) timer = setTimeout(flush, 300); },
-    flushNow() { if (timer) { clearTimeout(timer); flush(); } }
+    flushNow() { if (timer) { clearTimeout(timer); flush(); } },
+    get lastError() { return lastError; },
+    tooBig() { return size > MAX_TOTAL; }
   };
 }
 

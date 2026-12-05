@@ -71,7 +71,7 @@ async function run({ dataDir, publicDir, forceOsm = false, log = console.log, fe
   vm.runInContext(src, ctx, { filename: 'live-update.js' });
 
   const status = { t: new Date().toISOString() };
-  await waitFlag(win, '__LIVEdone', 20 * 60000);
+  try { await waitFlag(win, '__LIVEdone', 20 * 60000); } catch (e) { win.__LIVEerr = win.__LIVEerr || 'zaman aşımı'; }
   if (win.__LIVEerr) { status.live = 'hata: ' + win.__LIVEerr; }
   else {
     const bad = validLive(win.__LIVE, prev);
@@ -84,16 +84,17 @@ async function run({ dataDir, publicDir, forceOsm = false, log = console.log, fe
   }
   log('live:', status.live);
 
-  await waitFlag(win, '__OSMdone', 15 * 60000);
-  if (win.__OSMerr === 'skip') status.osm = 'bugün değil';
-  else if (win.__OSMerr) status.osm = 'hata: ' + win.__OSMerr;
-  else {
-    const o = JSON.parse(win.__OSMJ);
-    if (!Array.isArray(o.fuel) || o.fuel.length < 5000) status.osm = 'geçersiz';
-    else { await writeAtomic(path.join(dataDir, 'osm.json'), win.__OSMJ); status.osm = `tamam ${o.fuel.length} istasyon`; }
-  }
-  log('osm:', status.osm);
-  await writeAtomic(path.join(dataDir, 'status.json'), JSON.stringify(status));
+  try {
+    await waitFlag(win, '__OSMdone', 15 * 60000);
+    if (win.__OSMerr === 'skip') status.osm = 'bugün değil';
+    else if (win.__OSMerr) status.osm = 'hata: ' + win.__OSMerr;
+    else {
+      const o = JSON.parse(win.__OSMJ);
+      if (!Array.isArray(o.fuel) || o.fuel.length < 5000) status.osm = 'geçersiz';
+      else { await writeAtomic(path.join(dataDir, 'osm.json'), win.__OSMJ); status.osm = `tamam ${o.fuel.length} istasyon`; }
+    }
+  } catch (e) { status.osm = 'hata: ' + (e && e.message || e); }
+  finally { log('osm:', status.osm); await writeAtomic(path.join(dataDir, 'status.json'), JSON.stringify(status)).catch(() => {}); }
   return status;
 }
 

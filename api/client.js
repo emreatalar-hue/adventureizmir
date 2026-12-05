@@ -45,7 +45,7 @@
     es.onmessage = function (ev) {
       var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
       var all = m.c === 'onay' || m.c === 'pub';           // onay değişince görünür belgeler değişebilir
-      subs.forEach(function (s) { if (all || (s.c === m.c && (s.kind === 'c' || s.id === m.id))) refresh(s); });
+      subs.forEach(function (s) { if (all || (s.c === m.c && (s.kind === 'c' || !m.id || s.id === m.id))) refresh(s); });
     };
     es.onerror = function () { wasDown = true; };
     es.onopen = function () { if (wasDown) { wasDown = false; subs.forEach(refresh); } };
