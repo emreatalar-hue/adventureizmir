@@ -3,6 +3,7 @@
 Site Türkçedir; tüm metin, commit mesajı ve rapor Türkçe yazılır. Yer adları Türkçe yazılır.
 
 ## Yapı
+- Alan adı: https://adventureizmir.com (Easypanel, `batipro` projesi, `adventureizmir` servisi). Sağlık/veri durumu: https://adventureizmir.com/healthz
 - Sitenin tamamı `public/index.html` içindedir: tek sayfa, `#anasayfa`, `#turlar`, `#rotalar`, `#planla`, `#pasaport`, `#kulup`, `#hesap` görünümleri.
 - Veri dosyaları `public/data/`, görseller `public/img/` altındadır.
 - Aynı site claude.ai'de bir artifact olarak da yayındadır: slug `4889c90b-e91f-4d52-98ad-f9e9dbea0f88`, herkese açık.

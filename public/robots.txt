@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://adventureizmir.com/sitemap.xml

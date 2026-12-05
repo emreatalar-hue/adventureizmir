@@ -29,12 +29,12 @@ tests/             npm test
    - Name: `adventureizmir-var`
    - Mount Path: `/app/var`
 5. **Alan adı:**
-   - **Domains**'te alan adını ekleyin (örneğin `adventureizmir.com` ve `www.adventureizmir.com`).
+   - **Domains**'te alan adını ekleyin `adventureizmir.com` ve `www.adventureizmir.com` (www → ana alan adına yönlendirme).
    - Port `3000`, HTTPS açık. Easypanel Let's Encrypt sertifikasını kendi alır.
 6. **DNS:** Alan adının yönetim panelinde `A` kaydını (`@` ve `www`) sunucunun IP adresine yönlendirin.
 7. **Otomatik yayın:** **Deploy**'a basın. **Auto Deploy**'u açarsanız `main`'e her gönderimde site kendiliğinden güncellenir.
 8. **Kontrol:**
-   - `https://ALANADI/healthz` sayfası `{"ok":true,...}` döndürmeli.
+   - `https://adventureizmir.com/healthz` sayfası `{"ok":true,...}` döndürmeli.
    - Konteyner açıldıktan birkaç dakika sonra `guncelleme.live` alanında `tamam …` görünmeli.
 
 ### Ortam değişkenleri (isteğe bağlı)
