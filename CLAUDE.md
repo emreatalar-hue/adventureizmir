@@ -8,7 +8,10 @@ Site Türkçedir; tüm metin, commit mesajı ve rapor Türkçe yazılır. Yer ad
 - Veri dosyaları `public/data/`, görseller `public/img/` altındadır.
 - Aynı site claude.ai'de bir artifact olarak da yayındadır: slug `4889c90b-e91f-4d52-98ad-f9e9dbea0f88`, herkese açık.
   - `index.html`'deki bir değişiklik iki yerde de çalışmalıdır.
-  - `window.claude` varsa üyelik özellikleri açıktır (claude.ai). Yoksa (`SOLO` modu, bu sunucu) üyelik bölümleri "yakında" olarak görünür.
+  - Bu sunucuda `index.html`'e `/api/client.js` eklenir. Bu betik `window.claude.use('db'|'user')` arayüzünü `api/` arka ucuyla sağlar ve `window.__ADVSRV` bayrağını koyar; sitede bu `SRV` modudur (e-posta koduyla giriş).
+  - claude.ai'de `window.claude` platformdan gelir. İkisi de yoksa (`SOLO`, örneğin yalnız statik barındırma) üyelik bölümleri "yakında" görünür.
+  - Erişim kuralları `api/index.js` içindeki `RULES` tablosundadır; artifact'in db kurallarıyla aynı anlamı taşır. Kural değişirse ikisi de güncellenir.
+  - Üyelik verisi `DATA_DIR/uyelik.json` dosyasındadır; bu dosyayı elle düzenleme, sunucu çalışırken üzerine yazar.
 - `updater/live-update.js`, artifact'teki `data/update.js` ile aynı dosyadır; biri değişirse diğeri de güncellenir.
 
 ## Değişiklik yaparken

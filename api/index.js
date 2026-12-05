@@ -1,0 +1,221 @@
+// Üyelik arka ucu: e-posta koduyla şifresiz giriş, belge veritabanı, erişim kuralları ve canlı bildirim (SSE).
+// Sitenin claude.ai sürümündeki window.claude.use('db'/'user') arayüzünü /api/client.js ile taklit eder;
+// böylece sitedeki üyelik kodu iki ortamda da aynı çalışır.
+'use strict';
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+const { createStore } = require('./store');
+const { sendMail } = require('./mail');
+
+// Erişim seviyeleri: 0 ziyaretçi, 1 giriş yapmış (onay bekleyen), 2 onaylı üye, 3 yönetici
+const L = { view: 0, login: 1, member: 2, owner: 3 };
+// claude.ai sürümündeki db kurallarının karşılığı. self: belge kimliği kullanıcının kendi kimliğiyse geçerli kural.
+const FOTO = { read: 'view', write: 'owner', self: { read: 'view', write: 'member' } };
+const RULES = {
+  reg: { read: 'member', write: 'owner', self: { read: 'login', write: 'member' } },
+  uye: { read: 'member', write: 'owner', self: { read: 'login', write: 'login' } },
+  ozel: { read: 'owner', write: 'owner', self: { read: 'login', write: 'login' } },
+  kan: { read: 'owner', write: 'owner', self: { read: 'login', write: 'login' } },
+  onay: { read: 'owner', write: 'owner', self: { read: 'login', write: 'owner' } },
+  pub: { read: 'view', write: 'owner' },
+  ppx: { read: 'member', write: 'owner', self: { read: 'login', write: 'member' } },
+  gal: FOTO, yor: FOTO, rota: FOTO, fa: FOTO, fb: FOTO, fc: FOTO, fd: FOTO
+};
+const ID = /^[A-Za-z0-9_-]{1,64}$/;
+const EMAIL = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[a-z]{2,}$/i;
+const MAX_DOC = 1200000;      // bir belge en fazla ~1,2 MB (fotoğraf parçaları 800 KB)
+const MAX_BODY = 1500000;
+const SESSION_DAYS = 60;
+const COOKIE = 'adv_s';
+
+function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
+  const store = createStore(dataDir);
+  const S = store.S;
+  if (!S.secret) { S.secret = crypto.randomBytes(32).toString('hex'); store.save(); }
+  const SECRET = process.env.SECRET || S.secret;
+  const admins = () => String(process.env.ADMIN_EMAILS || process.env.ADMIN_EMAIL || '').toLowerCase().split(/[,\s]+/).filter(Boolean);
+  const hash = (...a) => crypto.createHash('sha256').update(SECRET + '|' + a.join('|')).digest('hex');
+  const now = () => Date.now();
+
+  // ---------- yardımcılar ----------
+  const json = (res, code, obj, extra = {}) => { const b = JSON.stringify(obj); res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...extra }); res.end(b); };
+  const cookies = req => Object.fromEntries(String(req.headers.cookie || '').split(';').map(x => x.trim().split('=')).filter(x => x[0]).map(([k, ...v]) => [k, decodeURIComponent(v.join('='))]));
+  const isHttps = req => process.env.COOKIE_SECURE === '0' ? false : (req.headers['x-forwarded-proto'] === 'https' || !!req.socket.encrypted || process.env.COOKIE_SECURE === '1');
+  const ipOf = req => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+  function readBody(req) {
+    return new Promise((res, rej) => {
+      let n = 0; const ch = [];
+      req.on('data', c => { n += c.length; if (n > MAX_BODY) { rej(Object.assign(new Error('çok büyük'), { status: 413 })); req.destroy(); } else ch.push(c); });
+      req.on('end', () => { if (!ch.length) return res({}); try { res(JSON.parse(Buffer.concat(ch).toString('utf8'))); } catch (e) { rej(Object.assign(new Error('geçersiz JSON'), { status: 400 })); } });
+      req.on('error', rej);
+    });
+  }
+  const coll = c => (S.data[c] || (S.data[c] = {}));
+
+  function userOf(req) {
+    const tok = cookies(req)[COOKIE];
+    if (!tok || tok.length > 100) return null;
+    const s = S.sessions[hash('s', tok)];
+    if (!s || s.exp < now()) return null;
+    const u = S.users[s.uid];
+    return u ? { id: s.uid, ...u } : null;
+  }
+  const isOwner = u => !!(u && admins().includes(u.email));
+  function approved(uid) {
+    const on = S.data.onay && S.data.onay[uid];
+    if (on && on.data && on.data.ok === false) return false;
+    if (on && on.data && on.data.ok === true) return true;
+    const p = S.data.pub && S.data.pub.onayli;
+    return !!(p && p.data && Array.isArray(p.data.ids) && p.data.ids.includes(uid));
+  }
+  const levelOf = u => !u ? 0 : isOwner(u) ? 3 : approved(u.id) ? 2 : 1;
+  function can(op, c, id, u) {
+    const r = RULES[c]; if (!r) return false;
+    const lv = levelOf(u);
+    if (lv >= L[r[op]]) return true;
+    return !!(r.self && u && id === u.id && lv >= L[r.self[op]]);
+  }
+
+  // ---------- canlı bildirim (SSE) ----------
+  const streams = new Set();
+  function notify(c, id) {
+    const line = 'data: ' + JSON.stringify({ c, id }) + '\n\n';
+    for (const s of streams) { try { s.write(line); } catch (e) { streams.delete(s); } }
+  }
+  setInterval(() => { for (const s of streams) { try { s.write(': ping\n\n'); } catch (e) { streams.delete(s); } } }, 25000).unref();
+
+  // ---------- e-posta ----------
+  const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const mailHtml = (title, body) => `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px;color:#16181a"><h2 style="margin:0 0 12px">${esc(title)}</h2>${body}<p style="color:#777;font-size:12px;margin-top:28px">Adventure İzmir · <a href="${publicUrl}">${publicUrl.replace(/^https?:\/\//, '')}</a></p></div>`;
+  const notifyMail = (to, subject, text, html) => sendMail({ to, subject, text, html }).catch(e => console.error('[e-posta] gönderilemedi', to, e.message));
+
+  // giriş kodu sınırları
+  const ipHits = new Map();
+  function limited(key, max, win) { const t = now(); const a = (ipHits.get(key) || []).filter(x => t - x < win); if (a.length >= max) { ipHits.set(key, a); return true; } a.push(t); ipHits.set(key, a); return false; }
+  setInterval(() => { const t = now(); for (const [k, a] of ipHits) if (!a.some(x => t - x < 3600e3)) ipHits.delete(k); for (const [h, s] of Object.entries(S.sessions)) if (s.exp < t) { delete S.sessions[h]; store.save(); } for (const [e, c] of Object.entries(S.codes)) if (c.exp < t - 3600e3) { delete S.codes[e]; store.save(); } }, 600000).unref();
+
+  // ---------- istemci betiği ----------
+  const clientJs = fs.readFileSync(path.join(__dirname, 'client.js'));
+
+  // ---------- yönlendirici ----------
+  async function handle(req, res, p) {
+    if (p === '/api/client.js') { res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' }); return res.end(clientJs); }
+    const u = userOf(req);
+    const m = req.method;
+    if (m !== 'GET' && m !== 'HEAD' && req.headers['x-adv'] !== '1') return json(res, 403, { error: 'istek reddedildi' });
+
+    if (p === '/api/events' && m === 'GET') {
+      res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+      res.write('retry: 4000\n\n'); streams.add(res); req.on('close', () => streams.delete(res)); return;
+    }
+    if (p === '/api/me') {
+      if (m === 'POST') {
+        if (!u) return json(res, 401, { error: 'giriş gerekli' });
+        const b = await readBody(req); const name = String(b.name || '').trim().replace(/\s+/g, ' ').slice(0, 60);
+        if (name.length < 2) return json(res, 400, { error: 'Adını yaz.' });
+        S.users[u.id].name = name; store.save(); notify('profil', u.id); return json(res, 200, { ok: true });
+      }
+      return json(res, 200, u ? { uid: u.id, name: u.name, email: u.email, owner: isOwner(u), approved: levelOf(u) >= 2 } : { uid: null });
+    }
+    if (p === '/api/profiles' && m === 'POST') {
+      const b = await readBody(req); const ids = Array.isArray(b.ids) ? b.ids.slice(0, 500) : [];
+      const own = isOwner(u); const out = {};
+      ids.forEach(id => { const x = typeof id === 'string' && S.users[id]; if (x) out[id] = own ? { name: x.name, email: x.email } : { name: x.name }; });
+      return json(res, 200, { profiles: out });
+    }
+    if (p === '/api/auth/start' && m === 'POST') {
+      const b = await readBody(req); const email = String(b.email || '').trim().toLowerCase();
+      if (!EMAIL.test(email) || email.length > 120) return json(res, 400, { error: 'Geçerli bir e-posta adresi yaz.' });
+      if (limited('ip:' + ipOf(req), 20, 3600e3)) return json(res, 429, { error: 'Çok fazla deneme. Biraz sonra tekrar dene.' });
+      const c0 = S.codes[email];
+      if (c0 && now() - c0.sent < 60000) return json(res, 429, { error: 'Kod az önce gönderildi; 1 dakika sonra yeniden isteyebilirsin.' });
+      const hour = (c0 && c0.hour && now() - c0.hour.t < 3600e3) ? c0.hour : { t: now(), n: 0 };
+      if (hour.n >= 6) return json(res, 429, { error: 'Bu adres için çok fazla kod istendi. Bir saat sonra tekrar dene.' });
+      const code = String(crypto.randomInt(0, 1e6)).padStart(6, '0');
+      S.codes[email] = { h: hash('c', email, code), exp: now() + 10 * 60000, tries: 0, sent: now(), hour: { t: hour.t, n: hour.n + 1 } };
+      store.save();
+      try {
+        await sendMail({ to: email, subject: `Adventure İzmir giriş kodun: ${code}`, text: `Adventure İzmir giriş kodun: ${code}\n\nKod 10 dakika geçerlidir. Bu isteği sen yapmadıysan bu e-postayı yok sayabilirsin.`, html: mailHtml('Giriş kodun', `<p style="font-size:32px;letter-spacing:6px;font-weight:bold;margin:8px 0 16px">${code}</p><p>Kod 10 dakika geçerlidir. Bu isteği sen yapmadıysan bu e-postayı yok sayabilirsin.</p>`) });
+      } catch (e) { console.error('[e-posta] kod gönderilemedi', e.message); delete S.codes[email]; store.save(); return json(res, 502, { error: 'E-posta gönderilemedi. Biraz sonra tekrar dene; sorun sürerse yöneticiye yaz.' }); }
+      return json(res, 200, { ok: true });
+    }
+    if (p === '/api/auth/verify' && m === 'POST') {
+      const b = await readBody(req); const email = String(b.email || '').trim().toLowerCase(); const code = String(b.code || '').replace(/\D/g, '');
+      const c = S.codes[email];
+      if (!c || c.exp < now()) return json(res, 400, { error: 'Kodun süresi doldu; yeni kod iste.' });
+      if (c.tries >= 5) return json(res, 429, { error: 'Çok fazla hatalı deneme; yeni kod iste.' });
+      if (!crypto.timingSafeEqual(Buffer.from(c.h), Buffer.from(hash('c', email, code)))) { c.tries++; store.save(); return json(res, 400, { error: 'Kod hatalı.' }); }
+      let uid = S.emails[email];
+      if (!uid) {
+        const name = String(b.name || '').trim().replace(/\s+/g, ' ').slice(0, 60);
+        if (name.length < 2) return json(res, 200, { needName: true });
+        uid = 'u' + crypto.randomBytes(9).toString('hex');
+        S.users[uid] = { email, name, t: now() }; S.emails[email] = uid;
+      }
+      delete S.codes[email];
+      const tok = crypto.randomBytes(32).toString('base64url');
+      S.sessions[hash('s', tok)] = { uid, exp: now() + SESSION_DAYS * 864e5, t: now() };
+      store.save();
+      const ck = `${COOKIE}=${tok}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}${isHttps(req) ? '; Secure' : ''}`;
+      return json(res, 200, { ok: true, uid }, { 'Set-Cookie': ck });
+    }
+    if (p === '/api/auth/logout' && m === 'POST') {
+      const tok = cookies(req)[COOKIE]; if (tok) { delete S.sessions[hash('s', tok)]; store.save(); }
+      return json(res, 200, { ok: true }, { 'Set-Cookie': `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0` });
+    }
+
+    const mm = /^\/api\/db\/([a-z]+)(?:\/([^/]+))?$/.exec(p);
+    if (mm) {
+      const [, c, id] = mm;
+      if (!RULES[c]) return json(res, 404, { error: 'koleksiyon yok' });
+      if (id !== undefined && !ID.test(id)) return json(res, 400, { error: 'geçersiz kimlik' });
+      if (m === 'GET' && id === undefined) {
+        const all = coll(c);
+        const docs = Object.entries(all).filter(([k]) => can('read', c, k, u)).map(([k, v]) => ({ id: k, data: v.data }));
+        return json(res, 200, { docs });
+      }
+      if (m === 'GET') {
+        if (!can('read', c, id, u)) return json(res, 403, { error: 'izin yok' });
+        const d = coll(c)[id]; return json(res, 200, { doc: d ? { id, data: d.data } : null });
+      }
+      if (m === 'PUT' || m === 'PATCH' || m === 'DELETE') {
+        if (!u) return json(res, 401, { error: 'giriş gerekli' });
+        if (!can('write', c, id, u)) return json(res, 403, { error: 'izin yok' });
+        if (m === 'DELETE') { delete coll(c)[id]; store.save(); notify(c, id); return json(res, 200, { ok: true }); }
+        const b = await readBody(req);
+        if (!b || typeof b !== 'object' || Array.isArray(b)) return json(res, 400, { error: 'belge bir nesne olmalı' });
+        const prev = coll(c)[id];
+        const data = m === 'PATCH' ? { ...(prev ? prev.data : {}), ...b } : b;
+        if (JSON.stringify(data).length > MAX_DOC) return json(res, 413, { error: 'belge çok büyük' });
+        coll(c)[id] = { data, t: now(), by: u.id };
+        store.save(); notify(c, id);
+        afterWrite(c, id, prev, data, u);
+        return json(res, 200, { ok: true });
+      }
+    }
+    return json(res, 404, { error: 'bulunamadı' });
+  }
+
+  // bildirim e-postaları: yeni başvuru → yöneticiye; onay → üyeye
+  function afterWrite(c, id, prev, data, u) {
+    if (c === 'uye' && !prev && !isOwner(u)) {
+      const name = (S.users[id] && S.users[id].name) || 'Yeni üye';
+      admins().forEach(to => notifyMail(to, `Yeni üyelik başvurusu: ${name}`, `${name} üyelik başvurusu yaptı. Onaylamak için: ${publicUrl}/#hesap`, mailHtml('Yeni üyelik başvurusu', `<p><b>${esc(name)}</b> üyelik başvurusu yaptı.</p><p><a href="${publicUrl}/#hesap">Yönetici panelini aç</a></p>`)));
+    }
+    if (c === 'onay' && data && data.ok === true && !(prev && prev.data && prev.data.ok === true) && S.users[id] && id !== u.id) {
+      const x = S.users[id];
+      notifyMail(x.email, 'Adventure İzmir üyeliğin onaylandı', `Merhaba ${x.name}, üyeliğin onaylandı. Artık turlara katılabilir, haritaya fotoğraf ekleyebilir ve yorum yazabilirsin: ${publicUrl}`, mailHtml('Üyeliğin onaylandı 🏍', `<p>Merhaba ${esc(x.name)},</p><p>Üyeliğin onaylandı. Artık turlara katılabilir, haritaya fotoğraf ekleyebilir, yorum yazabilir ve yol pasaportunu kullanabilirsin.</p><p><a href="${publicUrl}/#turlar">Turlara göz at</a></p>`));
+    }
+  }
+
+  return {
+    async handle(req, res, p) {
+      try { await handle(req, res, p); }
+      catch (e) { if (!res.headersSent) json(res, e.status || 500, { error: e.status ? e.message : 'sunucu hatası' }); else res.end(); if (!e.status) console.error('[api]', e); }
+    },
+    store, levelOf, userOf
+  };
+}
+
+module.exports = { createApi, RULES };

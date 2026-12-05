@@ -12,6 +12,8 @@ const PUBLIC = path.resolve(process.env.PUBLIC_DIR || path.join(__dirname, 'publ
 // Sunucunun ürettiği canlı veri (live.json, osm.json) buraya yazılır. Easypanel'de kalıcı disk (volume) bağlayın.
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, 'var'));
 const LIVE_FILES = new Set(['data/live.json', 'data/osm.json']);
+// Üyelik arka ucu (UYELIK=off ile kapatılabilir; kapalıysa site üyelik bölümlerini "yakında" gösterir)
+const API = process.env.UYELIK === 'off' ? null : require('./api').createApi({ dataDir: DATA_DIR, publicUrl: process.env.PUBLIC_URL || 'https://adventureizmir.com' });
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8',
@@ -34,7 +36,7 @@ async function gzipped(file, st) {
   const k = file + ':' + st.mtimeMs + ':' + st.size;
   const hit = gzCache.get(file);
   if (hit && hit.k === k) return hit.buf;
-  const raw = await fsp.readFile(file);
+  const raw = await readMaybeInjected(file);
   const buf = zlib.brotliCompressSync ? { br: zlib.brotliCompressSync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9 } }), gz: zlib.gzipSync(raw, { level: 9 }) } : { gz: zlib.gzipSync(raw, { level: 9 }) };
   gzCache.set(file, { k, buf });
   return buf;
@@ -51,6 +53,13 @@ async function resolveFile(rel) {
   return null;
 }
 
+// index.html'e üyelik istemcisini ekle (sitenin kendi betiklerinden önce çalışmalı)
+async function readMaybeInjected(file) {
+  const raw = await fsp.readFile(file);
+  if (!API || path.basename(file) !== 'index.html' || path.dirname(file) !== PUBLIC) return raw;
+  return Buffer.from(raw.toString('utf8').replace(/<head>/i, '<head>\n<script src="/api/client.js"></script>'), 'utf8');
+}
+
 const SEC = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
@@ -59,7 +68,6 @@ const SEC = {
 };
 
 async function handle(req, res) {
-  if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }); return res.end(); }
   const host = String(req.headers.host || '');
   if (/^www\./i.test(host)) { res.writeHead(301, { Location: 'https://' + host.slice(4) + req.url }); return res.end(); }
   let p;
@@ -69,6 +77,8 @@ async function handle(req, res) {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end(JSON.stringify({ ok: true, guncelleme: live }));
   }
+  if (p.startsWith('/api/')) { if (API) return API.handle(req, res, p); res.writeHead(404); return res.end(); }
+  if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }); return res.end(); }
   if (p.includes('\0') || p.split('/').includes('..')) { res.writeHead(400); return res.end(); }
   let rel = p.replace(/^\/+/, '');
   if (rel === '' || rel.endsWith('/')) rel += 'index.html';
@@ -90,6 +100,7 @@ async function handle(req, res) {
     res.writeHead(200, { ...h, 'Content-Encoding': useBr ? 'br' : 'gzip', 'Content-Length': body.length });
     return res.end(req.method === 'HEAD' ? undefined : body);
   }
+  if (API && rel === 'index.html') { const b = await readMaybeInjected(f.file); res.writeHead(200, { ...h, 'Content-Length': b.length }); return res.end(req.method === 'HEAD' ? undefined : b); }
   res.writeHead(200, { ...h, 'Content-Length': f.st.size });
   if (req.method === 'HEAD') return res.end();
   fs.createReadStream(f.file).on('error', () => res.destroy()).pipe(res);
@@ -102,8 +113,8 @@ const server = http.createServer((req, res) => {
 if (require.main === module) {
   server.listen(PORT, () => console.log(`Adventure İzmir ${PORT} portunda yayında (public: ${PUBLIC}, veri: ${DATA_DIR})`));
   if (process.env.UPDATER !== 'off') require('./updater/scheduler').start({ dataDir: DATA_DIR, publicDir: PUBLIC });
-  const stop = () => server.close(() => process.exit(0));
+  const stop = () => { if (API) API.store.flushNow(); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 3000).unref(); };
   process.on('SIGTERM', stop); process.on('SIGINT', stop);
 }
 
-module.exports = { server, handle };
+module.exports = { server, handle, API };

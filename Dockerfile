@@ -5,6 +5,7 @@ RUN apk add --no-cache tzdata
 WORKDIR /app
 COPY package.json server.js ./
 COPY updater ./updater
+COPY api ./api
 COPY public ./public
 RUN mkdir -p /app/var && chown -R node:node /app/var
 USER node

@@ -5,6 +5,7 @@
 Bağımlılığı olmayan tek bir Node.js konteyneri:
 
 - `server.js`: `public/` klasörünü sıkıştırarak (brotli/gzip) ve önbellek başlıklarıyla sunar.
+- `api/`: üyelik arka ucu. E-postaya gelen 6 haneli kodla şifresiz giriş, başvuru ve yönetici onayı, katılım listeleri, yorumlar, haritaya fotoğraf, yol pasaportu. Veriler `DATA_DIR/uyelik.json` dosyasında, yani sunucunun kendi diskinde tutulur.
 - `updater/`: her sabah 07:43'te (İstanbul) Open-Meteo hava tahminini ve KGM kapalı yollar listesini çeker ve `live.json` dosyasını yeniler. Pazartesileri OpenStreetMap akaryakıt, hastane ve jandarma noktalarını da yeniler (`osm.json`).
 
 ```
@@ -37,10 +38,29 @@ tests/             npm test
    - `https://adventureizmir.com/healthz` sayfası `{"ok":true,...}` döndürmeli.
    - Konteyner açıldıktan birkaç dakika sonra `guncelleme.live` alanında `tamam …` görünmeli.
 
-### Ortam değişkenleri (isteğe bağlı)
+### Ortam değişkenleri
+
+Easypanel'de **Environment** sekmesine yazılır, ardından **Deploy** yapılır.
+
+**Üyelik için gerekli:**
+
+| Değişken | Örnek | Açıklama |
+|---|---|---|
+| `ADMIN_EMAILS` | `emre@ornek.com` | Yönetici e-posta adresleri (virgülle ayrılabilir). Bu adresle giriş yapan kişi yönetici panelini görür. |
+| `SMTP_HOST` | `smtp.gmail.com` | Giriş kodlarını gönderecek e-posta sunucusu |
+| `SMTP_PORT` | `465` | 465 (SSL) ya da 587 (STARTTLS) |
+| `SMTP_USER` | `uyelik@adventureizmir.com` | E-posta kullanıcı adı |
+| `SMTP_PASS` | `…` | E-posta şifresi. Gmail'de normal şifre çalışmaz; Google Hesabı → Güvenlik → **Uygulama şifreleri**'nden alınan 16 haneli şifre yazılır. |
+| `MAIL_FROM` | `Adventure İzmir <uyelik@adventureizmir.com>` | Gönderen adı ve adresi (SMTP hesabıyla aynı adres olmalı) |
+
+SMTP ayarlanmazsa site açılır ama kimse giriş yapamaz: kod isteyen kişi "E-posta gönderilemedi" uyarısı görür.
+
+**İsteğe bağlı:**
 
 | Değişken | Varsayılan | Açıklama |
 |---|---|---|
+| `PUBLIC_URL` | `https://adventureizmir.com` | E-postalardaki bağlantılar |
+| `UYELIK` | açık | `off` yazılırsa üyelik kapanır, bölümler "yakında" görünür |
 | `PORT` | `3000` | Dinlenen port |
 | `DATA_DIR` | `/app/var` | Canlı verinin yazıldığı kalıcı klasör |
 | `UPDATE_TIME` | `07:43` | Günlük güncelleme saati (İstanbul) |
@@ -55,8 +75,16 @@ npm run veri         # hava + KGM verisini şimdi yenile (internet gerekir)
 npm run veri:osm     # OSM noktalarını da yenile (uzun sürer)
 ```
 
-## Üyelik bölümü
+## Üyelik nasıl çalışır
 
-Sitenin üyelik özellikleri şu an yalnızca claude.ai'deki sürümde çalışıyor; bu özellikler katılım listesi, haritaya fotoğraf, yorumlar, yol pasaportu ve yönetici paneli. Bu sunucuda bu bölümler "Üyelik yakında" olarak görünür.
+1. **Giriş:** Ziyaretçi Hesabım sayfasında e-posta adresini yazar ve gelen 6 haneli kodu girer. Kod 10 dakika geçerlidir, tek kullanımlıktır ve 5 hatalı denemeden sonra geçersiz olur. İlk girişte ad soyad istenir; oturum 60 gün açık kalır.
+2. **Başvuru:** Üye motor bilgisini ve isteğe bağlı acil durum bilgilerini doldurup başvurur. Yöneticiye "Yeni üyelik başvurusu" e-postası gider.
+3. **Onay:** Yönetici, Hesabım sayfasındaki yönetici panelinden onaylar. Üyeye "Üyeliğin onaylandı" e-postası gider ve şunlar açılır: tura katılım, haritaya fotoğraf, yorum, galeri, yol pasaportu ve kendi turları.
+4. **Erişim kuralları sunucuda uygulanır:**
+   - Onaysız kişi yalnızca kendi başvurusunu ve kişisel bilgilerini yazabilir.
+   - Kişisel ve acil durum bilgilerini yalnızca kişinin kendisi ve yönetici görür.
+   - E-posta adreslerini yalnızca yönetici görür.
+   - Diğer kurallar `api/index.js` dosyasının başındaki `RULES` tablosundadır.
+5. **Yedek:** `/app/var/uyelik.json` tüm üyelik verisidir; her kayıtta bir önceki sürüm `uyelik.json.bak` olarak saklanır. Easypanel'in volume yedeği ya da bu dosyanın düzenli kopyası yeterlidir.
 
-İkinci aşamada aynı sunucuya küçük bir arka uç eklenecek: e-posta koduyla şifresiz giriş ve veritabanı. O zaman veriler Türkiye'deki sunucuda tutulacak ve KVKK metni buna göre güncellenecek.
+Aynı `index.html` claude.ai'de de çalışır: orada üyelik claude.ai hesabıyla, burada e-posta koduyla yapılır. İki sürümün üye verileri ayrıdır.

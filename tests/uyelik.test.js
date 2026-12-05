@@ -1,0 +1,131 @@
+'use strict';
+// Üyelik arka ucu: giriş, erişim kuralları, onay akışı
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'advm-'));
+process.env.DATA_DIR = dir;
+process.env.MAIL_DEV = '1';
+process.env.ADMIN_EMAILS = 'emre@ornek.com';
+process.env.UPDATER = 'off';
+delete require.cache[require.resolve('../server')];
+const { server, API } = require('../server');
+const { outbox } = require('../api/mail');
+
+let base;
+test.before(() => new Promise(r => server.listen(0, () => { base = 'http://127.0.0.1:' + server.address().port; r(); })));
+test.after(() => { server.close(); API.store.flushNow(); });
+
+function client() {
+  let cookie = '';
+  const call = async (m, p, body, extra = {}) => {
+    const r = await fetch(base + p, { method: m, headers: { 'Content-Type': 'application/json', 'X-Adv': '1', ...(cookie ? { Cookie: cookie } : {}), ...extra }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0].endsWith('=') ? '' : sc.split(';')[0];
+    let j = {}; try { j = await r.json(); } catch (e) { /* boş */ }
+    return { status: r.status, j };
+  };
+  return {
+    call,
+    async login(email, name) {
+      let r = await call('POST', '/api/auth/start', { email }); assert.strictEqual(r.status, 200, JSON.stringify(r.j));
+      const code = /(\d{6})/.exec(outbox.filter(x => x.to === email).pop().text)[1];
+      r = await call('POST', '/api/auth/verify', { email, code });
+      if (r.j.needName) r = await call('POST', '/api/auth/verify', { email, code, name });
+      assert.strictEqual(r.status, 200, JSON.stringify(r.j));
+      return (await call('GET', '/api/me')).j;
+    }
+  };
+}
+
+test('index.html üyelik istemcisini içerir', async () => {
+  const t = await (await fetch(base + '/')).text();
+  assert.match(t, /<head>\s*<script src="\/api\/client.js"><\/script>/);
+  const c = await fetch(base + '/api/client.js'); assert.strictEqual(c.status, 200);
+});
+
+test('giriş: kod, hatalı kod, ad zorunluluğu, oturum ve çıkış', async () => {
+  const a = client();
+  let r = await a.call('POST', '/api/auth/start', { email: 'gecersiz' }); assert.strictEqual(r.status, 400);
+  r = await a.call('POST', '/api/auth/start', { email: 'Ali@Ornek.com' }); assert.strictEqual(r.status, 200);
+  r = await a.call('POST', '/api/auth/start', { email: 'ali@ornek.com' }); assert.strictEqual(r.status, 429, 'bir dakika içinde ikinci kod yok');
+  const code = /(\d{6})/.exec(outbox.filter(x => x.to === 'ali@ornek.com').pop().text)[1];
+  r = await a.call('POST', '/api/auth/verify', { email: 'ali@ornek.com', code: code === '000000' ? '111111' : '000000' }); assert.strictEqual(r.status, 400);
+  r = await a.call('POST', '/api/auth/verify', { email: 'ali@ornek.com', code }); assert.strictEqual(r.j.needName, true);
+  r = await a.call('POST', '/api/auth/verify', { email: 'ali@ornek.com', code, name: 'Ali Yılmaz' }); assert.strictEqual(r.status, 200);
+  const me = (await a.call('GET', '/api/me')).j;
+  assert.strictEqual(me.name, 'Ali Yılmaz'); assert.strictEqual(me.owner, false); assert.strictEqual(me.approved, false);
+  r = await a.call('POST', '/api/auth/verify', { email: 'ali@ornek.com', code }); assert.strictEqual(r.status, 400, 'kod tek kullanımlık');
+  await a.call('POST', '/api/auth/logout');
+  assert.strictEqual((await a.call('GET', '/api/me')).j.uid, null);
+});
+
+test('CSRF başlığı olmadan yazma reddedilir', async () => {
+  const r = await fetch(base + '/api/auth/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"email":"x@ornek.com"}' });
+  assert.strictEqual(r.status, 403);
+});
+
+test('erişim kuralları ve onay akışı', async () => {
+  const owner = client(), uye = client(), anon = client(), diger = client();
+  const O = await owner.login('emre@ornek.com', 'Emre');
+  assert.strictEqual(O.owner, true);
+  const U = await uye.login('veli@ornek.com', 'Veli Kaya');
+  const D = await diger.login('ayse@ornek.com', 'Ayşe Demir');
+
+  // onay bekleyen: kendi başvurusu ve kişisel bilgisi yazılır, katılım/galeri yazılamaz
+  assert.strictEqual((await uye.call('PUT', '/api/db/uye/' + U.uid, { marka: 'Yamaha', t: 1 })).status, 200);
+  assert.strictEqual((await uye.call('PUT', '/api/db/ozel/' + U.uid, { kan: 'A Rh+' })).status, 200);
+  assert.strictEqual((await uye.call('PUT', '/api/db/reg/' + U.uid, { tours: ['pz-2026-12-13'] })).status, 403);
+  assert.strictEqual((await uye.call('PUT', '/api/db/gal/' + U.uid, { items: [] })).status, 403);
+  assert.strictEqual((await uye.call('PUT', '/api/db/uye/' + D.uid, { x: 1 })).status, 403, 'başkasının belgesi');
+  assert.strictEqual((await uye.call('PUT', '/api/db/onay/' + U.uid, { ok: true })).status, 403, 'kendini onaylayamaz');
+  assert.strictEqual((await anon.call('PUT', '/api/db/uye/x1', { x: 1 })).status, 401);
+
+  // okuma: kişisel bilgi yalnızca sahibine ve yöneticiye
+  assert.strictEqual((await diger.call('GET', '/api/db/ozel/' + U.uid)).status, 403);
+  assert.strictEqual((await owner.call('GET', '/api/db/ozel/' + U.uid)).j.doc.data.kan, 'A Rh+');
+  assert.deepStrictEqual((await diger.call('GET', '/api/db/ozel')).j.docs, []);
+  assert.strictEqual((await owner.call('GET', '/api/db/ozel')).j.docs.length, 1);
+  assert.deepStrictEqual((await anon.call('GET', '/api/db/uye')).j.docs, []);
+  assert.strictEqual((await uye.call('GET', '/api/db/uye')).j.docs.length, 1, 'onay bekleyen yalnızca kendini görür');
+
+  // yönetici onaylar → üye katılabilir, bildirim e-postası gider
+  const n0 = outbox.length;
+  assert.strictEqual((await owner.call('PUT', '/api/db/onay/' + U.uid, { ok: true, t: 1 })).status, 200);
+  assert.ok(outbox.slice(n0).some(x => x.to === 'veli@ornek.com' && /onaylandı/.test(x.subject)));
+  assert.strictEqual((await uye.call('GET', '/api/me')).j.approved, true);
+  assert.strictEqual((await uye.call('PUT', '/api/db/reg/' + U.uid, { tours: ['pz-2026-12-13'] })).status, 200);
+  assert.strictEqual((await uye.call('PATCH', '/api/db/reg/' + U.uid, { bike: 'Ténéré 700' })).status, 200);
+  const reg = (await uye.call('GET', '/api/db/reg/' + U.uid)).j.doc.data;
+  assert.deepStrictEqual(reg, { tours: ['pz-2026-12-13'], bike: 'Ténéré 700' });
+  assert.strictEqual((await diger.call('GET', '/api/db/reg')).j.docs.length, 0, 'onaysız kişi katılım listesini görmez');
+  assert.strictEqual((await anon.call('GET', '/api/db/gal')).status, 200);
+  assert.strictEqual((await anon.call('PUT', '/api/db/pub/onayli', { ids: [] })).status, 401);
+  assert.strictEqual((await uye.call('PUT', '/api/db/pub/onayli', { ids: [] })).status, 403);
+
+  // isimler: herkes ad görür, e-postayı yalnızca yönetici
+  const pa = (await anon.call('POST', '/api/profiles', { ids: [U.uid] })).j.profiles;
+  assert.deepStrictEqual(pa[U.uid], { name: 'Veli Kaya' });
+  const po = (await owner.call('POST', '/api/profiles', { ids: [U.uid] })).j.profiles;
+  assert.strictEqual(po[U.uid].email, 'veli@ornek.com');
+
+  // onay kaldırılınca yazma kapanır
+  await owner.call('PUT', '/api/db/onay/' + U.uid, { ok: false });
+  assert.strictEqual((await uye.call('PUT', '/api/db/reg/' + U.uid, { tours: [] })).status, 403);
+  assert.strictEqual((await uye.call('DELETE', '/api/db/uye/' + U.uid)).status, 200, 'kendi başvurusunu silebilir');
+
+  // geçersiz girdiler
+  assert.strictEqual((await owner.call('PUT', '/api/db/yok/abc', { x: 1 })).status, 404);
+  assert.strictEqual((await owner.call('PUT', '/api/db/gal/../x', { x: 1 })).status, 404);
+  assert.strictEqual((await owner.call('PUT', '/api/db/gal/' + O.uid, [1, 2])).status, 400);
+  assert.strictEqual((await owner.call('PUT', '/api/db/gal/' + O.uid, { b: 'x'.repeat(1300000) })).status, 413);
+});
+
+test('veriler diske yazılır', async () => {
+  API.store.flushNow();
+  const j = JSON.parse(fs.readFileSync(path.join(dir, 'uyelik.json'), 'utf8'));
+  assert.ok(Object.keys(j.users).length >= 3);
+  assert.ok(!JSON.stringify(j).includes('"code"'), 'kodlar açık metin saklanmaz');
+});
