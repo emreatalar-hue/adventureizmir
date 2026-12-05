@@ -46,7 +46,7 @@ Easypanel'de **Environment** sekmesine yazılır, ardından **Deploy** yapılır
 
 | Değişken | Örnek | Açıklama |
 |---|---|---|
-| `ADMIN_EMAILS` | `emre@ornek.com` | Yönetici e-posta adresleri (virgülle ayrılabilir). Bu adresle giriş yapan kişi yönetici panelini görür. |
+| `ADMIN_EMAILS` | *(boş bırakılabilir)* | Ek yönetici e-posta adresleri (virgülle ayrılabilir). `emreatalar@gmail.com` kodda kurucu yönetici olarak tanımlıdır; ayrıca yazmaya gerek yok. |
 | `SMTP_HOST` | `smtp.gmail.com` | Giriş kodlarını gönderecek e-posta sunucusu |
 | `SMTP_PORT` | `465` | 465 (SSL) ya da 587 (STARTTLS) |
 | `SMTP_USER` | `uyelik@adventureizmir.com` | E-posta kullanıcı adı |

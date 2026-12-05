@@ -37,7 +37,8 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
   if (!S.fails) S.fails = {};
   if (!S.secret) { S.secret = crypto.randomBytes(32).toString('hex'); store.save(); }
   const SECRET = process.env.SECRET || S.secret;
-  const admins = () => String(process.env.ADMIN_EMAILS || process.env.ADMIN_EMAIL || '').toLowerCase().split(/[,\s]+/).filter(Boolean);
+  // Kurucu yönetici her zaman emreatalar@gmail.com; ADMIN_EMAILS ile başka adresler eklenebilir.
+  const admins = () => ['emreatalar@gmail.com', ...String(process.env.ADMIN_EMAILS || process.env.ADMIN_EMAIL || '').toLowerCase().split(/[,\s]+/)].filter(Boolean);
   const hash = (...a) => crypto.createHash('sha256').update(SECRET + '|' + a.join('|')).digest('hex');
   const now = () => Date.now();
 
@@ -129,8 +130,9 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
     }
     if (p === '/api/profiles' && m === 'POST') {
       const b = await readBody(req); const ids = Array.isArray(b.ids) ? b.ids.slice(0, 500) : [];
-      const own = isOwner(u); const out = {};
-      ids.forEach(id => { const x = typeof id === 'string' && Object.hasOwn(S.users, id) && S.users[id]; if (x) out[id] = own ? { name: x.name, email: x.email } : { name: x.name }; });
+      const own = isOwner(u); const out = {}; const lv = levelOf(u);
+      // Üye adları yalnızca onaylı üyelere ve yöneticiye gösterilir; herkes kendi adını görür.
+      ids.forEach(id => { const x = typeof id === 'string' && Object.hasOwn(S.users, id) && S.users[id]; if (x && (lv >= 2 || (u && id === u.id))) out[id] = own ? { name: x.name, email: x.email } : { name: x.name }; });
       return json(res, 200, { profiles: out });
     }
     if (p === '/api/auth/start' && m === 'POST') {

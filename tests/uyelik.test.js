@@ -105,9 +105,11 @@ test('erişim kuralları ve onay akışı', async () => {
   assert.strictEqual((await anon.call('PUT', '/api/db/pub/onayli', { ids: [] })).status, 401);
   assert.strictEqual((await uye.call('PUT', '/api/db/pub/onayli', { ids: [] })).status, 403);
 
-  // isimler: herkes ad görür, e-postayı yalnızca yönetici
+  // isimler: ziyaretçi göremez, onaylı üye adı görür, e-postayı yalnızca yönetici
   const pa = (await anon.call('POST', '/api/profiles', { ids: [U.uid] })).j.profiles;
-  assert.deepStrictEqual(pa[U.uid], { name: 'Veli Kaya' });
+  assert.strictEqual(pa[U.uid], undefined);
+  const pu = (await uye.call('POST', '/api/profiles', { ids: [U.uid] })).j.profiles;
+  assert.deepStrictEqual(pu[U.uid], { name: 'Veli Kaya' });
   const po = (await owner.call('POST', '/api/profiles', { ids: [U.uid] })).j.profiles;
   assert.strictEqual(po[U.uid].email, 'veli@ornek.com');
 

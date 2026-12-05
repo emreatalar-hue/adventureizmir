@@ -80,7 +80,7 @@ async function smtpSend({ host, port, user, pass, from, to, subject, text, html,
 }
 
 async function sendMail({ to, subject, text, html }) {
-  if (process.env.MAIL_DEV === '1') { outbox.push({ to, subject, text, html, t: Date.now() }); if (process.env.MAIL_DEV_LOG === '1') console.log('[e-posta-dev]', to, '|', subject); return; }
+  if (process.env.MAIL_DEV === '1') { outbox.push({ to, subject, text, html, t: Date.now() }); if (process.env.MAIL_DEV_LOG === '1' || process.env.MAIL_DEV_LOG === '2') console.log('[e-posta-dev]', to, '|', subject, process.env.MAIL_DEV_LOG === '2' ? '| ' + String(text).replace(/\s+/g, ' ').slice(0, 200) : ''); return; }
   const host = process.env.SMTP_HOST;
   if (!host) { console.log(`[e-posta] SMTP ayarlı değil, gönderilmedi → ${to}: ${subject}`); throw new Error('SMTP ayarlı değil'); }
   await smtpSend({ host, port: +process.env.SMTP_PORT || 465, user: process.env.SMTP_USER, pass: process.env.SMTP_PASS || '', from: process.env.MAIL_FROM || process.env.SMTP_USER, to, subject, text, html });
