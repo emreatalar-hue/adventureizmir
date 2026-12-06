@@ -96,12 +96,13 @@
       var b = {}; for (var k in body) b[k] = body[k]; b.pow = { c: ch.c, d: ch.d, s: ch.s, n: n }; return api('POST', url, b); }); })
       .catch(function (e) { if (e && e.status === 428 && (tries || 0) < 2) return withPow(url, body, (tries || 0) + 1); throw e; });
   }
-  function startCode(email, web) { return withPow('/api/auth/start', { email: email, web: web || undefined }, 0); }
+  function startCode(email, hp) { return withPow('/api/auth/start', { email: email, hp: hp || undefined }, 0); }
   window.advAuth = {
     me: function () { return meP; },
     start: function (email, web) { return startCode(email, web); },
     login: function (email, pw) { return withPow('/api/auth/login', { email: email, pw: pw }, 0); },
-    setPassword: function (pw) { return api('POST', '/api/auth/password', { pw: pw }); },
+    setPassword: function (pw, cur) { return api('POST', '/api/auth/password', { pw: pw, cur: cur || undefined }); },
+    logoutAll: function () { return api('POST', '/api/auth/logout', { all: true }); },
     verify: function (email, code, name) { return api('POST', '/api/auth/verify', { email: email, code: code, name: name || undefined }); },
     rename: function (name) { return api('POST', '/api/me', { name: name }); },
     logout: function () { return api('POST', '/api/auth/logout'); }

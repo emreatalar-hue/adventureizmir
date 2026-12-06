@@ -162,7 +162,7 @@ test('denetim düzeltmeleri: XFF, boyut sınırı, bozuk girdi, SSE gizliliği',
 
 test('giriş kodu koruması: bot tuzağı, tekrar kullanılan kanıt, sahte imza', async () => {
   const a = client(); const n0 = outbox.length;
-  let r = await a.start('bot@ornek.com', { web: 'http://spam' }); assert.strictEqual(r.status, 200);
+  let r = await a.start('bot@ornek.com', { hp: 'http://spam' }); assert.strictEqual(r.status, 200);
   assert.ok(!outbox.slice(n0).some(x => x.to === 'bot@ornek.com'), 'tuzağa düşen isteğe e-posta gitmez');
   const ch = (await a.call('GET', '/api/auth/challenge')).j; const n = pow.solve(ch.c, ch.d);
   r = await a.call('POST', '/api/auth/start', { email: 'k1@ornek.com', pow: { ...ch, n } }); assert.strictEqual(r.status, 200);
@@ -199,8 +199,26 @@ test('isteğe bağlı şifre: belirle, şifreyle gir, hatalıda kilit, kaldır',
   const c = client();
   for (let i = 0; i < 10; i++) await loginPw(c, 'sifre@ornek.com', 'yanlis' + i);
   r = await loginPw(c, 'sifre@ornek.com', 'Ege-Yolu-2026'); assert.strictEqual(r.status, 429);
-  // kaldır
-  r = await b.call('POST', '/api/auth/password', { pw: null }); assert.strictEqual(r.status, 200);
+  // şifreyle açılmış oturumda değiştirme/kaldırma mevcut şifreyi ister
+  r = await b.call('POST', '/api/auth/password', { pw: 'Yeni-Sifre-77' }); assert.strictEqual(r.status, 403);
+  r = await b.call('POST', '/api/auth/password', { pw: null, cur: 'yanlis' }); assert.strictEqual(r.status, 403);
+  const d = client(); r = await loginPw(d, 'sifre@ornek.com', 'Ege-Yolu-2026');
+  // c ağı kilitli olsa da (aynı test IP'si) d de aynı IP'de; kilit adres+ağ çiftine bağlı olduğundan burada 429 beklenir
+  assert.strictEqual(r.status, 429);
+  r = await b.call('POST', '/api/auth/password', { pw: null, cur: 'Ege-Yolu-2026' }); assert.strictEqual(r.status, 200);
   assert.strictEqual((await b.call('GET', '/api/me')).j.hasPw, false);
   const raw = JSON.stringify(API.store.S); assert.ok(!raw.includes('Ege-Yolu-2026'), 'düz şifre saklanmaz');
+});
+
+test('kilit başka ağdaki üyeyi etkilemez; ağ bloğu ve IPv6', async () => {
+  const email = 'agci@ornek.com';
+  const at = async (ip) => { const H = { 'Content-Type': 'application/json', 'X-Adv': '1', 'X-Forwarded-For': ip }; const ch = await (await fetch(base + '/api/auth/challenge', { headers: H })).json();
+    const r = await fetch(base + '/api/auth/start', { method: 'POST', headers: H, body: JSON.stringify({ email, pow: { ...ch, n: pow.solve(ch.c, ch.d) } }) }); return r.status; };
+  for (let i = 0; i < 3; i++) { assert.strictEqual(await at('203.0.113.' + (10 + i)), 200); API.store.S.codes[email].sent -= 61000; }
+  assert.strictEqual(await at('203.0.113.50'), 429, 'aynı /24 ağından 4. kod yok');
+  assert.strictEqual(await at('198.51.100.7'), 200, 'başka ağdan üye hâlâ kod alabilir');
+  // sıkıştırılmış IPv6 adresleri aynı /64 sayılır
+  const e6 = 'v6@ornek.com', at6 = async (ip) => { const H = { 'Content-Type': 'application/json', 'X-Adv': '1', 'X-Forwarded-For': ip }; const ch = await (await fetch(base + '/api/auth/challenge', { headers: H })).json(); return (await fetch(base + '/api/auth/start', { method: 'POST', headers: H, body: JSON.stringify({ email: e6, pow: { ...ch, n: pow.solve(ch.c, ch.d) } }) })).status; };
+  for (const ip of ['2a02:e0::1:2:3:4', '2a02:e0::5:6:7:8', '2a02:e0:0:0:9::1']) { assert.strictEqual(await at6(ip), 200); API.store.S.codes[e6].sent -= 61000; }
+  assert.strictEqual(await at6('2a02:e0::a:b:c:d'), 429);
 });

@@ -92,10 +92,14 @@ Aynı `index.html` claude.ai'de de çalışır: orada üyelik claude.ai hesabıy
 ## Giriş kodu koruması
 - Kod istemeden önce tarayıcı küçük bir işlem kanıtı (proof-of-work) hesaplar: normalde ~0,2 sn, saldırı anında telefonda birkaç saniye. `AUTH_POW_BITS` (varsayılan 16) ve `AUTH_POW_HARD` (20) ile ayarlanır.
 - Formda görünmez bir bot tuzağı alanı vardır; dolduran isteğe kod gönderilmez.
-- Sınırlar: adres başına 1 dk ara, günde en fazla 3 kod; IP başına saatte 20, aynı ağ bloğu (/24) başına saatte 40; yeni (kayıtsız) adreslere saatte 30, günde 200; toplam günde 400 e-posta (`AUTH_DAY_CAP`, Gmail'in ~500 sınırının altında).
-- 10 dakikada 15'ten ya da saatte 40'tan fazla kod istenirse koruma moduna geçilir: kanıt zorlaşır, yeni adreslere saatte en fazla 10 kod gider, kayıtlı üyeler girmeye devam eder, yöneticilere 6 saatte bir uyarı e-postası gider.
+- Sınırlar: adres başına 1 dk ara; aynı adrese aynı ağ bloğundan günde 3 kod (başka ağdan istekler üyenin hakkını tüketmez), adres başına mutlak tavan günde 10; IP başına saatte 60, ağ bloğu (/24, IPv6 /64) başına 120; yeni (kayıtsız) adreslere saatte 30, günde 200; toplam günde 400 e-posta (`AUTH_DAY_CAP`). Günlük sayaçlar dosyada tutulur, yeniden başlatmada sıfırlanmaz.
+- Kısa sürede çok sayıda kayıtsız adrese kod istenirse koruma moduna geçilir: kanıt zorlaşır, yeni adreslere saatte en fazla 10 kod gider, kayıtlı üyeler girmeye devam eder. Yönetici uyarı e-postaları günde en fazla 6.
+- `TRUST_PROXY_HOPS`: önündeki güvenilen vekil sayısı (Easypanel/Traefik için 1, önüne Cloudflare eklenirse 2). Konteyner portu dışarı açık olmamalı.
+- `SECRET` ortam değişkenine uzun rastgele bir değer verilmesi önerilir; verilmezse sunucu kendi üretip veri dosyasında saklar.
 
 ## İsteğe bağlı şifre
 - Üye ilk girişini e-posta koduyla yapar; isterse Hesabım → "🔑 Şifre"den bir şifre belirler, sonra başka cihazlarda "Üye girişi" sekmesinden e-posta + şifreyle girer. Kodla giriş her zaman yedek olarak kalır.
 - Şifreler scrypt ile tuzlanıp saklanır; düz şifre hiçbir yerde tutulmaz. Şifre belirlenince diğer cihazlardaki oturumlar kapanır.
-- Şifre denemesi de işlem kanıtı ister; IP başına saatte 20, ağ bloğu başına 40 hatalı deneme; bir adrese 24 saatte 10 hatalı şifrede şifreyle giriş 24 saat kapanır ve yöneticiye e-posta gider (kodla giriş açık kalır).
+- Şifre denemesi de işlem kanıtı ister; IP başına saatte 20, ağ bloğu başına 40 hatalı deneme. Aynı adrese aynı ağdan 24 saatte 10 hatalı şifrede o ağdan şifreyle giriş 24 saat kapanır (kodla giriş açık kalır); başka ağdaki üye etkilenmez.
+- Şifre değiştirme ve kaldırma mevcut şifreyi ister; şifresini unutan üye kodla girdikten sonra 15 dakika içinde mevcut şifre sorulmadan değiştirebilir. Değiştirme ve kaldırma diğer cihazlardaki oturumları kapatır; Hesabım'da 'Tüm cihazlardan çık' vardır.
+- scrypt eşzamansız çalışır, aynı anda en fazla 2 hesap yapılır.
