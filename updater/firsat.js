@@ -14,7 +14,6 @@ const SHOPS = [
   { k: 'mototas', ad: 'Mototaş', base: 'https://www.mototas.com.tr', kind: 'tici' },
   { k: 'motomax', ad: 'Motomax', base: 'https://www.motomax.com.tr', kind: 'tsoft' },
   { k: 'motoruma', ad: 'Motoruma', base: 'https://www.motoruma.com', kind: 'nop' },
-  { k: 'enduroworld', ad: 'Enduroworld', base: 'https://www.enduroworld.com.tr', kind: 'auto' },
   { k: 'drd', ad: 'DRD Motorbikes', base: 'https://drdmotorbikes.com', kind: 'tsoft' },
 ];
 

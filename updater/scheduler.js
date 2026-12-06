@@ -30,7 +30,12 @@ function start({ dataDir, publicDir }) {
   const goFirsat = async (why) => {
     if (process.env.FIRSAT === 'off' || fRunning || Date.now() - fLast < 12 * 3600e3) return; fRunning = true;
     try {
-      try { const st = await fsp.stat(path.join(dataDir, 'firsat.json')); if (Date.now() - st.mtimeMs < 20 * 3600e3) return; } catch (e) { /* yok */ }
+      try {
+        const f = path.join(dataDir, 'firsat.json'), st = await fsp.stat(f);
+        // mağaza listesi değiştiyse (eklendi/kaldırıldı) dosya eski sayılmaz, hemen yeniden taranır
+        const ks = (JSON.parse(await fsp.readFile(f, 'utf8')).shops || []).map(x => x.k).join();
+        if (ks === firsat.SHOPS.map(x => x.k).join() && Date.now() - st.mtimeMs < 20 * 3600e3) return;
+      } catch (e) { /* yok ya da bozuk */ }
       fLast = Date.now();
       console.log(`[fırsat] tarama başladı (${why})`);
       const s = await firsat.run({ dataDir, log: (...a) => console.log(...a) });
