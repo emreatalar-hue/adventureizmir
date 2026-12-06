@@ -170,7 +170,7 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
       const hour = (c0 && c0.hour && now() - c0.hour.t < 3600e3) ? c0.hour : { t: now(), n: 0 };
       if (hour.n >= 6) return json(res, 429, { error: 'Bu adres için çok fazla kod istendi. Bir saat sonra tekrar dene.' });
       const day = (c0 && c0.day && now() - c0.day.t < 864e5) ? c0.day : { t: now(), n: 0 };
-      if (day.n >= 10) return json(res, 429, { error: 'Bu adres için bugün çok fazla kod istendi. Yarın tekrar dene.' });
+      if (day.n >= 3) return json(res, 429, { error: 'Bu adrese bugün 3 kod gönderildi; günlük sınır doldu. Son gelen kod 10 dakika geçerli; süresi geçtiyse yarın tekrar dene ya da yöneticiye yaz.' });
       // günlük e-posta tavanı; saldırı anında yeni (kayıtsız) adreslere öncelik verilmez
       const known = Object.hasOwn(S.emails, email);
       if (!known && (limited('new:h', underAttack() ? 10 : 30, 3600e3) || limited('new:d', 200, 864e5))) return json(res, 429, { error: 'Şu an çok fazla yeni giriş isteği var. Biraz sonra tekrar dene.' });

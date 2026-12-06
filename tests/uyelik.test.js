@@ -170,3 +170,12 @@ test('giriş kodu koruması: bot tuzağı, tekrar kullanılan kanıt, sahte imza
   const ch2 = (await a.call('GET', '/api/auth/challenge')).j;
   r = await a.call('POST', '/api/auth/start', { email: 'k3@ornek.com', pow: { c: ch2.c, d: 1, s: ch2.s, n: pow.solve(ch2.c, 1) } }); assert.strictEqual(r.status, 428, 'zorluk düşürülemez');
 });
+
+test('aynı adrese günde en fazla 3 kod', async () => {
+  const a = client(); const email = 'gunluk@ornek.com';
+  for (let i = 0; i < 3; i++) {
+    const r = await a.start(email); assert.strictEqual(r.status, 200, 'kod ' + (i + 1));
+    API.store.S.codes[email].sent -= 61000;   // bir dakikalık bekleme süresini atla
+  }
+  const r = await a.start(email); assert.strictEqual(r.status, 429); assert.match(r.j.error, /3 kod/);
+});

@@ -1292,7 +1292,7 @@ function lgRestore(){const E=$('#lgE');if(!E)return;let o=null;try{o=JSON.parse(
 document.addEventListener('input',e=>{if(e.target.id==='lgC'){try{sessionStorage.setItem(LGK+'c',e.target.value)}catch(x){}}});
 document.addEventListener('submit',async e=>{if(e.target.id!=='lgF'||!window.advAuth)return;e.preventDefault();const E=$('#lgE'),C=$('#lgC'),N=$('#lgN'),M=$('#lgM'),G=$('#lgGo'),S2=$('#lgS2');const em=E.value.trim();
  if(!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(em)){M.textContent='Geçerli bir e-posta adresi yaz.';E.focus();return}
- G.disabled=true;try{if(S2.hidden){M.textContent='Güvenlik kontrolü yapılıyor…';await advAuth.start(em,($('#lgW')||{}).value||'');lgSave(em);S2.hidden=false;E.readOnly=true;G.textContent='Giriş yap';$('#lgRe').hidden=false;M.textContent='Kod '+em+' adresine gönderildi. Gelen kutusunda yoksa istenmeyen klasörüne bak.';C.focus()}
+ G.disabled=true;try{if(S2.hidden){M.textContent='Güvenlik kontrolü yapılıyor…';await advAuth.start(em,($('#lgW')||{}).value||'');lgSave(em);S2.hidden=false;E.readOnly=true;G.textContent='Giriş yap';$('#lgRe').hidden=false;M.textContent='Kod '+em+' adresine gönderildi. Gelen kutusunda yoksa istenmeyen klasörüne bak. Bir adrese günde en fazla 3 kod gönderilir.';C.focus()}
  else{const code=C.value.replace(/\D/g,'');if(code.length!==6){M.textContent='E-postadaki 6 haneli kodu yaz.';C.focus();return}
   try{const r=await advAuth.verify(em,code,N.value.trim());if(r&&r.needName){$('#lgNW').hidden=false;M.textContent=N.value.trim()?'Adını ve soyadını tam yaz.':'İlk girişin: adını ve soyadını yaz, sonra yeniden "Giriş yap"a bas.';N.focus();return}lgDrop();M.textContent='Giriş yapıldı, sayfa yenileniyor…';location.reload()}
   catch(x){M.textContent=x.message}}}
