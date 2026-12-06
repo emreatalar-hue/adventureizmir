@@ -179,3 +179,28 @@ test('aynı adrese günde en fazla 3 kod', async () => {
   }
   const r = await a.start(email); assert.strictEqual(r.status, 429); assert.match(r.j.error, /3 kod/);
 });
+
+test('isteğe bağlı şifre: belirle, şifreyle gir, hatalıda kilit, kaldır', async () => {
+  const a = client(); await a.login('sifre@ornek.com', 'Şifre Deneme');
+  const loginPw = async (c, email, pw) => { const ch = (await c.call('GET', '/api/auth/challenge')).j; return c.call('POST', '/api/auth/login', { email, pw, pow: { c: ch.c, d: ch.d, s: ch.s, n: pow.solve(ch.c, ch.d) } }); };
+  assert.strictEqual((await a.call('GET', '/api/me')).j.hasPw, false);
+  let r = await a.call('POST', '/api/auth/password', { pw: 'kisa' }); assert.strictEqual(r.status, 400);
+  r = await a.call('POST', '/api/auth/password', { pw: '12345678' }); assert.strictEqual(r.status, 400, 'kolay şifre reddedilir');
+  r = await a.call('POST', '/api/auth/password', { pw: 'Ege-Yolu-2026' }); assert.strictEqual(r.status, 200);
+  assert.strictEqual((await a.call('GET', '/api/me')).j.hasPw, true);
+  // başka tarayıcı
+  const b = client();
+  r = await b.call('POST', '/api/auth/login', { email: 'sifre@ornek.com', pw: 'Ege-Yolu-2026' }); assert.strictEqual(r.status, 428, 'kanıtsız şifre denemesi yok');
+  r = await loginPw(b, 'sifre@ornek.com', 'yanlis-sifre'); assert.strictEqual(r.status, 400);
+  r = await loginPw(b, 'yok@ornek.com', 'Ege-Yolu-2026'); assert.strictEqual(r.status, 400); assert.match(r.j.error, /E-posta ya da şifre hatalı/, 'kayıtlı olmayan adres ayırt edilemez');
+  r = await loginPw(b, 'Sifre@Ornek.com', 'Ege-Yolu-2026'); assert.strictEqual(r.status, 200);
+  assert.strictEqual((await b.call('GET', '/api/me')).j.name, 'Şifre Deneme');
+  // 10 hatalı şifre → şifreyle giriş 24 saat kapalı, kod yine çalışır
+  const c = client();
+  for (let i = 0; i < 10; i++) await loginPw(c, 'sifre@ornek.com', 'yanlis' + i);
+  r = await loginPw(c, 'sifre@ornek.com', 'Ege-Yolu-2026'); assert.strictEqual(r.status, 429);
+  // kaldır
+  r = await b.call('POST', '/api/auth/password', { pw: null }); assert.strictEqual(r.status, 200);
+  assert.strictEqual((await b.call('GET', '/api/me')).j.hasPw, false);
+  const raw = JSON.stringify(API.store.S); assert.ok(!raw.includes('Ege-Yolu-2026'), 'düz şifre saklanmaz');
+});

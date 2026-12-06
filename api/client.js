@@ -91,14 +91,17 @@
     return new Promise(function (ok) { var n = 0, mask = d >= 32 ? -1 : ~(-1 >>> d), pl = p.length;
       (function step() { var end = n + 50000; for (; n < end; n++) { fill(pl, n); if ((blk() & mask) === 0) return ok(String(n)); } setTimeout(step, 0); })(); });
   }
-  function startCode(email, web, tries) {
+  function withPow(url, body, tries) {
     return api('GET', '/api/auth/challenge').then(function (ch) { return solve(ch.c, ch.d).then(function (n) {
-      return api('POST', '/api/auth/start', { email: email, web: web || undefined, pow: { c: ch.c, d: ch.d, s: ch.s, n: n } }); }); })
-      .catch(function (e) { if (e && e.status === 428 && (tries || 0) < 2) return startCode(email, web, (tries || 0) + 1); throw e; });
+      var b = {}; for (var k in body) b[k] = body[k]; b.pow = { c: ch.c, d: ch.d, s: ch.s, n: n }; return api('POST', url, b); }); })
+      .catch(function (e) { if (e && e.status === 428 && (tries || 0) < 2) return withPow(url, body, (tries || 0) + 1); throw e; });
   }
+  function startCode(email, web) { return withPow('/api/auth/start', { email: email, web: web || undefined }, 0); }
   window.advAuth = {
     me: function () { return meP; },
-    start: function (email, web) { return startCode(email, web, 0); },
+    start: function (email, web) { return startCode(email, web); },
+    login: function (email, pw) { return withPow('/api/auth/login', { email: email, pw: pw }, 0); },
+    setPassword: function (pw) { return api('POST', '/api/auth/password', { pw: pw }); },
     verify: function (email, code, name) { return api('POST', '/api/auth/verify', { email: email, code: code, name: name || undefined }); },
     rename: function (name) { return api('POST', '/api/me', { name: name }); },
     logout: function () { return api('POST', '/api/auth/logout'); }

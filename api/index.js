@@ -65,6 +65,24 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
     });
   }
   const coll = c => (S.data[c] || (S.data[c] = {}));
+  // isteğe bağlı şifre: scrypt ile tuzlanıp saklanır, düz şifre hiçbir yerde tutulmaz
+  const pwHash = (pw, salt) => crypto.scryptSync(String(pw).normalize('NFKC'), salt, 32, { N: 16384, r: 8, p: 1 }).toString('hex');
+  const pwOk = (pw, rec) => { if (!rec || !rec.s || !rec.h) return false; const h = pwHash(pw, rec.s); return h.length === rec.h.length && crypto.timingSafeEqual(Buffer.from(h), Buffer.from(rec.h)); };
+  function newSession(req, uid) {
+    const tok = crypto.randomBytes(32).toString('base64url');
+    S.sessions[hash('s', tok)] = { uid, exp: now() + SESSION_DAYS * 864e5, t: now() };
+    store.save();
+    return `${COOKIE}=${tok}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}${isHttps(req) ? '; Secure' : ''}`;
+  }
+  // işlem kanıtını doğrular; sorun varsa hata yanıtını döndürür
+  function powFail(b) {
+    const w = (b.pow && typeof b.pow === 'object') ? b.pow : {}; const pc = String(w.c || ''), pd = +w.d || 0, pn = String(w.n || '').slice(0, 20);
+    const sig = hmac(pc + '|' + pd), ts = +pc.split('.')[0];
+    if (!pc || typeof w.s !== 'string' || w.s.length !== sig.length || !crypto.timingSafeEqual(Buffer.from(w.s), Buffer.from(sig)) || !(now() - ts < 600e3) || pd < POW_BASE) return { error: 'Güvenlik kontrolü yapılamadı; sayfayı yenileyip tekrar dene.', retry: true };
+    if (underAttack() && pd < POW_HARD) return { error: 'Güvenlik kontrolü yenilendi; tekrar dene.', retry: true };
+    if (powUsed.has(pc) || !pow.check(pc, pn, pd)) return { error: 'Güvenlik kontrolü geçersiz; tekrar dene.', retry: true };
+    powUsed.set(pc, now()); return null;
+  }
 
   function userOf(req) {
     const tok = cookies(req)[COOKIE];
@@ -135,7 +153,7 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
         if (name.length < 2) return json(res, 400, { error: 'Adını yaz.' });
         S.users[u.id].name = name; store.save(); notify('profil', u.id); return json(res, 200, { ok: true });
       }
-      return json(res, 200, u ? { uid: u.id, name: u.name, email: u.email, owner: isOwner(u), approved: levelOf(u) >= 2 } : { uid: null });
+      return json(res, 200, u ? { uid: u.id, name: u.name, email: u.email, owner: isOwner(u), approved: levelOf(u) >= 2, hasPw: !!(S.users[u.id] && S.users[u.id].pw) } : { uid: null });
     }
     if (p === '/api/profiles' && m === 'POST') {
       const b = await readBody(req); const ids = Array.isArray(b.ids) ? b.ids.slice(0, 500) : [];
@@ -156,12 +174,7 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
       const ip = ipOf(req);
       if (limited('ip:' + ip, 20, 3600e3) || limited('net:' + subnetOf(ip), 40, 3600e3)) return json(res, 429, { error: 'Çok fazla deneme. Biraz sonra tekrar dene.' });
       // işlem kanıtı
-      const w = (b.pow && typeof b.pow === 'object') ? b.pow : {}; const pc = String(w.c || ''), pd = +w.d || 0, pn = String(w.n || '').slice(0, 20);
-      const sig = hmac(pc + '|' + pd), ts = +pc.split('.')[0];
-      if (!pc || typeof w.s !== 'string' || w.s.length !== sig.length || !crypto.timingSafeEqual(Buffer.from(w.s), Buffer.from(sig)) || !(now() - ts < 600e3) || pd < POW_BASE) return json(res, 428, { error: 'Güvenlik kontrolü yapılamadı; sayfayı yenileyip tekrar dene.', retry: true });
-      if (underAttack() && pd < POW_HARD) return json(res, 428, { error: 'Güvenlik kontrolü yenilendi; tekrar dene.', retry: true });
-      if (powUsed.has(pc) || !pow.check(pc, pn, pd)) return json(res, 428, { error: 'Güvenlik kontrolü geçersiz; tekrar dene.', retry: true });
-      powUsed.set(pc, now());
+      const pf = powFail(b); if (pf) return json(res, 428, pf);
       limited('gstart', 1e9, 3600e3);
       if (underAttack() && (!S.attackMail || now() - S.attackMail > 6 * 3600e3)) { S.attackMail = now(); store.save(); admins().forEach(to => notifyMail(to, 'Adventure İzmir: yoğun giriş kodu isteği', 'Son bir saatte olağan dışı sayıda giriş kodu istendi. Site koruma moduna geçti: güvenlik kontrolü zorlaştı, yeni adreslere kod gönderimi sınırlandı, kayıtlı üyeler girebiliyor.', mailHtml('Yoğun giriş kodu isteği', '<p>Son bir saatte olağan dışı sayıda giriş kodu istendi. Site koruma moduna geçti: güvenlik kontrolü zorlaştı, yeni adreslere kod gönderimi sınırlandı; kayıtlı üyeler girebiliyor.</p><p>Bir şey yapman gerekmiyor; durum sürerse Easypanel günlüklerine bakabilirsin.</p>'))); }
       const f0 = S.fails[email]; if (f0 && now() - f0.t < 864e5 && f0.n >= 20) return json(res, 429, { error: 'Bu adres için çok fazla hatalı kod girildi; 24 saat sonra tekrar dene.' });
@@ -197,11 +210,45 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
         S.users[uid] = { email, name, t: now() }; S.emails[email] = uid;
       }
       delete S.codes[email]; delete S.fails[email];
-      const tok = crypto.randomBytes(32).toString('base64url');
-      S.sessions[hash('s', tok)] = { uid, exp: now() + SESSION_DAYS * 864e5, t: now() };
+      return json(res, 200, { ok: true, uid }, { 'Set-Cookie': newSession(req, uid) });
+    }
+    if (p === '/api/auth/login' && m === 'POST') {
+      // e-posta + şifre ile giriş (şifre belirlemiş üyeler için)
+      const b = await readBody(req); const email = String(b.email || '').trim().toLowerCase(); const pw = String(b.pw || '');
+      if (!EMAIL.test(email) || email.length > 120 || !pw || pw.length > 200) return json(res, 400, { error: 'E-posta adresini ve şifreni yaz.' });
+      const ip = ipOf(req);
+      if (hits('pwf:' + ip, 3600e3) >= 20 || hits('pwfn:' + subnetOf(ip), 3600e3) >= 40) return json(res, 429, { error: 'Çok fazla hatalı deneme. Bir saat sonra tekrar dene ya da kodla gir.' });
+      const pf = powFail(b); if (pf) return json(res, 428, pf);
+      const f0 = S.pwFails && S.pwFails[email]; if (f0 && now() - f0.t < 864e5 && f0.n >= 10) return json(res, 429, { error: 'Bu adres için çok fazla hatalı şifre denendi; 24 saat şifreyle giriş kapalı. E-postana kod göndererek girebilirsin.' });
+      const uid = Object.hasOwn(S.emails, email) ? S.emails[email] : null; const x = uid && S.users[uid];
+      if (!x || !pwOk(pw, x.pw)) {
+        if (!uid || !x || !x.pw) pwHash(pw, 'sahte-tuz');   // kayıtlı olmayan adreste de aynı sürede yanıt ver
+        limited('pwf:' + ip, 1e9, 3600e3); limited('pwfn:' + subnetOf(ip), 1e9, 3600e3);
+        if (!S.pwFails) S.pwFails = {};
+        const f = (S.pwFails[email] && now() - S.pwFails[email].t < 864e5) ? S.pwFails[email] : (S.pwFails[email] = { n: 0, t: now() }); f.n++; store.save();
+        if (f.n === 10 && x) admins().forEach(to => notifyMail(to, 'Adventure İzmir: şüpheli şifre denemeleri', `${email} adresi için 24 saatte 10 hatalı şifre denendi; şifreyle giriş 24 saat kapatıldı.`, mailHtml('Şüpheli şifre denemeleri', `<p><b>${esc(email)}</b> için 24 saatte 10 hatalı şifre denendi. Şifreyle giriş 24 saat kapatıldı; üye kodla girebilir.</p>`)));
+        return json(res, 400, { error: 'E-posta ya da şifre hatalı. Şifren yoksa ya da unuttuysan e-postana kod gönder.' });
+      }
+      if (S.pwFails) delete S.pwFails[email];
+      return json(res, 200, { ok: true, uid }, { 'Set-Cookie': newSession(req, uid) });
+    }
+    if (p === '/api/auth/password' && m === 'POST') {
+      // şifre belirle / değiştir / kaldır (giriş yapmış üye)
+      if (!u) return json(res, 401, { error: 'giriş gerekli' });
+      const b = await readBody(req);
+      if (limited('pwset:' + u.id, 10, 3600e3)) return json(res, 429, { error: 'Çok fazla deneme. Biraz sonra tekrar dene.' });
+      if (b.pw === null) { delete S.users[u.id].pw; store.save(); return json(res, 200, { ok: true, hasPw: false }); }
+      const pw = String(b.pw || '');
+      if (pw.length < 8) return json(res, 400, { error: 'Şifre en az 8 karakter olmalı.' });
+      if (pw.length > 200) return json(res, 400, { error: 'Şifre çok uzun.' });
+      if (pw.toLowerCase().includes(u.email.split('@')[0].toLowerCase()) || /^(\d)\1+$|^(12345678|123456789|1234567890|password|sifre123|qwerty123)$/i.test(pw)) return json(res, 400, { error: 'Bu şifre kolay tahmin edilir; başka bir şifre seç.' });
+      const salt = crypto.randomBytes(16).toString('hex');
+      S.users[u.id].pw = { s: salt, h: pwHash(pw, salt), t: now() };
+      // diğer cihazlardaki oturumlar kapanır, bu cihazdaki açık kalır
+      const cur = hash('s', cookies(req)[COOKIE] || '');
+      for (const [h, ss] of Object.entries(S.sessions)) if (ss.uid === u.id && h !== cur) delete S.sessions[h];
       store.save();
-      const ck = `${COOKIE}=${tok}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}${isHttps(req) ? '; Secure' : ''}`;
-      return json(res, 200, { ok: true, uid }, { 'Set-Cookie': ck });
+      return json(res, 200, { ok: true, hasPw: true });
     }
     if (p === '/api/auth/logout' && m === 'POST') {
       const tok = cookies(req)[COOKIE]; if (tok) { delete S.sessions[hash('s', tok)]; store.save(); }

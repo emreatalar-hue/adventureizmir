@@ -94,3 +94,8 @@ Aynı `index.html` claude.ai'de de çalışır: orada üyelik claude.ai hesabıy
 - Formda görünmez bir bot tuzağı alanı vardır; dolduran isteğe kod gönderilmez.
 - Sınırlar: adres başına 1 dk ara, günde en fazla 3 kod; IP başına saatte 20, aynı ağ bloğu (/24) başına saatte 40; yeni (kayıtsız) adreslere saatte 30, günde 200; toplam günde 400 e-posta (`AUTH_DAY_CAP`, Gmail'in ~500 sınırının altında).
 - 10 dakikada 15'ten ya da saatte 40'tan fazla kod istenirse koruma moduna geçilir: kanıt zorlaşır, yeni adreslere saatte en fazla 10 kod gider, kayıtlı üyeler girmeye devam eder, yöneticilere 6 saatte bir uyarı e-postası gider.
+
+## İsteğe bağlı şifre
+- Üye ilk girişini e-posta koduyla yapar; isterse Hesabım → "🔑 Şifre"den bir şifre belirler, sonra başka cihazlarda "Üye girişi" sekmesinden e-posta + şifreyle girer. Kodla giriş her zaman yedek olarak kalır.
+- Şifreler scrypt ile tuzlanıp saklanır; düz şifre hiçbir yerde tutulmaz. Şifre belirlenince diğer cihazlardaki oturumlar kapanır.
+- Şifre denemesi de işlem kanıtı ister; IP başına saatte 20, ağ bloğu başına 40 hatalı deneme; bir adrese 24 saatte 10 hatalı şifrede şifreyle giriş 24 saat kapanır ve yöneticiye e-posta gider (kodla giriş açık kalır).
