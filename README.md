@@ -88,3 +88,9 @@ npm run veri:osm     # OSM noktalarını da yenile (uzun sürer)
 5. **Yedek:** `/app/var/uyelik.json` tüm üyelik verisidir; her kayıtta bir önceki sürüm `uyelik.json.bak` olarak saklanır. Easypanel'in volume yedeği ya da bu dosyanın düzenli kopyası yeterlidir.
 
 Aynı `index.html` claude.ai'de de çalışır: orada üyelik claude.ai hesabıyla, burada e-posta koduyla yapılır. İki sürümün üye verileri ayrıdır.
+
+## Giriş kodu koruması
+- Kod istemeden önce tarayıcı küçük bir işlem kanıtı (proof-of-work) hesaplar: normalde ~0,2 sn, saldırı anında telefonda birkaç saniye. `AUTH_POW_BITS` (varsayılan 16) ve `AUTH_POW_HARD` (20) ile ayarlanır.
+- Formda görünmez bir bot tuzağı alanı vardır; dolduran isteğe kod gönderilmez.
+- Sınırlar: adres başına 1 dk ara, saatte 6, günde 10 kod; IP başına saatte 20, aynı ağ bloğu (/24) başına saatte 40; yeni (kayıtsız) adreslere saatte 30, günde 200; toplam günde 400 e-posta (`AUTH_DAY_CAP`, Gmail'in ~500 sınırının altında).
+- 10 dakikada 15'ten ya da saatte 40'tan fazla kod istenirse koruma moduna geçilir: kanıt zorlaşır, yeni adreslere saatte en fazla 10 kod gider, kayıtlı üyeler girmeye devam eder, yöneticilere 6 saatte bir uyarı e-postası gider.

@@ -530,7 +530,7 @@ g.cv .cvbk,g.cv .cvbk *{pointer-events:auto;cursor:pointer}
 .dostl{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}.dostl .card{margin:0}.dostl h3{margin:0 0 2px;font-size:17px}
 .uyer{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:#1d2a33;color:#ffd43b;margin:4px 0}
 .dostf{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin-top:10px}.dostf input{width:100%}
-</style>
+.lghp{position:absolute!important;left:-10000px!important;width:1px;height:1px;overflow:hidden}</style>
 </head>
 <body><a class="skip" href="#ana" onclick="event.preventDefault();document.getElementById(\'ana\').focus()">İçeriğe geç</a>
 <header class="top"><div class="in">
@@ -1269,6 +1269,7 @@ if(SRV){const k=document.getElementById('kvkkSak');if(k)k.innerHTML='<b>Saklama 
 else if(SOLO){const k=document.getElementById('kvkkSak');if(k)k.innerHTML='<b>Saklama:</b> Bu adreste şu an üyelik verisi toplanmıyor; üyelik, katılım listesi, yorum ve fotoğraf bölümleri yakında açılacak. Açıldığında veriler kulübün Türkiye\'deki sunucusunda saklanacak ve bu metin güncellenecek. Acil durum kartına girdiğin bilgiler yalnızca kendi tarayıcında tutulur.'}
 const GIRIS=()=>SRV?`<div class="card giris"><h3>Üye girişi · e-posta ile</h3><p class="mute" style="margin:0 0 10px">Şifre yok: e-posta adresine 6 haneli bir kod göndeririz. İlk girişte hesabın açılır; sonra kısa başvuru formunu doldurursun, yönetici onaylayınca turlara katılım, haritaya fotoğraf ekleme, yorum ve yol pasaportu açılır.</p>
 <form id="lgF" class="lgf" onsubmit="return false" novalidate><label>E-posta<input id="lgE" type="email" inputmode="email" autocomplete="email" maxlength="120" placeholder="ornek@eposta.com" required></label>
+<label class="lghp" aria-hidden="true">Web sitesi<input id="lgW" name="website" tabindex="-1" autocomplete="off"></label>
 <div id="lgS2" hidden><label>Kod<input id="lgC" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 haneli kod"></label><label id="lgNW" hidden>Adın soyadın<input id="lgN" autocomplete="name" maxlength="60" placeholder="Diğer üyeler seni bu adla görür"></label></div>
 <div class="lgb"><button class="btn pri" id="lgGo" type="submit">Kod gönder</button><button class="btn sm" id="lgRe" type="button" hidden>Yeni kod iste</button></div>
 <p class="note" id="lgM" role="status" style="margin:8px 0 0"></p></form></div>`:SOLO?`<div class="card giris"><h3>Üyelik yakında</h3><p>Sitenin üyelik bölümü (katılım listesi, haritaya fotoğraf, yorumlar, yol pasaportu) bu adreste kısa süre içinde açılacak. Giriş şifresiz olacak: e-posta adresine gönderilen kodla yapılacak.</p><p>O zamana kadar turlara katılmak ve ekiple tanışmak için Instagram'dan <a href="https://www.instagram.com/adventure.izmir/" target="_blank" rel="noopener">@adventure.izmir</a> hesabına yaz ya da iki haftada bir yapılan Perşembe buluşmasına gel.</p></div>`:`<div class="card giris"><h3>Nasıl üye olunur? · e-posta ile giriş</h3><ol class="gsteps">
@@ -1291,7 +1292,7 @@ function lgRestore(){const E=$('#lgE');if(!E)return;let o=null;try{o=JSON.parse(
 document.addEventListener('input',e=>{if(e.target.id==='lgC'){try{sessionStorage.setItem(LGK+'c',e.target.value)}catch(x){}}});
 document.addEventListener('submit',async e=>{if(e.target.id!=='lgF'||!window.advAuth)return;e.preventDefault();const E=$('#lgE'),C=$('#lgC'),N=$('#lgN'),M=$('#lgM'),G=$('#lgGo'),S2=$('#lgS2');const em=E.value.trim();
  if(!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(em)){M.textContent='Geçerli bir e-posta adresi yaz.';E.focus();return}
- G.disabled=true;try{if(S2.hidden){await advAuth.start(em);lgSave(em);S2.hidden=false;E.readOnly=true;G.textContent='Giriş yap';$('#lgRe').hidden=false;M.textContent='Kod '+em+' adresine gönderildi. Gelen kutusunda yoksa istenmeyen klasörüne bak.';C.focus()}
+ G.disabled=true;try{if(S2.hidden){M.textContent='Güvenlik kontrolü yapılıyor…';await advAuth.start(em,($('#lgW')||{}).value||'');lgSave(em);S2.hidden=false;E.readOnly=true;G.textContent='Giriş yap';$('#lgRe').hidden=false;M.textContent='Kod '+em+' adresine gönderildi. Gelen kutusunda yoksa istenmeyen klasörüne bak.';C.focus()}
  else{const code=C.value.replace(/\D/g,'');if(code.length!==6){M.textContent='E-postadaki 6 haneli kodu yaz.';C.focus();return}
   try{const r=await advAuth.verify(em,code,N.value.trim());if(r&&r.needName){$('#lgNW').hidden=false;M.textContent=N.value.trim()?'Adını ve soyadını tam yaz.':'İlk girişin: adını ve soyadını yaz, sonra yeniden "Giriş yap"a bas.';N.focus();return}lgDrop();M.textContent='Giriş yapıldı, sayfa yenileniyor…';location.reload()}
   catch(x){M.textContent=x.message}}}

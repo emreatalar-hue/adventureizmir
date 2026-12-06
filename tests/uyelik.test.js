@@ -11,9 +11,12 @@ process.env.DATA_DIR = dir;
 process.env.MAIL_DEV = '1';
 process.env.ADMIN_EMAILS = 'emre@ornek.com';
 process.env.UPDATER = 'off';
+process.env.AUTH_POW_BITS = '8';
+process.env.AUTH_POW_HARD = '10';
 delete require.cache[require.resolve('../server')];
 const { server, API } = require('../server');
 const { outbox } = require('../api/mail');
+const pow = require('../api/pow');
 
 let base;
 test.before(() => new Promise(r => server.listen(0, () => { base = 'http://127.0.0.1:' + server.address().port; r(); })));
@@ -27,10 +30,12 @@ function client() {
     let j = {}; try { j = await r.json(); } catch (e) { /* boş */ }
     return { status: r.status, j };
   };
+  // giriş kodu isterken tarayıcının yaptığı işlem kanıtını hesapla
+  const start = async (email, extra = {}) => { const ch = (await call('GET', '/api/auth/challenge')).j; return call('POST', '/api/auth/start', { email, ...extra, pow: { c: ch.c, d: ch.d, s: ch.s, n: pow.solve(ch.c, ch.d) } }); };
   return {
-    call,
+    call, start,
     async login(email, name) {
-      let r = await call('POST', '/api/auth/start', { email }); assert.strictEqual(r.status, 200, JSON.stringify(r.j));
+      let r = await start(email); assert.strictEqual(r.status, 200, JSON.stringify(r.j));
       const code = /(\d{6})/.exec(outbox.filter(x => x.to === email).pop().text)[1];
       r = await call('POST', '/api/auth/verify', { email, code });
       if (r.j.needName) r = await call('POST', '/api/auth/verify', { email, code, name });
@@ -49,8 +54,9 @@ test('index.html üyelik istemcisini içerir', async () => {
 test('giriş: kod, hatalı kod, ad zorunluluğu, oturum ve çıkış', async () => {
   const a = client();
   let r = await a.call('POST', '/api/auth/start', { email: 'gecersiz' }); assert.strictEqual(r.status, 400);
-  r = await a.call('POST', '/api/auth/start', { email: 'Ali@Ornek.com' }); assert.strictEqual(r.status, 200);
-  r = await a.call('POST', '/api/auth/start', { email: 'ali@ornek.com' }); assert.strictEqual(r.status, 429, 'bir dakika içinde ikinci kod yok');
+  r = await a.call('POST', '/api/auth/start', { email: 'ali@ornek.com' }); assert.strictEqual(r.status, 428, 'işlem kanıtı olmadan kod yok');
+  r = await a.start('Ali@Ornek.com'); assert.strictEqual(r.status, 200);
+  r = await a.start('ali@ornek.com'); assert.strictEqual(r.status, 429, 'bir dakika içinde ikinci kod yok');
   const code = /(\d{6})/.exec(outbox.filter(x => x.to === 'ali@ornek.com').pop().text)[1];
   r = await a.call('POST', '/api/auth/verify', { email: 'ali@ornek.com', code: code === '000000' ? '111111' : '000000' }); assert.strictEqual(r.status, 400);
   r = await a.call('POST', '/api/auth/verify', { email: 'ali@ornek.com', code }); assert.strictEqual(r.j.needName, true);
@@ -152,4 +158,15 @@ test('denetim düzeltmeleri: XFF, boyut sınırı, bozuk girdi, SSE gizliliği',
   reqS.destroy();
   const ev = got.join('').split('\n').filter(l => l.startsWith('data:')).map(l => JSON.parse(l.slice(5)));
   assert.ok(ev.some(e => e.c === 'ozel' && !('id' in e)), JSON.stringify(ev));
+});
+
+test('giriş kodu koruması: bot tuzağı, tekrar kullanılan kanıt, sahte imza', async () => {
+  const a = client(); const n0 = outbox.length;
+  let r = await a.start('bot@ornek.com', { web: 'http://spam' }); assert.strictEqual(r.status, 200);
+  assert.ok(!outbox.slice(n0).some(x => x.to === 'bot@ornek.com'), 'tuzağa düşen isteğe e-posta gitmez');
+  const ch = (await a.call('GET', '/api/auth/challenge')).j; const n = pow.solve(ch.c, ch.d);
+  r = await a.call('POST', '/api/auth/start', { email: 'k1@ornek.com', pow: { ...ch, n } }); assert.strictEqual(r.status, 200);
+  r = await a.call('POST', '/api/auth/start', { email: 'k2@ornek.com', pow: { ...ch, n } }); assert.strictEqual(r.status, 428, 'aynı kanıt ikinci kez kullanılamaz');
+  const ch2 = (await a.call('GET', '/api/auth/challenge')).j;
+  r = await a.call('POST', '/api/auth/start', { email: 'k3@ornek.com', pow: { c: ch2.c, d: 1, s: ch2.s, n: pow.solve(ch2.c, 1) } }); assert.strictEqual(r.status, 428, 'zorluk düşürülemez');
 });

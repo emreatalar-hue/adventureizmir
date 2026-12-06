@@ -48,6 +48,13 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
   const cookies = req => Object.fromEntries(String(req.headers.cookie || '').split(';').map(x => x.trim().split('=')).filter(x => x[0]).map(([k, ...v]) => [k, dec(v.join('='))]));
   const isHttps = req => process.env.COOKIE_SECURE === '0' ? false : (req.headers['x-forwarded-proto'] === 'https' || !!req.socket.encrypted || process.env.COOKIE_SECURE === '1');
   // Ters vekil (Traefik) gerçek istemci adresini X-Forwarded-For listesinin SONUNA ekler; baştaki değerler istemcinin yazabildiği sahte değerler olabilir.
+  const pow = require('./pow');
+  // Giriş kodu koruması: işlem kanıtı zorluğu (bit). Saldırı anında zorlaşır.
+  const POW_BASE = Math.max(1, +process.env.AUTH_POW_BITS || 16), POW_HARD = Math.max(POW_BASE, +process.env.AUTH_POW_HARD || 20);
+  const DAY_ALL = +process.env.AUTH_DAY_CAP || 400;      // Gmail'in ~500/gün sınırının altında
+  const powUsed = new Map();
+  const hmac = x => crypto.createHmac('sha256', SECRET).update(String(x)).digest('hex');
+  const subnetOf = ip => { const v = String(ip).replace(/^::ffff:/, ''); return v.includes(':') ? v.split(':').slice(0, 4).join(':') : v.split('.').slice(0, 3).join('.'); };
   const ipOf = req => { const a = String(req.headers['x-forwarded-for'] || '').split(',').map(x => x.trim()).filter(Boolean); return a.length ? a[a.length - 1] : String(req.socket.remoteAddress || ''); };
   function readBody(req) {
     return new Promise((res, rej) => {
@@ -100,8 +107,10 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
 
   // giriş kodu sınırları
   const ipHits = new Map();
+  function hits(key, win) { const t = now(); return (ipHits.get(key) || []).filter(x => t - x < win).length; }
+  const underAttack = () => hits('gstart', 3600e3) > 40 || hits('gstart', 600e3) > 15;
   function limited(key, max, win) { const t = now(); const a = (ipHits.get(key) || []).filter(x => t - x < win); if (a.length >= max) { ipHits.set(key, a); return true; } a.push(t); ipHits.set(key, a); return false; }
-  setInterval(() => { const t = now(); for (const [k, a] of ipHits) if (!a.some(x => t - x < 3600e3)) ipHits.delete(k); for (const [h, s] of Object.entries(S.sessions)) if (s.exp < t) { delete S.sessions[h]; store.save(); } for (const [e, c] of Object.entries(S.codes)) if (c.exp < t - 3600e3) { delete S.codes[e]; store.save(); } }, 600000).unref();
+  setInterval(() => { const t = now(); for (const [k, a] of ipHits) if (!a.some(x => t - x < 3600e3)) ipHits.delete(k); for (const [h, s] of Object.entries(S.sessions)) if (s.exp < t) { delete S.sessions[h]; store.save(); } for (const [e, c] of Object.entries(S.codes)) if (c.exp < t - 864e5) { delete S.codes[e]; store.save(); } for (const [k, ts] of powUsed) if (t - ts > 900e3) powUsed.delete(k); }, 600000).unref();
 
   // ---------- istemci betiği ----------
   const clientJs = fs.readFileSync(path.join(__dirname, 'client.js'));
@@ -135,17 +144,39 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
       ids.forEach(id => { const x = typeof id === 'string' && Object.hasOwn(S.users, id) && S.users[id]; if (x && (lv >= 2 || (u && id === u.id))) out[id] = own ? { name: x.name, email: x.email } : { name: x.name }; });
       return json(res, 200, { profiles: out });
     }
+    if (p === '/api/auth/challenge' && m === 'GET') {
+      if (limited('ch:' + ipOf(req), 120, 3600e3)) return json(res, 429, { error: 'Çok fazla deneme. Biraz sonra tekrar dene.' });
+      const c = now() + '.' + crypto.randomBytes(12).toString('hex'), d = underAttack() ? POW_HARD : POW_BASE;
+      return json(res, 200, { c, d, s: hmac(c + '|' + d) });
+    }
     if (p === '/api/auth/start' && m === 'POST') {
       const b = await readBody(req); const email = String(b.email || '').trim().toLowerCase();
       if (!EMAIL.test(email) || email.length > 120) return json(res, 400, { error: 'Geçerli bir e-posta adresi yaz.' });
-      if (limited('ip:' + ipOf(req), 20, 3600e3) || limited('global', 300, 3600e3)) return json(res, 429, { error: 'Çok fazla deneme. Biraz sonra tekrar dene.' });
+      if (b.web) return json(res, 200, { ok: true });   // bot tuzağı: görünmez alanı dolduran isteğe kod gönderilmez
+      const ip = ipOf(req);
+      if (limited('ip:' + ip, 20, 3600e3) || limited('net:' + subnetOf(ip), 40, 3600e3)) return json(res, 429, { error: 'Çok fazla deneme. Biraz sonra tekrar dene.' });
+      // işlem kanıtı
+      const w = (b.pow && typeof b.pow === 'object') ? b.pow : {}; const pc = String(w.c || ''), pd = +w.d || 0, pn = String(w.n || '').slice(0, 20);
+      const sig = hmac(pc + '|' + pd), ts = +pc.split('.')[0];
+      if (!pc || typeof w.s !== 'string' || w.s.length !== sig.length || !crypto.timingSafeEqual(Buffer.from(w.s), Buffer.from(sig)) || !(now() - ts < 600e3) || pd < POW_BASE) return json(res, 428, { error: 'Güvenlik kontrolü yapılamadı; sayfayı yenileyip tekrar dene.', retry: true });
+      if (underAttack() && pd < POW_HARD) return json(res, 428, { error: 'Güvenlik kontrolü yenilendi; tekrar dene.', retry: true });
+      if (powUsed.has(pc) || !pow.check(pc, pn, pd)) return json(res, 428, { error: 'Güvenlik kontrolü geçersiz; tekrar dene.', retry: true });
+      powUsed.set(pc, now());
+      limited('gstart', 1e9, 3600e3);
+      if (underAttack() && (!S.attackMail || now() - S.attackMail > 6 * 3600e3)) { S.attackMail = now(); store.save(); admins().forEach(to => notifyMail(to, 'Adventure İzmir: yoğun giriş kodu isteği', 'Son bir saatte olağan dışı sayıda giriş kodu istendi. Site koruma moduna geçti: güvenlik kontrolü zorlaştı, yeni adreslere kod gönderimi sınırlandı, kayıtlı üyeler girebiliyor.', mailHtml('Yoğun giriş kodu isteği', '<p>Son bir saatte olağan dışı sayıda giriş kodu istendi. Site koruma moduna geçti: güvenlik kontrolü zorlaştı, yeni adreslere kod gönderimi sınırlandı; kayıtlı üyeler girebiliyor.</p><p>Bir şey yapman gerekmiyor; durum sürerse Easypanel günlüklerine bakabilirsin.</p>'))); }
       const f0 = S.fails[email]; if (f0 && now() - f0.t < 864e5 && f0.n >= 20) return json(res, 429, { error: 'Bu adres için çok fazla hatalı kod girildi; 24 saat sonra tekrar dene.' });
       const c0 = S.codes[email];
       if (c0 && now() - c0.sent < 60000) return json(res, 429, { error: 'Kod az önce gönderildi; 1 dakika sonra yeniden isteyebilirsin.' });
       const hour = (c0 && c0.hour && now() - c0.hour.t < 3600e3) ? c0.hour : { t: now(), n: 0 };
       if (hour.n >= 6) return json(res, 429, { error: 'Bu adres için çok fazla kod istendi. Bir saat sonra tekrar dene.' });
+      const day = (c0 && c0.day && now() - c0.day.t < 864e5) ? c0.day : { t: now(), n: 0 };
+      if (day.n >= 10) return json(res, 429, { error: 'Bu adres için bugün çok fazla kod istendi. Yarın tekrar dene.' });
+      // günlük e-posta tavanı; saldırı anında yeni (kayıtsız) adreslere öncelik verilmez
+      const known = Object.hasOwn(S.emails, email);
+      if (!known && (limited('new:h', underAttack() ? 10 : 30, 3600e3) || limited('new:d', 200, 864e5))) return json(res, 429, { error: 'Şu an çok fazla yeni giriş isteği var. Biraz sonra tekrar dene.' });
+      if (limited('all:d', DAY_ALL, 864e5)) return json(res, 429, { error: 'Bugünkü e-posta gönderim sınırına ulaşıldı. Yarın tekrar dene ya da yöneticiye yaz.' });
       const code = String(crypto.randomInt(0, 1e6)).padStart(6, '0');
-      S.codes[email] = { h: hash('c', email, code), exp: now() + 10 * 60000, tries: 0, sent: now(), hour: { t: hour.t, n: hour.n + 1 } };
+      S.codes[email] = { h: hash('c', email, code), exp: now() + 10 * 60000, tries: 0, sent: now(), hour: { t: hour.t, n: hour.n + 1 }, day: { t: day.t, n: day.n + 1 } };
       store.save();
       try {
         await sendMail({ to: email, subject: `Adventure İzmir giriş kodun: ${code}`, text: `Adventure İzmir giriş kodun: ${code}\n\nKod 10 dakika geçerlidir. Bu isteği sen yapmadıysan bu e-postayı yok sayabilirsin.`, html: mailHtml('Giriş kodun', `<p style="font-size:32px;letter-spacing:6px;font-weight:bold;margin:8px 0 16px">${code}</p><p>Kod 10 dakika geçerlidir. Bu isteği sen yapmadıysan bu e-postayı yok sayabilirsin.</p>`) });
