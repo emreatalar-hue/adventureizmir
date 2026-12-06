@@ -26,11 +26,12 @@ function start({ dataDir, publicDir }) {
     goFirsat(why);
   };
   // Ekipman fırsatları (mağaza indirimleri): günde bir, hava güncellemesinden sonra
-  let fRunning = false;
+  let fRunning = false, fLast = 0;
   const goFirsat = async (why) => {
-    if (process.env.FIRSAT === 'off' || fRunning) return; fRunning = true;
+    if (process.env.FIRSAT === 'off' || fRunning || Date.now() - fLast < 12 * 3600e3) return; fRunning = true;
     try {
       try { const st = await fsp.stat(path.join(dataDir, 'firsat.json')); if (Date.now() - st.mtimeMs < 20 * 3600e3) return; } catch (e) { /* yok */ }
+      fLast = Date.now();
       console.log(`[fırsat] tarama başladı (${why})`);
       const s = await firsat.run({ dataDir, log: (...a) => console.log(...a) });
       console.log('[fırsat] bitti', JSON.stringify(s));

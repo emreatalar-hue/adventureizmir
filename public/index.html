@@ -56,6 +56,7 @@ button,input,select{font:inherit;font-size:16px}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .uyetag{display:inline-block;vertical-align:middle;font-family:inherit;font-size:12px;font-weight:700;letter-spacing:.02em;padding:2px 8px;border-radius:6px;background:color-mix(in srgb,var(--sun) 30%,transparent);color:var(--ink);margin-left:6px}
 .lsg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px;align-items:end}.lsg label{display:flex;flex-direction:column;gap:4px;font-size:13.5px;font-weight:600}.lsg select{min-height:44px;font-size:15px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg2);color:var(--ink)}
+.btn[aria-disabled=true]{opacity:.5;cursor:not-allowed}.fsf .chip[aria-pressed=true] .mute{color:inherit;opacity:.75}
 .lsz{display:flex;flex-wrap:wrap;gap:8px;align-items:end}.lsz label{display:flex;flex-direction:column;gap:4px;font-size:13.5px;font-weight:600}.lsz select{min-height:44px;font-size:15px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg2);color:var(--ink)}.lsz .sl{font-size:20px;padding-bottom:10px;color:var(--mute)}
 .fsf{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}.fsf input,.fsf select{min-height:40px;font-size:15px;border:1px solid var(--line);border-radius:10px;padding:7px 10px;background:var(--bg2);color:var(--ink)}.fsf input{flex:1 1 220px;min-width:0}
 .fsg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:12px}.fsf .chip:disabled{opacity:.45;cursor:default}
@@ -797,7 +798,7 @@ g.cv .cvbk,g.cv .cvbk *{pointer-events:auto;cursor:pointer}
     </details>
     <p class="note" id="uyeOnlyN" style="margin:18px 0">Lastik seçici, ekipman fırsatları, veri indirmeleri ve kulübün planlanan fikirleri onaylı üyelere açıktır. <a href="#hesap">Üye ol · Giriş</a></p>
     <div id="uyeOnly" hidden>
-    <div class="sec-t" id="lastik"><h2>Lastik seçici <span class="uyetag">Üyelere özel</span></h2><p class="mute" style="margin:4px 0 0">Motoruna uygun Pirelli ve Metzeler lastiklerini, ön/arka basınç değerleriyle birlikte motolastik.com'da açar.</p></div>
+    <div class="sec-t" id="lastik"><h2>Lastik seçici <span class="uyetag">Üyelere özel</span></h2><p class="mute" style="margin:4px 0 0">Motosikletine uygun Pirelli ve Metzeler lastiklerini, ön/arka basınç değerleriyle birlikte motolastik.com'da açar.</p></div>
     <div class="card" id="lsBox"><p class="note">Yükleniyor…</p></div>
     <div class="sec-t" id="firsat"><h2>Ekipman fırsatları <span class="uyetag">Üyelere özel</span></h2><p class="mute" style="margin:4px 0 0">Mototaş, Motomax, Motoruma, Enduroworld ve DRD Motorbikes'ta en az %10 indirimli ürünler. Liste her gün kendiliğinden yenilenir.</p></div>
     <div id="fsBox"><p class="note">Yükleniyor…</p></div>
@@ -1405,8 +1406,8 @@ function lsInit(){const el=$('#lsBox');if(!el||el.__on)return;el.__on=1;
 function lsRender(){const el=$('#lsBox');if(!el||!LS)return;
  const my=(typeof bikesOf==='function'&&CL.uid?bikesOf(CL.uid):[]);const norm=t=>String(t||'').toLocaleUpperCase('tr').replace(/İ/g,'I').replace(/[^A-Z0-9]/g,'');
  const bi=(()=>{for(const b of my){const k=norm(b.marka);const i=LS.m.findIndex(x=>{const n=norm(x[0]);return n&&(n===k||(k.length>2&&(n.startsWith(k)||k.startsWith(n))))});if(i>=0)return [i,b]}return [-1,null]})();
- const W=[60,70,80,90,100,110,120,130,140,150,160,170,180,190,200,240],H=[50,55,60,65,70,75,80,90,100],D=[10,12,13,14,15,16,17,18,19,21];
- el.innerHTML=`<h3 style="margin:0 0 8px">Motoruna göre</h3>
+ const W=[60,70,80,90,100,110,120,130,140,150,160,170,180,190,200,240],H=[40,45,50,55,60,65,70,75,80,90,100],D=[10,12,13,14,15,16,17,18,19,21];
+ el.innerHTML=`<h3 style="margin:0 0 8px">Motosikletine göre</h3>
  <div class="lsg"><label>Marka<select id="lsM"><option value="">Marka seç</option>${LS.m.map((x,i)=>`<option value="${i}"${i===bi[0]?' selected':''}>${esc(x[0])}</option>`).join('')}</select></label>
  <label>Model / yıl<select id="lsMo" disabled><option value="">Önce marka seç</option></select></label>
  <a class="btn pri" id="lsGo" aria-disabled="true" target="_blank" rel="noopener" href="https://motolastik.com/">Uygun lastikleri gör</a></div>
@@ -1416,12 +1417,12 @@ function lsRender(){const el=$('#lsBox');if(!el||!LS)return;
  <p class="note" style="margin:10px 0 0">Ön ve arka lastik ölçüsü lastiğin yanağında ve motorunun kullanım kılavuzunda yazar (örn. 120/70 R17 ön, 180/55 R17 arka). Model listesi motolastik.com'dan alınmıştır (${LS.m.reduce((a,x)=>a+x[1].length,0)} model); lastik ve fiyatlar onların sitesinde açılır.</p>`;
  const M=$('#lsM'),Mo=$('#lsMo'),G=$('#lsGo'),Z=$('#lsZ');
  const fillMo=()=>{const i=M.value;if(i===''){Mo.innerHTML='<option value="">Önce marka seç</option>';Mo.disabled=true}else{const L=LS.m[+i][1];Mo.innerHTML='<option value="">Model seç</option>'+L.map((x,j)=>`<option value="${j}">${esc(x[0])}</option>`).join('');Mo.disabled=false}setGo()};
- const setGo=()=>{const i=M.value,j=Mo.value;const x=i!==''&&j!==''&&LS.m[+i][1][+j];if(x){G.href='https://motolastik.com/'+encodeURIComponent(x[1])+'#label='+encodeURIComponent(x[2])+'-8';G.setAttribute('aria-disabled','false');G.removeAttribute('tabindex')}else{G.href='https://motolastik.com/';G.setAttribute('aria-disabled','true')}};
+ const setGo=()=>{const i=M.value,j=Mo.value;const x=i!==''&&j!==''&&LS.m[+i][1][+j];if(x){G.href='https://motolastik.com/'+encodeURIComponent(x[1])+'#label='+encodeURIComponent(x[2])+'-8';G.setAttribute('aria-disabled','false')}else{G.href='https://motolastik.com/';G.setAttribute('aria-disabled','true')}};
  const setZ=()=>{Z.href='https://motolastik.com/src.asp?srcmake=0&srccat=0&que='+encodeURIComponent('{'+$('#lsW').value+'-'+$('#lsH').value+'-'+$('#lsD').value+'}')+'#label='};
  M.onchange=fillMo;Mo.onchange=setGo;['#lsW','#lsH','#lsD'].forEach(k=>$(k).onchange=setZ);
  G.onclick=e=>{if(G.getAttribute('aria-disabled')==='true'){e.preventDefault();(Mo.disabled?M:Mo).focus()}};
  fillMo();setZ();
- if(bi[1]&&bi[1].model){const k=norm(bi[1].model);const L=LS.m[bi[0]][1];const j=L.findIndex(x=>norm(x[0]).includes(k)||k.includes(norm(x[0]).replace(/\d{4}$/,'')));if(j>=0&&k.length>1){Mo.value=String(j);setGo()}}
+ if(bi[1]&&bi[1].model){const k=norm(bi[1].model);const L=LS.m[bi[0]][1];const j=k.length>1?L.findIndex(x=>{const n=norm(x[0]).replace(/\d{4}$/,'');return n.length>1&&(n.includes(k)||k.includes(n))}):-1;if(j>=0){Mo.value=String(j);setGo()}}
 }
 
 /* ---------- Ekipman fırsatları (mağaza indirimleri) ---------- */
@@ -1432,24 +1433,27 @@ function fsLoad(){const el=$('#fsBox');
 const fsTL=n=>Math.round(n).toLocaleString('tr-TR')+' TL';
 function fsRender(){const el=$('#fsBox');if(!el||!FS)return;
  if(!FSST.sh)FSST.sh=new Set(FS.shops.map((s,i)=>i));
- const q=FSST.q.trim().toLocaleLowerCase('tr');
  const all=FS.items.filter(it=>Array.isArray(it)&&FS.shops[it[0]]&&it[5]>=FSST.min);
+ const cnt=i=>all.filter(it=>it[0]===i).length;
+ if(!el.__ui){el.__ui=1;
+  const dt=d=>{try{return new Date(d).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}};
+  const bad=FS.shops.filter(s=>!s.ok);
+  const kats=[...new Set(FS.items.map(it=>it[6]))].filter(Boolean).sort((a,b)=>a==='Diğer'?1:b==='Diğer'?-1:a.localeCompare(b,'tr'));
+  el.innerHTML=`<p class="note" style="margin:0 0 10px">Son güncelleme: <b>${esc(dt(FS.t))}</b>. ${bad.length?bad.map(s=>`${esc(s.ad)} ${s.eski?`bugün okunamadı, ${esc(dt(s.eski))} tarihli liste gösteriliyor`:`şu an okunamıyor${s.err?`: ${esc(s.err)}`:''}`}`).join('; ')+'. ':''}Fiyatlar mağaza sitelerinden otomatik okunur; ödeme öncesi fiyatı, bedeni ve stoğu mağazada kontrol et. Kulübün bu mağazalarla bir anlaşması yoktur.</p>
+ <div class="fsf" role="group" aria-label="Mağazalar">${FS.shops.map((s,i)=>`<button type="button" class="chip" data-fsh="${i}">${esc(s.ad)} <span class="mute" data-fc="${i}"></span></button>`).join('')}</div>
+ <div class="fsf"><input id="fsQ" type="search" placeholder="Ürün ara (örn. Scorpion, Gore-Tex, kask)" aria-label="Ürün ara"><select id="fsK" aria-label="Kategori"><option value="">Tüm kategoriler</option>${kats.map(k=>`<option>${esc(k)}</option>`).join('')}</select><select id="fsM" aria-label="En az indirim">${[10,20,30,40,50].map(v=>`<option value="${v}"${v===FSST.min?' selected':''}>En az %${v}</option>`).join('')}</select><select id="fsS" aria-label="Sıralama"><option value="pct">En yüksek indirim</option><option value="ucuz">Fiyat: artan</option><option value="pahali">Fiyat: azalan</option></select></div>
+ <p class="mute" id="fsN" style="margin:0 0 10px;font-size:14px" aria-live="polite"></p><div id="fsList"></div>`;
+  el.addEventListener('click',e=>{const b=e.target.closest('[data-fsh]');if(b){const i=+b.dataset.fsh,ok=FS.shops.map((x,k)=>k).filter(k=>cnt2(k));if(ok.every(k=>FSST.sh.has(k)))FSST.sh=new Set([i]);else if(FSST.sh.has(i))FSST.sh.delete(i);else FSST.sh.add(i);if(!ok.some(k=>FSST.sh.has(k)))FSST.sh=new Set(FS.shops.map((x,k)=>k));FSST.n=60;fsRender();return}if(e.target.closest('#fsMore')){FSST.n+=60;fsRender()}});
+  const cnt2=i=>FS.items.some(it=>it[0]===i&&it[5]>=FSST.min);
+  const Q=$('#fsQ');let tq;Q.oninput=()=>{clearTimeout(tq);tq=setTimeout(()=>{FSST.q=Q.value;FSST.n=60;fsRender()},250)};
+  $('#fsK').onchange=e=>{FSST.kat=e.target.value;FSST.n=60;fsRender()};$('#fsM').onchange=e=>{FSST.min=+e.target.value;FSST.n=60;fsRender()};$('#fsS').onchange=e=>{FSST.srt=e.target.value;fsRender()};
+ }
+ FS.shops.forEach((s,i)=>{const b=el.querySelector(`[data-fsh="${i}"]`);if(!b)return;const c=cnt(i);b.disabled=!c;b.setAttribute('aria-pressed',String(!!c&&FSST.sh.has(i)));el.querySelector(`[data-fc="${i}"]`).textContent=c});
+ const q=FSST.q.trim().toLocaleLowerCase('tr');
  let L=all.filter(it=>FSST.sh.has(it[0])&&(!FSST.kat||it[6]===FSST.kat)&&(!q||String(it[1]).toLocaleLowerCase('tr').includes(q)));
  if(FSST.srt==='ucuz')L.sort((a,b)=>a[3]-b[3]);else if(FSST.srt==='pahali')L.sort((a,b)=>b[3]-a[3]);else L.sort((a,b)=>b[5]-a[5]||a[3]-b[3]);
- const kats=[...new Set(all.map(it=>it[6]))].sort((a,b)=>a==='Diğer'?1:b==='Diğer'?-1:a.localeCompare(b,'tr'));
- const cnt=i=>all.filter(it=>it[0]===i).length;
- const dt=d=>{try{return new Date(d).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})}catch(e){return ''}};
- const bad=FS.shops.filter(s=>!s.ok);
- const keep=document.activeElement&&document.activeElement.id==='fsQ'?[document.activeElement.selectionStart]:null;
- el.innerHTML=`<p class="note" style="margin:0 0 10px">Son güncelleme: <b>${esc(dt(FS.t))}</b>. ${bad.length?bad.map(s=>`${esc(s.ad)} ${s.eski?`bugün okunamadı, ${esc(dt(s.eski))} tarihli liste gösteriliyor`:`şu an okunamıyor${s.err?`: ${esc(s.err)}`:''}`}`).join('; ')+'. ':''}Fiyatlar mağaza sitelerinden otomatik okunur; ödeme öncesi fiyatı, bedeni ve stoğu mağazada kontrol et. Kulübün bu mağazalarla bir anlaşması yoktur.</p>
- <div class="fsf" role="group" aria-label="Mağazalar">${FS.shops.map((s,i)=>`<button type="button" class="chip" data-fsh="${i}" aria-pressed="${!!cnt(i)&&FSST.sh.has(i)}"${!cnt(i)?' disabled':''}>${esc(s.ad)} <span class="mute">${cnt(i)}</span></button>`).join('')}</div>
- <div class="fsf"><input id="fsQ" type="search" placeholder="Ürün ara (örn. Scorpion, Gore-Tex, kask)" value="${esc(FSST.q)}" aria-label="Ürün ara"><select id="fsK" aria-label="Kategori"><option value="">Tüm kategoriler</option>${kats.map(k=>`<option${k===FSST.kat?' selected':''}>${esc(k)}</option>`).join('')}</select><select id="fsM" aria-label="En az indirim">${[10,20,30,40,50].map(v=>`<option value="${v}"${v===FSST.min?' selected':''}>En az %${v}</option>`).join('')}</select><select id="fsS" aria-label="Sıralama"><option value="pct"${FSST.srt==='pct'?' selected':''}>En yüksek indirim</option><option value="ucuz"${FSST.srt==='ucuz'?' selected':''}>Fiyat: artan</option><option value="pahali"${FSST.srt==='pahali'?' selected':''}>Fiyat: azalan</option></select></div>
- <p class="mute" style="margin:0 0 10px;font-size:14px" aria-live="polite">${L.length} ürün</p>
- ${L.length?`<div class="fsg">${L.slice(0,FSST.n).map(it=>{const sh=FS.shops[it[0]];const img=typeof it[7]==='string'&&/^https:\/\//.test(it[7])?it[7]:'';const u=/^https:\/\//.test(it[2])?it[2]:sh.url;return `<a class="fsi" href="${esc(u)}" target="_blank" rel="noopener nofollow"><span class="pc">%${it[5]}</span><span class="im${img?'':' no'}">${img?`<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('no');this.remove()">`:'🏍'}</span><span class="bd"><span class="sh">${esc(sh.ad)} · ${esc(it[6])}</span><span class="nm">${esc(it[1])}</span><span class="pr"><b>${fsTL(it[3])}</b><s>${fsTL(it[4])}</s></span></span></a>`}).join('')}</div>${L.length>FSST.n?`<p style="text-align:center;margin:14px 0 0"><button type="button" class="btn sm" id="fsMore">Daha fazla göster (${L.length-FSST.n})</button></p>`:''}`:'<p class="note">Bu seçimde indirimli ürün yok.</p>'}`;
- el.onclick=e=>{const b=e.target.closest('[data-fsh]');if(b){const i=+b.dataset.fsh,allN=FS.shops.filter((x,k)=>cnt(k)).length;if([...FSST.sh].filter(k=>cnt(k)).length===allN)FSST.sh=new Set([i]);else if(FSST.sh.has(i))FSST.sh.delete(i);else FSST.sh.add(i);if(!FSST.sh.size)FSST.sh=new Set(FS.shops.map((s,k)=>k));FSST.n=60;fsRender();return}if(e.target.closest('#fsMore')){FSST.n+=60;fsRender()}};
- const Q=$('#fsQ');let tq;Q.oninput=()=>{clearTimeout(tq);tq=setTimeout(()=>{FSST.q=Q.value;FSST.n=60;fsRender()},250)};
- if(keep){Q.focus();try{Q.setSelectionRange(keep[0],keep[0])}catch(e){}}
- $('#fsK').onchange=e=>{FSST.kat=e.target.value;FSST.n=60;fsRender()};$('#fsM').onchange=e=>{FSST.min=+e.target.value;FSST.n=60;fsRender()};$('#fsS').onchange=e=>{FSST.srt=e.target.value;fsRender()};
+ $('#fsN').textContent=L.length+' ürün';
+ $('#fsList').innerHTML=L.length?`<div class="fsg">${L.slice(0,FSST.n).map(it=>{const sh=FS.shops[it[0]];const img=typeof it[7]==='string'&&/^https:\/\//.test(it[7])?it[7]:'';const u=typeof it[2]==='string'&&/^https:\/\//.test(it[2])?it[2]:sh.url;return `<a class="fsi" href="${esc(u)}" target="_blank" rel="noopener nofollow"><span class="pc">%${+it[5]||0}</span><span class="im${img?'':' no'}">${img?`<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('no');this.remove()">`:'🏍'}</span><span class="bd"><span class="sh">${esc(sh.ad)} · ${esc(it[6])}</span><span class="nm">${esc(it[1])}</span><span class="pr"><b>${fsTL(it[3])}</b><s>${fsTL(it[4])}</s></span></span></a>`}).join('')}</div>${L.length>FSST.n?`<p style="text-align:center;margin:14px 0 0"><button type="button" class="btn sm" id="fsMore">Daha fazla göster (${L.length-FSST.n})</button></p>`:''}`:'<p class="note">Bu seçimde indirimli ürün yok.</p>';
 }
 function uyeOnly(){const ok=!!(CL.db&&CL.uid&&meOk()),w=$('#uyeOnly'),n=$('#uyeOnlyN');if(!w)return;if(ok&&w.hidden&&$('#dataCard'))$('#dataCard').innerHTML=dataHTML();w.hidden=!ok;if(n)n.hidden=ok;if(ok){lsInit();fsInit()}}
 const REGBK={};

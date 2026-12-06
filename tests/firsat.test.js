@@ -75,7 +75,7 @@ test('mağaza sayfaları: yalnızca %10 ve üstü, eski liste korunur', async ()
       + '<div data-productid="3"><h4 class="product-name"><a href="/k3">Kask C</a></h4><ins class="new-price">500,00</ins></div>',
   };
   const real = global.fetch; const asked = [];
-  global.fetch = async (u) => { asked.push(String(u)); const t = pages[String(u)]; return { ok: t !== undefined, status: t === undefined ? 404 : 200, text: async () => t, json: async () => JSON.parse(t) }; };
+  global.fetch = async (u) => { asked.push(String(u)); const t = pages[String(u)]; return { ok: t !== undefined, status: t === undefined ? 404 : 200, headers: { get: () => null }, text: async () => t, json: async () => JSON.parse(t) }; };
   try {
     const shops = [{ k: 'a', ad: 'A Mağaza', base: 'https://a.test', kind: 'nop' }, { k: 'b', ad: 'B', base: 'https://b.test', kind: 'auto' }];
     await F.run({ dataDir: dir, shops });
@@ -84,10 +84,28 @@ test('mağaza sayfaları: yalnızca %10 ve üstü, eski liste korunur', async ()
     assert.deepStrictEqual(j.items[0].slice(0, 7), [0, 'Kask A', 'https://a.test/k1', 850, 1000, 15, 'Kask']);
     assert.strictEqual(j.shops[0].ok, true); assert.strictEqual(j.shops[1].ok, false);
     assert.ok(!asked.some(u => /sepet|urun-12345/.test(u)), 'sepet ve ürün sayfaları gezilmez');
+    // başka alan adına giden adres istenmez (SSRF koruması)
+    const n = asked.length;
+    pages['https://a.test/'] += '<a href="https://evil.test/kask">x</a>';
+
     // ertesi gün A okunamazsa önceki kayıtları tarihiyle kalır
     delete pages['https://a.test/'];
     await F.run({ dataDir: dir, shops });
     j = JSON.parse(fs.readFileSync(path.join(dir, 'firsat.json'), 'utf8'));
     assert.strictEqual(j.shops[0].ok, false); assert.ok(j.shops[0].eski); assert.strictEqual(j.items.length, 1);
+  } finally { global.fetch = real; }
+});
+
+test('tarayıcı yalnızca mağazanın kendi alan adına gider', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'advg-'));
+  const real = global.fetch; const asked = [];
+  global.fetch = async (u) => { asked.push(String(u));
+    const t = String(u) === 'https://c.test/' ? '<meta content="T-Soft"><a href="/x">x</a>' : String(u) === 'https://c.test/xml/sitemap/brand.xml' ? '<loc>https://c.test//evil.test/a</loc><loc>https://evil.test/b</loc><loc>https://c.test/marka</loc>' : '';
+    return { ok: true, status: 200, headers: { get: () => null }, text: async () => t };
+  };
+  try {
+    await F.run({ dataDir: dir, shops: [{ k: 'c', ad: 'C', base: 'https://c.test', kind: 'tsoft' }] });
+    assert.ok(asked.length > 0);
+    assert.ok(asked.every(u => new URL(u).host === 'c.test'), asked.join(' '));
   } finally { global.fetch = real; }
 });

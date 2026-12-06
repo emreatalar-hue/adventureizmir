@@ -29,7 +29,7 @@ function num(s) {
 const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 function dec(s) {
   return String(s || '').replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
-    if (e[0] === '#') { const c = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10); return Number.isFinite(c) ? String.fromCodePoint(c) : m; }
+    if (e[0] === '#') { const c = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10); return Number.isFinite(c) && c >= 0 && c <= 0x10FFFF ? String.fromCodePoint(c) : m; }
     return Object.hasOwn(ENT, e.toLowerCase()) ? ENT[e.toLowerCase()] : m;
   }).replace(/\s+/g, ' ').trim();
 }
@@ -86,27 +86,40 @@ const P = {
 P.tsoft = html => { const a = P.tsoft1(html); return a.length ? a : P.tsoft2(html); };
 
 // ---------- ağ ----------
+const MAX_BYTES = 6e6;
+const hostOf = u => new URL(u).host.replace(/^www\./, '');
 function makeGet(base, log, budget) {
-  let n = 0;
+  const H = hostOf(base);
+  // Yalnızca mağazanın kendi alan adına, https ile gidilir; başka yere yönlendirme izlenmez
   return async function get(u, type = 'text') {
-    if (budget.req <= 0) throw new Error('istek sınırı');
-    if (Date.now() > budget.until) throw new Error('süre sınırı');
-    budget.req--; n++;
-    const url = new URL(u, base).href;
+    let url; try { url = new URL(u, base); } catch (e) { return null; }
+    if (url.protocol !== 'https:' || url.host.replace(/^www\./, '') !== H) return null;
     for (let t = 0; t < 3; t++) {
+      const left = budget.until - Date.now();
+      if (budget.req <= 0) throw new Error('istek sınırı');
+      if (left <= 0) throw new Error('süre sınırı');
+      budget.req--;
       try {
-        const r = await fetch(url, { headers: { 'User-Agent': UA, Accept: type === 'json' ? 'application/json' : 'text/html,application/xhtml+xml,application/xml' }, signal: AbortSignal.timeout(45000) });
+        const r = await fetch(url.href, { redirect: 'manual', headers: { 'User-Agent': UA, Accept: type === 'json' ? 'application/json' : 'text/html,application/xhtml+xml,application/xml' }, signal: AbortSignal.timeout(Math.min(45000, left)) });
+        if (r.status >= 300 && r.status < 400) {          // aynı alan adına yönlendirmeyse bir kez izle
+          const loc = r.headers.get('location'); let to = null; try { to = loc && new URL(loc, url); } catch (e) { /* bozuk */ }
+          if (!to || to.protocol !== 'https:' || to.host.replace(/^www\./, '') !== H || to.href === url.href) return null;
+          url = to; continue;
+        }
         if (r.status === 404) return null;
         if (r.status === 429 || r.status >= 500) { await sleep(3000 * (t + 1)); continue; }
         if (!r.ok) return null;
-        return type === 'json' ? await r.json() : await r.text();
-      } catch (e) { if (t === 2) throw e; await sleep(2000 * (t + 1)); }
+        if (+r.headers.get('content-length') > MAX_BYTES) return null;
+        const txt = await r.text(); if (txt.length > MAX_BYTES) return null;
+        return type === 'json' ? JSON.parse(txt) : txt;
+      } catch (e) { if (t === 2 || Date.now() >= budget.until) throw e; await sleep(2000 * (t + 1)); }
     }
     return null;
   };
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function pool(items, k, fn) { const q = [...items]; await Promise.all(Array.from({ length: k }, async () => { while (q.length) await fn(q.shift()); })); }
+const sameHost = base => u => { try { const x = new URL(u); return x.protocol === 'https:' && x.host.replace(/^www\./, '') === hostOf(base) && /^\/[^/]/.test(x.pathname); } catch (e) { return false; } };
 const locs = xml => [...String(xml || '').matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)].map(m => m[1]);
 function homeLinks(html, base) {
   const host = new URL(base).host.replace(/^www\./, '');
@@ -154,8 +167,8 @@ async function collect(shop, get, log) {
   }
   if (kind === 'tsoft') {
     let L = [];
-    try { L = locs(await get('/xml/sitemap/brand.xml')).map(u => new URL(u).pathname); } catch (e) { /* yok */ }
-    if (L.length < 3) try { L = locs(await get('/xml/sitemap/category.xml')).map(u => new URL(u).pathname); } catch (e) { /* yok */ }
+    try { L = locs(await get('/xml/sitemap/brand.xml')).filter(sameHost(shop.base)).map(u => new URL(u).pathname); } catch (e) { /* yok */ }
+    if (L.length < 3) try { L = locs(await get('/xml/sitemap/category.xml')).filter(sameHost(shop.base)).map(u => new URL(u).pathname); } catch (e) { /* yok */ }
     if (!L.length) L = homeLinks(home, shop.base);
     await crawlLists(L, (pth, p) => `${pth}?pg=${p}`, P.tsoft, get, all);
   } else if (kind === 'tici') {
@@ -208,7 +221,7 @@ async function run({ dataDir, log = () => {}, shops = SHOPS, perShopMin = 10 } =
         if (!(now > 0 && was > now && was < now * 20)) continue;
         const pct = Math.round((was - now) / was * 100);
         if (pct < MIN_PCT) continue;
-        let u; try { u = new URL(x.u, shop.base).href; } catch (e) { continue; }
+        let u; try { const uu = new URL(dec(x.u), shop.base); if (uu.protocol !== 'https:' || uu.host.replace(/^www\./, '') !== hostOf(shop.base)) continue; u = uu.href; } catch (e) { continue; }
         if (seen.has(u)) continue; seen.add(u);
         const n = dec(x.n).slice(0, 140);
         let img = null; try { if (x.img) { const iu = new URL(dec(x.img), shop.base); if (iu.protocol === 'https:') img = iu.href; } } catch (e) { /* yok */ }
@@ -221,7 +234,7 @@ async function run({ dataDir, log = () => {}, shops = SHOPS, perShopMin = 10 } =
     // Mağaza bu sefer okunamadıysa önceki günün kayıtları korunur (tarihiyle)
     if (!st.ok && prev && Array.isArray(prev.shops)) {
       const pi = prev.shops.findIndex(s => s.k === shop.k);
-      if (pi >= 0 && prev.shops[pi].ok !== false && Array.isArray(prev.items)) {
+      if (pi >= 0 && (prev.shops[pi].ok || prev.shops[pi].eski) && Array.isArray(prev.items)) {
         const old = prev.items.filter(it => it[0] === pi).map(it => [si, ...it.slice(1)]);
         items.push(...old); st.d = old.length; st.eski = prev.shops[pi].t || prev.t;
       }
