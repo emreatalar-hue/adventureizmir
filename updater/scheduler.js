@@ -4,6 +4,7 @@
 const fsp = require('node:fs/promises');
 const path = require('node:path');
 const { run } = require('./run');
+const firsat = require('./firsat');
 
 function istanbulNow() {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date()).map(x => [x.type, x.value]));
@@ -22,10 +23,23 @@ function start({ dataDir, publicDir }) {
       console.log('[veri] bitti', JSON.stringify(s));
     } catch (e) { console.error('[veri] hata', e); }
     finally { running = false; }
+    goFirsat(why);
+  };
+  // Ekipman fırsatları (mağaza indirimleri): günde bir, hava güncellemesinden sonra
+  let fRunning = false;
+  const goFirsat = async (why) => {
+    if (process.env.FIRSAT === 'off' || fRunning) return; fRunning = true;
+    try {
+      try { const st = await fsp.stat(path.join(dataDir, 'firsat.json')); if (Date.now() - st.mtimeMs < 20 * 3600e3) return; } catch (e) { /* yok */ }
+      console.log(`[fırsat] tarama başladı (${why})`);
+      const s = await firsat.run({ dataDir, log: (...a) => console.log(...a) });
+      console.log('[fırsat] bitti', JSON.stringify(s));
+    } catch (e) { console.error('[fırsat] hata', e); }
+    finally { fRunning = false; }
   };
   // açılışta: veri eski mi?
   (async () => {
-    try { const st = await fsp.stat(path.join(dataDir, 'live.json')); if (Date.now() - st.mtimeMs < 20 * 3600e3) return; } catch (e) { /* yok */ }
+    try { const st = await fsp.stat(path.join(dataDir, 'live.json')); if (Date.now() - st.mtimeMs < 20 * 3600e3) return goFirsat('açılış'); } catch (e) { /* yok */ }
     go('açılış');
   })();
   setInterval(() => { const n = istanbulNow(); if (n.hm === at && lastDay !== n.day) { lastDay = n.day; go('günlük ' + at); } }, 30000).unref();

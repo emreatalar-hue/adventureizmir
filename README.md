@@ -107,3 +107,9 @@ Aynı `index.html` claude.ai'de de çalışır: orada üyelik claude.ai hesabıy
 - Şifre denemesi de işlem kanıtı ister; IP başına saatte 20, ağ bloğu başına 40, IPv6 /48 başına 80 hatalı deneme. Aynı adrese aynı ağdan 24 saatte 10, toplamda 30 hatalı şifrede yabancı ağlardan şifreyle giriş 24 saat kapanır; üyenin güvenilir ağları ve kodla giriş açık kalır. Sayaçlar kayıtlı ve kayıtsız adreste aynı davranır.
 - İlk şifre, e-posta koduyla girildikten sonraki 15 dakika içinde belirlenir. Değiştirme ve kaldırma mevcut şifreyi ister; şifresini unutan üye kodla girdikten sonra 15 dakika içinde mevcut şifre sorulmadan değiştirebilir. Şifre belirlenince, değişince ya da kaldırılınca üyeye e-posta gider. Değiştirme ve kaldırma diğer cihazlardaki oturumları kapatır; Hesabım'da 'Tüm cihazlardan çık' vardır.
 - scrypt eşzamansız çalışır; aynı anda 2 hesap, fazlası 20 kişilik kuyrukta en çok 4 sn bekler.
+
+## Üyelere özel: lastik seçici ve ekipman fırsatları
+- **Lastik seçici** (Kulüp sayfası, onaylı üyelere): marka → model seçilince motolastik.com'un o motora ait lastik sayfası, ölçü seçilince ölçü arama sayfası açılır. Marka/model listesi `public/data/lastik.json` dosyasındadır (motolastik.com'dan alındı); yeni modeller için dosyanın yenilenmesi yeterlidir.
+- **Ekipman fırsatları**: `updater/firsat.js` her gün hava güncellemesinden sonra Mototaş, Motomax, Motoruma, Enduroworld ve DRD Motorbikes'ın marka/kategori liste sayfalarını gezer, en az %10 indirimli ürünleri `DATA_DIR/firsat.json` dosyasına yazar. Liste yalnızca onaylı üyelere ve yöneticiye `/api/firsat` üzerinden verilir; dosya henüz yoksa `updater/firsat-seed.json` gösterilir.
+- Bir mağaza o gün okunamazsa önceki günün kayıtları tarihiyle birlikte gösterilir. Taramayı kapatmak için `FIRSAT=off`. Elle çalıştırma: `DATA_DIR=... node updater/firsat.js`.
+- claude.ai sürümünde aynı liste artifact'teki `data/firsat.json` dosyasından okunur (o sürümde günlük tarama yoktur).

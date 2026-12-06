@@ -170,6 +170,20 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
   // ---------- istemci betiği ----------
   const clientJs = fs.readFileSync(path.join(__dirname, 'client.js'));
 
+  // ---------- ekipman fırsatları (updater/firsat.js yazar) ----------
+  let fCache = { m: 0, f: '', txt: null };
+  async function firsatText() {
+    for (const f of [path.join(dataDir, 'firsat.json'), path.join(__dirname, '..', 'updater', 'firsat-seed.json')]) {
+      try {
+        const st = await fs.promises.stat(f);
+        if (fCache.f === f && fCache.m === st.mtimeMs && fCache.txt) return fCache.txt;
+        const txt = await fs.promises.readFile(f, 'utf8'); JSON.parse(txt);
+        fCache = { m: st.mtimeMs, f, txt }; return txt;
+      } catch (e) { /* sıradaki */ }
+    }
+    return null;
+  }
+
   // ---------- yönlendirici ----------
   async function handle(req, res, p) {
     if (p === '/api/client.js') { res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' }); return res.end(clientJs); }
@@ -191,6 +205,14 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
         S.users[u.id].name = name; store.save(); notify('profil', u.id); return json(res, 200, { ok: true });
       }
       return json(res, 200, u ? { uid: u.id, name: u.name, email: u.email, owner: isOwner(u), approved: levelOf(u) >= 2, hasPw: !!(S.users[u.id] && S.users[u.id].pw), fresh: (() => { const ss = S.sessions[hash('s', cookies(req)[COOKIE] || '')]; return !!(ss && ss.via === 'kod' && now() - ss.t < 15 * 60000); })() } : { uid: null });
+    }
+    if (p === '/api/firsat' && m === 'GET') {
+      // Ekipman fırsatları listesi yalnızca onaylı üyelere ve yöneticiye
+      if (levelOf(u) < 2) return json(res, u ? 403 : 401, { error: u ? 'onaylı üyelere açık' : 'giriş gerekli' });
+      const txt = await firsatText();
+      if (!txt) return json(res, 404, { error: 'liste henüz hazır değil' });
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-cache' });
+      return res.end(txt);
     }
     if (p === '/api/profiles' && m === 'POST') {
       const b = await readBody(req); const ids = Array.isArray(b.ids) ? b.ids.slice(0, 500) : [];

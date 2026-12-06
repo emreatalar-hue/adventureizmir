@@ -121,9 +121,17 @@ test('erişim kuralları ve onay akışı', async () => {
   const po = (await owner.call('POST', '/api/profiles', { ids: [U.uid] })).j.profiles;
   assert.strictEqual(po[U.uid].email, 'veli@ornek.com');
 
+  // ekipman fırsatları: yalnızca onaylı üye ve yönetici
+  assert.strictEqual((await anon.call('GET', '/api/firsat')).status, 401);
+  assert.strictEqual((await diger.call('GET', '/api/firsat')).status, 403, 'onaysız üye göremez');
+  const fu = await uye.call('GET', '/api/firsat'); assert.strictEqual(fu.status, 200);
+  assert.ok(Array.isArray(fu.j.items) && Array.isArray(fu.j.shops), 'liste biçimi');
+  assert.strictEqual((await owner.call('GET', '/api/firsat')).status, 200);
+
   // onay kaldırılınca yazma kapanır
   await owner.call('PUT', '/api/db/onay/' + U.uid, { ok: false });
   assert.strictEqual((await uye.call('PUT', '/api/db/reg/' + U.uid, { tours: [] })).status, 403);
+  assert.strictEqual((await uye.call('GET', '/api/firsat')).status, 403, 'onay kaldırılınca fırsatlar kapanır');
   assert.strictEqual((await uye.call('DELETE', '/api/db/uye/' + U.uid)).status, 200, 'kendi başvurusunu silebilir');
 
   // geçersiz girdiler
