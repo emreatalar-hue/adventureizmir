@@ -1387,7 +1387,7 @@ async function acctRender(el){
  acMine();acAdm();hbAcct()}
 
 const KANS=['0 Rh+','0 Rh−','A Rh+','A Rh−','B Rh+','B Rh−','AB Rh+','AB Rh−'];
-const MARKS=['BMW','Honda','Yamaha','KTM','Triumph','Ducati','Harley-Davidson','Suzuki','Kawasaki','Royal Enfield','CFMoto','Benelli','Moto Guzzi','Aprilia','Husqvarna','Voge','Kuba','Mondial','Bajaj','Indian','Vespa','Piaggio'];
+const MARKS=['Aprilia','Bajaj','Benelli','BMW','CFMoto','Ducati','Harley-Davidson','Honda','Husqvarna','Indian','Kawasaki','KTM','Kuba','Mondial','Moto Guzzi','MV Agusta','Piaggio','Royal Enfield','Suzuki','SYM','Triumph','Vespa','Voge','Yamaha'];
 function acForm(){const w=$('#acFormW');if(!w)return;const u=CL.uye[CL.uid]||{},o=myOz()||{};const ks=(o.kisiler&&o.kisiler.length?o.kisiler:[{}]).slice(0,3);const has=!!CL.uye[CL.uid];
  const mot=(b,i)=>`<div class="mot"><p class="kh"><b>Diğer motor</b><button type="button" class="linkb" data-mx>Kaldır</button></p><div class="emme"><label>Marka<input data-mf="marka" list="markaL" maxlength="30" value="${esc(b.marka||'')}"></label><label>Model<input data-mf="model" maxlength="40" value="${esc(b.model||'')}"></label><label>Model yılı (isteğe bağlı)<input data-mf="yil" inputmode="numeric" maxlength="4" value="${esc(b.yil||'')}"></label></div></div>`;
  const kisi=(k,i)=>`<div class="kisi"><p class="kh"><b></b><button type="button" class="linkb" data-kx>Kaldır</button></p><div class="emme"><label>Ad soyad<input data-kf="ad" maxlength="60" value="${esc(k.ad||'')}"></label><label>Yakınlık<input data-kf="yak" maxlength="30" placeholder="eşi, annesi…" value="${esc(k.yak||'')}"></label><label>Telefon<input data-kf="tel" type="tel" maxlength="24" placeholder="05xx xxx xx xx" value="${esc(k.tel||'')}"></label></div></div>`;
