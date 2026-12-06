@@ -1278,15 +1278,26 @@ const GIRIS=()=>SRV?`<div class="card giris"><h3>Üye girişi · e-posta ile</h3
 <li><b>Yönetici onayını bekle.</b> Kulüp yöneticisi başvurunu onaylar ve siteyi seninle e-posta adresin üzerinden “Katkıda bulunan” yetkisiyle paylaşır; e-postana bildirim gelir.</li>
 <li><b>Hazırsın.</b> Turlara katılım, haritaya fotoğraf, yorumlar, yol pasaportu, üye turları ve veri indirmeleri açılır.</li></ol>
 <p class="note">Takıldığın yerde Perşembe buluşmasında ya da Instagram'dan yöneticiye yaz.</p></div>`;
+/* telefonda e-postaya bakıp dönünce (ana ekran uygulaması yeniden yüklenir) kod adımı kaldığı yerden sürer */
+const LGK='advLg',LGTTL=10*60000;
+function lgSave(em){try{localStorage.setItem(LGK,JSON.stringify({e:em,t:Date.now()}))}catch(x){}}
+function lgDrop(){try{localStorage.removeItem(LGK);sessionStorage.removeItem(LGK+'c')}catch(x){}}
+function lgRestore(){const E=$('#lgE');if(!E)return;let o=null;try{o=JSON.parse(localStorage.getItem(LGK)||'null')}catch(x){}
+ if(!o||!o.e||Date.now()-o.t>LGTTL){if(o)lgDrop();return}
+ const left=Math.max(1,Math.ceil((LGTTL-(Date.now()-o.t))/60000));E.value=o.e;E.readOnly=true;$('#lgS2').hidden=false;$('#lgGo').textContent='Giriş yap';$('#lgRe').hidden=false;
+ $('#lgM').textContent=`Kod ${o.e} adresine gönderildi; ${left} dakika daha geçerli. E-postadaki 6 haneli kodu yaz.`;
+ try{const c=sessionStorage.getItem(LGK+'c');if(c)$('#lgC').value=c}catch(x){}
+ if(location.hash.startsWith('#hesap'))setTimeout(()=>{const C=$('#lgC');if(C&&!C.value)C.focus()},300)}
+document.addEventListener('input',e=>{if(e.target.id==='lgC'){try{sessionStorage.setItem(LGK+'c',e.target.value)}catch(x){}}});
 document.addEventListener('submit',async e=>{if(e.target.id!=='lgF'||!window.advAuth)return;e.preventDefault();const E=$('#lgE'),C=$('#lgC'),N=$('#lgN'),M=$('#lgM'),G=$('#lgGo'),S2=$('#lgS2');const em=E.value.trim();
  if(!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(em)){M.textContent='Geçerli bir e-posta adresi yaz.';E.focus();return}
- G.disabled=true;try{if(S2.hidden){await advAuth.start(em);S2.hidden=false;E.readOnly=true;G.textContent='Giriş yap';$('#lgRe').hidden=false;M.textContent='Kod '+em+' adresine gönderildi. Gelen kutusunda yoksa istenmeyen klasörüne bak.';C.focus()}
+ G.disabled=true;try{if(S2.hidden){await advAuth.start(em);lgSave(em);S2.hidden=false;E.readOnly=true;G.textContent='Giriş yap';$('#lgRe').hidden=false;M.textContent='Kod '+em+' adresine gönderildi. Gelen kutusunda yoksa istenmeyen klasörüne bak.';C.focus()}
  else{const code=C.value.replace(/\D/g,'');if(code.length!==6){M.textContent='E-postadaki 6 haneli kodu yaz.';C.focus();return}
-  try{const r=await advAuth.verify(em,code,N.value.trim());if(r&&r.needName){$('#lgNW').hidden=false;M.textContent=N.value.trim()?'Adını ve soyadını tam yaz.':'İlk girişin: adını ve soyadını yaz, sonra yeniden "Giriş yap"a bas.';N.focus();return}M.textContent='Giriş yapıldı, sayfa yenileniyor…';location.reload()}
+  try{const r=await advAuth.verify(em,code,N.value.trim());if(r&&r.needName){$('#lgNW').hidden=false;M.textContent=N.value.trim()?'Adını ve soyadını tam yaz.':'İlk girişin: adını ve soyadını yaz, sonra yeniden "Giriş yap"a bas.';N.focus();return}lgDrop();M.textContent='Giriş yapıldı, sayfa yenileniyor…';location.reload()}
   catch(x){M.textContent=x.message}}}
  catch(x){M.textContent=x.message}finally{G.disabled=false}});
 document.addEventListener('click',async e=>{if(!window.advAuth)return;
- if(e.target.id==='lgRe'){const E=$('#lgE');E.readOnly=false;$('#lgS2').hidden=true;$('#lgGo').textContent='Kod gönder';e.target.hidden=true;$('#lgM').textContent='';E.focus();return}
+ if(e.target.id==='lgRe'){lgDrop();const E=$('#lgE');E.readOnly=false;$('#lgS2').hidden=true;$('#lgGo').textContent='Kod gönder';e.target.hidden=true;$('#lgM').textContent='';E.focus();return}
  if(e.target.closest('[data-cikis]')){try{await advAuth.logout()}catch(x){}location.hash='anasayfa';location.reload();return}
  if(e.target.closest('[data-adim]')){const cur=e.target.closest('[data-adim]').dataset.adim||'';const n=prompt('Diğer üyelerin göreceği adın:',cur);if(n==null)return;try{await advAuth.rename(n.trim());toast('Adın güncellendi.');setTimeout(()=>location.reload(),600)}catch(x){toast(x.message)}}});
 const BUL={yer:'288 Pub & Kitchen',adr:'Mansuroğlu Mah., 288/10. Sk. 1A, Bayraklı',id:'ChIJYyibiUpjuRQRs0yTdUzBk1U',lat:38.4525,lon:27.1826,base:'2026-12-03'};
@@ -1329,9 +1340,9 @@ function ozHTML(o,uid){if(!o)return '<p class="note" style="margin:4px 0 0">Kiş
 const AC={dirty:false,del:0,msg:''};
 function acctRefresh(){ctaRefresh();const el=document.getElementById('acct');if(!el||!document.querySelector('[data-view="hesap"].on'))return;acctRender(el)}
 async function acctRender(el){
- if(CL.err==='off'){el.innerHTML=GIRIS();return}
+ if(CL.err==='off'){el.innerHTML=GIRIS();lgRestore();return}
  if(!CL.db||!CL.uyeOK||!CL.onayOK||!CL.ozelOK){el.innerHTML='<p class="note">Hesap bilgileri yükleniyor…</p>';return}
- if(!CL.uid){el.innerHTML=GIRIS();return}
+ if(!CL.uid){el.innerHTML=GIRIS();lgRestore();return}
  if(!el.querySelector('#acHead'))el.innerHTML=`<div id="acHead" class="card achead"></div><div id="acHb"></div><div class="acgrid"><div id="acFormW"></div><div><div id="acMine"></div><div id="acAdm"></div></div></div>`;
  const me=CL.user?await CL.user.me().catch(()=>null):null;const [sc,st]=stOf(CL.uid);
  $('#acHead').innerHTML=`${avOK(me&&me.avatarUrl)?`<img alt="" src="${esc(me.avatarUrl)}">`:''}<div style="flex:1 1 220px"><b style="font-size:18px">${esc((me&&me.name)||'Üye')}</b><br><span class="st ${sc}">${st}</span>${bikeOf(CL.uid)?` <small class="mute">· ${esc(bikesAll(CL.uid))}</small>`:''}</div>
