@@ -51,19 +51,25 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
   const pow = require('./pow');
   // Giriş kodu koruması: işlem kanıtı zorluğu (bit). Saldırı anında zorlaşır.
   const POW_BASE = Math.max(1, +process.env.AUTH_POW_BITS || 16), POW_HARD = Math.max(POW_BASE, +process.env.AUTH_POW_HARD || 20);
-  const DAY_ALL = +process.env.AUTH_DAY_CAP || 400;      // Gmail'in ~500/gün sınırının altında
+  const DAY_ALL = +process.env.AUTH_DAY_CAP || 400;
+  const NEW_IP = +process.env.AUTH_NEW_IP || 10, NEW_H = +process.env.AUTH_NEW_H || 30;   // yeni adreslere: IP başına / site geneli saatlik      // Gmail'in ~500/gün sınırının altında
   const powUsed = new Map();
   const hmac = x => crypto.createHmac('sha256', SECRET).update(String(x)).digest('hex');
-  // ağ bloğu: IPv4 /24, IPv6 /64 (sıkıştırılmış adres önce tam açılır)
+  // ağ bloğu: IPv4 /24, IPv6 /64 (sıkıştırılmış adres önce tam açılır); NAT64 adresleri içindeki IPv4'e göre
+  const netMod = require('node:net');
+  const v6full = v => { const [a, b = ''] = v.split('::'); const A = a ? a.split(':') : [], B = b ? b.split(':') : []; return (v.includes('::') ? [...A, ...Array(Math.max(0, 8 - A.length - B.length)).fill('0'), ...B] : A).map(x => (parseInt(x, 16) || 0)); };
+  const cleanIp = ip => String(ip || '').trim().replace(/^\[|\]$/g, '').replace(/%.*$/, '').replace(/^::ffff:/i, '');
   const subnetOf = ip => {
-    const v = String(ip).replace(/^::ffff:/, '').replace(/%.*$/, '');
-    if (!v.includes(':')) return v.split('.').slice(0, 3).join('.');
-    const [a, b = ''] = v.split('::'); const A = a ? a.split(':') : [], B = b ? b.split(':') : [];
-    const full = v.includes('::') ? [...A, ...Array(Math.max(0, 8 - A.length - B.length)).fill('0'), ...B] : A;
-    return full.slice(0, 4).map(x => (parseInt(x, 16) || 0).toString(16)).join(':') + '::/64';
+    const v = cleanIp(ip), k = netMod.isIP(v);
+    if (k === 4) return v.split('.').slice(0, 3).join('.');
+    if (k !== 6) return 'gecersiz';
+    const g = v6full(v);
+    if (g[0] === 0x64 && g[1] === 0xff9b) return [g[6] >> 8, g[6] & 255, g[7] >> 8].join('.');   // NAT64
+    return g.slice(0, 4).map(x => x.toString(16)).join(':') + '::/64';
   };
+  const net48Of = ip => { const v = cleanIp(ip); if (netMod.isIP(v) !== 6) return subnetOf(ip); const g = v6full(v); return (g[0] === 0x64 && g[1] === 0xff9b) ? subnetOf(ip) : g.slice(0, 3).map(x => x.toString(16)).join(':') + '::/48'; };
   // TRUST_PROXY_HOPS: önümüzdeki güvenilen vekil sayısı (Easypanel/Traefik = 1; önüne Cloudflare eklenirse 2). 0 = başlığa hiç güvenme.
-  const HOPS = process.env.TRUST_PROXY_HOPS === undefined ? 1 : Math.max(0, +process.env.TRUST_PROXY_HOPS || 0);
+  const HOPS = (() => { const r = process.env.TRUST_PROXY_HOPS; if (r === undefined || r === '') return 1; const n = Number(r); if (!Number.isInteger(n) || n < 0 || n > 5) { console.warn('[ayar] TRUST_PROXY_HOPS geçersiz, 1 kullanılıyor:', r); return 1; } return n; })();
   const ipOf = req => { if (!HOPS) return String(req.socket.remoteAddress || ''); const a = String(req.headers['x-forwarded-for'] || '').split(',').map(x => x.trim()).filter(Boolean); return a.length ? a[Math.max(0, a.length - HOPS)] : String(req.socket.remoteAddress || ''); };
   function readBody(req) {
     return new Promise((res, rej) => {
@@ -76,14 +82,24 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
   const coll = c => (S.data[c] || (S.data[c] = {}));
   // isteğe bağlı şifre: scrypt ile tuzlanıp saklanır, düz şifre hiçbir yerde tutulmaz
   // scrypt olay döngüsünü kilitlemesin diye eşzamansız; aynı anda en fazla 2 hesap
-  let scryptBusy = 0;
+  // aynı anda 2 hesap; fazlası en çok 20 kişilik kuyrukta 4 sn bekler
+  let scryptBusy = 0; const scryptQ = [];
+  const scryptNext = () => { while (scryptBusy < 2 && scryptQ.length) { const j = scryptQ.shift(); if (j.dead) continue; clearTimeout(j.to); j.run(); } };
   const pwHash = (pw, salt) => new Promise((ok, no) => {
-    if (scryptBusy >= 2) return no(Object.assign(new Error('Sunucu şu an meşgul; birkaç saniye sonra tekrar dene.'), { status: 503 }));
-    scryptBusy++; crypto.scrypt(String(pw).normalize('NFKC'), salt, 32, { N: 16384, r: 8, p: 1 }, (e, k) => { scryptBusy--; e ? no(e) : ok(k.toString('hex')); });
+    const run = () => { scryptBusy++; crypto.scrypt(String(pw).normalize('NFKC'), salt, 32, { N: 16384, r: 8, p: 1 }, (e, k) => { scryptBusy--; scryptNext(); e ? no(e) : ok(k.toString('hex')); }); };
+    if (scryptBusy < 2) return run();
+    if (scryptQ.length >= 20) return no(Object.assign(new Error('Sunucu şu an meşgul; birkaç saniye sonra tekrar dene.'), { status: 503 }));
+    const j = { run, dead: false }; j.to = setTimeout(() => { j.dead = true; no(Object.assign(new Error('Sunucu şu an meşgul; birkaç saniye sonra tekrar dene.'), { status: 503 })); }, 4000); scryptQ.push(j);
   });
   const pwOk = async (pw, rec) => { if (!rec || !rec.s || !rec.h) return false; const h = await pwHash(pw, rec.s); return h.length === rec.h.length && crypto.timingSafeEqual(Buffer.from(h), Buffer.from(rec.h)); };
   // kalıcı günlük sayaçlar (yeniden başlatma ve sessiz saatler sıfırlamasın)
   if (!S.lim) S.lim = {};
+  const dayUndo = key => { const c = S.lim[key]; if (c && c.n > 0) c.n--; };
+  const dayCount = key => { const c = S.lim[key]; return c && now() - c.t < 864e5 ? c.n : 0; };
+  // üyenin daha önce başarıyla girdiği ağlar: bu ağlardan gelen istekler adres başına tavan ve kilitlere takılmaz
+  const trusted = (uid, net) => !!(uid && S.users[uid] && Array.isArray(S.users[uid].nets) && S.users[uid].nets.includes(net));
+  const trust = (uid, net) => { const x = S.users[uid]; if (!x || net === 'gecersiz') return; x.nets = [net, ...(x.nets || []).filter(n => n !== net)].slice(0, 10); };
+  const eh = email => hmac('e|' + email).slice(0, 24);   // bellek sayaçlarında adresin kendisi tutulmaz
   function dayLimited(key, max) { const t = now(); let c = S.lim[key]; if (!c || t - c.t >= 864e5) c = S.lim[key] = { t, n: 0 }; if (c.n >= max) return true; c.n++; return false; }
   // yönetici uyarıları günde en fazla 6 e-posta
   const alertMail = (subject, text, html) => { if (dayLimited('alert:d', 6)) return; admins().forEach(to => notifyMail(to, subject, text, html)); };
@@ -144,12 +160,12 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
 
   // giriş kodu sınırları
   const ipHits = new Map();
-  function hits(key, win) { const t = now(); return (ipHits.get(key) || []).filter(x => t - x < win).length; }
+  function hits(key, win) { if (ipHits.size > 200000) ipHits.clear(); const t = now(); return (ipHits.get(key) || []).filter(x => t - x < win).length; }
   const underAttack = () => hits('gnew', 3600e3) > 60 || hits('gnew', 600e3) > 30;
   function limited(key, max, win) { const t = now(); const a = (ipHits.get(key) || []).filter(x => t - x < win); if (a.length >= max) { ipHits.set(key, a); return true; } a.push(t); ipHits.set(key, a); return false; }
   setInterval(() => { const t = now(); for (const [k, a] of ipHits) if (!a.some(x => t - x < 864e5)) ipHits.delete(k); let ch = false;
     for (const M of [S.fails, S.pwFails, S.lim]) if (M) for (const [k, v] of Object.entries(M)) if (!v || t - v.t > 864e5) { delete M[k]; ch = true; }
-    if (ch) store.save(); for (const [h, s] of Object.entries(S.sessions)) if (s.exp < t) { delete S.sessions[h]; store.save(); } for (const [e, c] of Object.entries(S.codes)) if (c.exp < t - 864e5) { delete S.codes[e]; store.save(); } for (const [k, ts] of powUsed) if (t - ts > 900e3) powUsed.delete(k); }, 600000).unref();
+    if (ch) store.save(); for (const [h, s] of Object.entries(S.sessions)) if (s.exp < t) { delete S.sessions[h]; store.save(); } for (const [e, c] of Object.entries(S.codes)) { const L = c && Array.isArray(c.list) ? c.list : c && c.h ? [c] : []; if (!L.some(x => x.exp > t - 864e5)) { delete S.codes[e]; ch = true; } } for (const [k, ts] of powUsed) if (t - ts > 900e3) powUsed.delete(k); }, 600000).unref();
 
   // ---------- istemci betiği ----------
   const clientJs = fs.readFileSync(path.join(__dirname, 'client.js'));
@@ -195,69 +211,85 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
       const ip = ipOf(req), net = subnetOf(ip);
       // önce işlem kanıtı: kanıtsız istekler IP/ağ bütçesini tüketmesin
       const pf = powFail(b); if (pf) return json(res, 428, pf);
-      if (limited('ip:' + ip, 60, 3600e3) || limited('net:' + net, 120, 3600e3)) return json(res, 429, { error: 'Bu bağlantıdan çok fazla deneme yapıldı. Biraz sonra tekrar dene.' });
-      const known = Object.hasOwn(S.emails, email);
+      if (limited('ip:' + ip, 60, 3600e3) || limited('net:' + net, 120, 3600e3) || limited('n48:' + net48Of(ip), 240, 3600e3)) return json(res, 429, { error: 'Bu bağlantıdan çok fazla deneme yapıldı. Biraz sonra tekrar dene.' });
+      const uid0 = Object.hasOwn(S.emails, email) ? S.emails[email] : null, known = !!uid0, safe = trusted(uid0, net);
       if (!known) limited('gnew', 1e9, 864e5);
       if (underAttack() && (!S.attackMail || now() - S.attackMail > 6 * 3600e3)) { S.attackMail = now(); store.save(); alertMail('Adventure İzmir: yoğun giriş kodu isteği', 'Kısa sürede olağan dışı sayıda yeni adrese giriş kodu istendi. Site koruma moduna geçti: güvenlik kontrolü zorlaştı, yeni adreslere kod gönderimi sınırlandı, kayıtlı üyeler girebiliyor.', mailHtml('Yoğun giriş kodu isteği', '<p>Kısa sürede olağan dışı sayıda yeni adrese giriş kodu istendi. Site koruma moduna geçti: güvenlik kontrolü zorlaştı, yeni adreslere kod gönderimi sınırlandı; kayıtlı üyeler girebiliyor.</p><p>Bir şey yapman gerekmiyor; durum sürerse Easypanel günlüklerine bakabilirsin.</p>')); }
-      const f0 = S.fails[email]; if (f0 && now() - f0.t < 864e5 && f0.n >= 20) return json(res, 429, { error: 'Bu adres için çok fazla hatalı kod girildi; 24 saat sonra tekrar dene.' });
-      const c0 = S.codes[email];
-      if (c0 && now() - c0.sent < 60000) return json(res, 429, { error: 'Kod az önce gönderildi; 1 dakika sonra yeniden isteyebilirsin.' });
+      if (!safe && dayCount('vfail:' + email + '|' + net) >= 20) return json(res, 429, { error: 'Bu bağlantıdan bu adres için çok fazla hatalı kod girildi; 24 saat sonra tekrar dene.' });
+      const c0 = S.codes[email]; const list0 = c0 ? (Array.isArray(c0.list) ? c0.list : c0.h ? [c0] : []) : [];
+      const mineRecent = list0.filter(x => x.net === net && now() - (x.sent || 0) < 60000);
+      if (mineRecent.length) return json(res, 429, { error: 'Kod az önce gönderildi; 1 dakika sonra yeniden isteyebilirsin.' });
       // aynı adrese aynı ağdan günde en fazla 3 kod; başka ağlardan yapılan istekler üyenin hakkını tüketmez.
-      // istenmeyen e-posta seline karşı adres başına mutlak tavan günde 10.
-      if ((S.lim['adr:' + email + '|' + net] || {}).n >= 3 && now() - S.lim['adr:' + email + '|' + net].t < 864e5) return json(res, 429, { error: 'Bu adrese bugün 3 kod gönderildi; günlük sınır doldu. Son gelen kod 10 dakika geçerli; süresi geçtiyse yarın tekrar dene ya da yöneticiye yaz.' });
-      if ((S.lim['adr:' + email] || {}).n >= 10 && now() - S.lim['adr:' + email].t < 864e5) return json(res, 429, { error: 'Bu adres için bugün çok fazla kod istendi. Yarın tekrar dene ya da yöneticiye yaz.' });
-      // yeni (kayıtsız) adres sınırı: kayıtlı adreslerle aynı yanıt (hangi adresin kayıtlı olduğu anlaşılmasın)
-      if (!known && (limited('new:h', underAttack() ? 10 : 30, 3600e3) || dayLimited('new:d', 200))) { console.warn('[giriş] yeni adres sınırı: kod gönderilmedi', email); return json(res, 200, { ok: true }); }
+      if (dayCount('adr:' + email + '|' + net) >= 3) return json(res, 429, { error: 'Bu adrese bugün 3 kod gönderildi; günlük sınır doldu. Son gelen kod 10 dakika geçerli; süresi geçtiyse yarın tekrar dene ya da yöneticiye yaz.' });
+      // istenmeyen e-posta seline karşı adres başına günde 10 (üyenin güvendiği ağlar hariç)
+      if (!safe && dayCount('adr:' + email) >= 10) return json(res, 429, { error: 'Bu adres için bugün çok fazla kod istendi. Yarın tekrar dene ya da yöneticiye yaz.' });
+      // yeni (kayıtsız) adres sınırları: yanıt kayıtlı adresle aynı (hangi adresin kayıtlı olduğu anlaşılmasın)
+      if (!known && (limited('newip:' + ip, NEW_IP, 3600e3) || limited('newnet:' + net, NEW_IP * 2, 3600e3) || limited('new:h', underAttack() ? 10 : NEW_H, 3600e3) || dayLimited('new:d', 200))) {
+        console.warn('[giriş] yeni adres sınırı: kod gönderilmedi', email); dayLimited('sessiz:d', 1e9);
+        if (dayCount('sessiz:d') === 10) alertMail('Adventure İzmir: yeni üyelere kod gönderilemiyor', 'Bugün yeni adreslere giriş kodu sınırı 10 kez doldu; yeni kayıt olmaya çalışan biri kod alamamış olabilir.', mailHtml('Yeni üyelere kod gönderilemiyor', '<p>Bugün yeni adreslere giriş kodu sınırı 10 kez doldu. Yeni kayıt olmaya çalışan biri kod alamamış olabilir; biri sana kod gelmediğini söylerse durum bu olabilir.</p>'));
+        return json(res, 200, { ok: true });
+      }
       if (dayLimited('all:d', DAY_ALL)) return json(res, 429, { error: 'Bugünkü e-posta gönderim sınırına ulaşıldı. Yarın tekrar dene ya da yöneticiye yaz.' });
       dayLimited('adr:' + email + '|' + net, 1e9); dayLimited('adr:' + email, 1e9);
       const code = String(crypto.randomInt(0, 1e6)).padStart(6, '0');
-      S.codes[email] = { h: hash('c', email, code), exp: now() + 10 * 60000, tries: 0, sent: now() };
+      // önceki geçerli kodlar silinmez: başkasının isteği üyenin elindeki kodu geçersiz kılamaz
+      const ent = { h: hash('c', email, code), exp: now() + 10 * 60000, tries: 0, sent: now(), net };
+      S.codes[email] = { list: [...list0.filter(x => x.exp > now() && x.tries < 5), ent].slice(-6), sent: now() };
       store.save();
       try {
         await sendMail({ to: email, subject: `Adventure İzmir giriş kodun: ${code}`, text: `Adventure İzmir giriş kodun: ${code}\n\nKod 10 dakika geçerlidir. Bu isteği sen yapmadıysan bu e-postayı yok sayabilirsin.`, html: mailHtml('Giriş kodun', `<p style="font-size:32px;letter-spacing:6px;font-weight:bold;margin:8px 0 16px">${code}</p><p>Kod 10 dakika geçerlidir. Bu isteği sen yapmadıysan bu e-postayı yok sayabilirsin.</p>`) });
-      } catch (e) { console.error('[e-posta] kod gönderilemedi', e.message); delete S.codes[email]; store.save(); return json(res, 502, { error: 'E-posta gönderilemedi. Biraz sonra tekrar dene; sorun sürerse yöneticiye yaz.' }); }
+      } catch (e) {
+        console.error('[e-posta] kod gönderilemedi', e.message);
+        const cc = S.codes[email]; if (cc && cc.list) { cc.list = cc.list.filter(x => x !== ent); if (!cc.list.length) delete S.codes[email]; }
+        ['all:d', 'adr:' + email + '|' + net, 'adr:' + email].forEach(dayUndo); store.save();
+        return json(res, 502, { error: 'E-posta gönderilemedi. Biraz sonra tekrar dene; sorun sürerse yöneticiye yaz.' });
+      }
       return json(res, 200, { ok: true });
     }
     if (p === '/api/auth/verify' && m === 'POST') {
       const b = await readBody(req); const email = String(b.email || '').trim().toLowerCase(); const code = String(b.code || '').replace(/\D/g, '');
-      const c = S.codes[email];
-      if (!c || c.exp < now()) return json(res, 400, { error: 'Kodun süresi doldu; yeni kod iste.' });
-      if (c.tries >= 5) return json(res, 429, { error: 'Çok fazla hatalı deneme; yeni kod iste.' });
-      if (!crypto.timingSafeEqual(Buffer.from(c.h), Buffer.from(hash('c', email, code)))) { c.tries++; const f = (S.fails[email] && now() - S.fails[email].t < 864e5) ? S.fails[email] : (S.fails[email] = { n: 0, t: now() }); f.n++; store.save(); if (f.n === 20) alertMail('Adventure İzmir: şüpheli giriş denemeleri', `${email} adresi için 24 saatte 20 hatalı giriş kodu denendi; adres 24 saat kilitlendi.`, mailHtml('Şüpheli giriş denemeleri', `<p><b>${esc(email)}</b> için 24 saatte 20 hatalı kod denendi. Adres 24 saat kilitlendi.</p>`)); return json(res, 400, { error: 'Kod hatalı.' }); }
-      let uid = S.emails[email];
+      const ip = ipOf(req), net = subnetOf(ip);
+      if (limited('vf:' + ip, 40, 3600e3) || limited('vfn:' + net, 80, 3600e3)) return json(res, 429, { error: 'Bu bağlantıdan çok fazla deneme yapıldı. Biraz sonra tekrar dene.' });
+      const uid0 = Object.hasOwn(S.emails, email) ? S.emails[email] : null, safe = trusted(uid0, net);
+      if (!safe && (dayCount('vfail:' + email + '|' + net) >= 20 || hits('vfe:' + eh(email), 864e5) >= 60)) return json(res, 429, { error: 'Çok fazla hatalı kod girildi. 24 saat sonra tekrar dene ya da yöneticiye yaz.' });
+      const c = S.codes[email]; const list = c ? (Array.isArray(c.list) ? c.list : c.h ? [c] : []) : [];
+      const live = list.filter(x => x.exp >= now() && x.tries < 5);
+      if (!live.length) return json(res, 400, { error: list.some(x => x.exp >= now()) ? 'Çok fazla hatalı deneme; yeni kod iste.' : 'Kodun süresi doldu; yeni kod iste.' });
+      const hc = hash('c', email, code);
+      const hit = live.find(x => crypto.timingSafeEqual(Buffer.from(x.h), Buffer.from(hc)));
+      if (!hit) {
+        live.forEach(x => x.tries++); dayLimited('vfail:' + email + '|' + net, 1e9); limited('vfe:' + eh(email), 1e9, 864e5); store.save();
+        if (hits('vfe:' + eh(email), 864e5) === 20 && uid0) alertMail('Adventure İzmir: şüpheli giriş denemeleri', `${email} adresi için 24 saatte 20 hatalı giriş kodu denendi.`, mailHtml('Şüpheli giriş denemeleri', `<p><b>${esc(email)}</b> için 24 saatte 20 hatalı kod denendi. Üye kendi ağından girmeye devam edebilir.</p>`));
+        return json(res, 400, { error: 'Kod hatalı.' });
+      }
+      let uid = uid0;
       if (!uid) {
         const name = String(b.name || '').trim().replace(/\s+/g, ' ').slice(0, 60);
         if (name.length < 2) return json(res, 200, { needName: true });
         uid = 'u' + crypto.randomBytes(9).toString('hex');
         S.users[uid] = { email, name, t: now() }; S.emails[email] = uid;
       }
-      delete S.codes[email]; delete S.fails[email];
+      delete S.codes[email]; trust(uid, net);
       return json(res, 200, { ok: true, uid }, { 'Set-Cookie': newSession(req, uid, 'kod') });
     }
     if (p === '/api/auth/login' && m === 'POST') {
       // e-posta + şifre ile giriş (şifre belirlemiş üyeler için)
       const b = await readBody(req); const email = String(b.email || '').trim().toLowerCase(); const pw = String(b.pw || '');
       if (!EMAIL.test(email) || email.length > 120 || !pw || pw.length > 200) return json(res, 400, { error: 'E-posta adresini ve şifreni yaz.' });
-      const ip = ipOf(req), net = subnetOf(ip);
+      const ip = ipOf(req), net = subnetOf(ip), n48 = net48Of(ip);
       const pf = powFail(b); if (pf) return json(res, 428, pf);
-      if (hits('pwf:' + ip, 3600e3) >= 20 || hits('pwfn:' + net, 3600e3) >= 40) return json(res, 429, { error: 'Bu bağlantıdan çok fazla hatalı deneme yapıldı. Bir saat sonra tekrar dene ya da kodla gir.' });
-      // kilit adres + ağ bloğu çiftine uygulanır: başka ağdaki biri üyenin şifreyle girişini kapatamaz
-      const fk = email + '|' + net, f0 = S.pwFails && S.pwFails[fk];
-      if (f0 && now() - f0.t < 864e5 && f0.n >= 10) return json(res, 429, { error: 'Çok fazla hatalı şifre denendi; bu bağlantıdan şifreyle giriş 24 saat kapalı. E-postana kod göndererek girebilirsin.' });
-      const uid = Object.hasOwn(S.emails, email) ? S.emails[email] : null; const x = uid && S.users[uid];
+      if (hits('pwf:' + ip, 3600e3) >= 20 || hits('pwfn:' + net, 3600e3) >= 40 || hits('pwf48:' + n48, 3600e3) >= 80) return json(res, 429, { error: 'Bu bağlantıdan çok fazla hatalı deneme yapıldı. Bir saat sonra tekrar dene ya da kodla gir.' });
+      // sayaçlar kayıtlı ve kayıtsız adres için aynı (bellekte, adres yerine özetiyle): yanıtlardan adresin kayıtlı olup olmadığı anlaşılmaz
+      const uid = Object.hasOwn(S.emails, email) ? S.emails[email] : null; const x = uid && S.users[uid]; const safe = trusted(uid, net), k = eh(email);
+      if (!safe && (hits('pwe:' + k + '|' + net, 864e5) >= 10 || hits('pwall:' + k, 864e5) >= 30)) return json(res, 429, { error: 'Çok fazla hatalı şifre denendi; şifreyle giriş 24 saat kapalı. E-postana kod göndererek girebilirsin.' });
       const ok = await pwOk(pw, x && x.pw ? x.pw : { s: 'sahte-tuz', h: '0'.repeat(64) });   // kayıtlı olmayan adreste de aynı iş ve süre
       if (!x || !x.pw || !ok) {
-        limited('pwf:' + ip, 1e9, 3600e3); limited('pwfn:' + net, 1e9, 3600e3);
-        if (x) {   // yalnızca kayıtlı adresler için sayaç tutulur
-          if (!S.pwFails) S.pwFails = {};
-          const f = (S.pwFails[fk] && now() - S.pwFails[fk].t < 864e5) ? S.pwFails[fk] : (S.pwFails[fk] = { n: 0, t: now() }); f.n++;
-          const tot = (S.lim['pwbad:' + email] && now() - S.lim['pwbad:' + email].t < 864e5) ? S.lim['pwbad:' + email].n + 1 : 1; dayLimited('pwbad:' + email, 1e9);
-          if (tot === 20) alertMail('Adventure İzmir: şüpheli şifre denemeleri', `${email} adresi için 24 saatte 20 hatalı şifre denendi.`, mailHtml('Şüpheli şifre denemeleri', `<p><b>${esc(email)}</b> için 24 saatte 20 hatalı şifre denendi. Denenen bağlantılardan şifreyle giriş 24 saat kapatıldı; üye kodla girebilir.</p>`));
-          store.save();
-        }
+        limited('pwf:' + ip, 1e9, 3600e3); limited('pwfn:' + net, 1e9, 3600e3); limited('pwf48:' + n48, 1e9, 3600e3);
+        limited('pwe:' + k + '|' + net, 1e9, 864e5); limited('pwall:' + k, 1e9, 864e5);
+        if (x && hits('pwall:' + k, 864e5) === 20) alertMail('Adventure İzmir: şüpheli şifre denemeleri', `${email} adresi için 24 saatte 20 hatalı şifre denendi.`, mailHtml('Şüpheli şifre denemeleri', `<p><b>${esc(email)}</b> için 24 saatte 20 hatalı şifre denendi. Yabancı bağlantılardan şifreyle giriş kısıtlandı; üye kendi ağından ya da kodla girebilir.</p>`));
         return json(res, 400, { error: 'E-posta ya da şifre hatalı. Şifren yoksa ya da unuttuysan e-postana kod gönder.' });
       }
-      if (S.pwFails) delete S.pwFails[fk];
+      trust(uid, net); ipHits.delete('pwe:' + k + '|' + net);
       return json(res, 200, { ok: true, uid }, { 'Set-Cookie': newSession(req, uid, 'sifre') });
     }
     if (p === '/api/auth/password' && m === 'POST') {
@@ -267,12 +299,13 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
       if (limited('pwset:' + u.id, 10, 3600e3)) return json(res, 429, { error: 'Çok fazla deneme. Biraz sonra tekrar dene.' });
       const curH = hash('s', cookies(req)[COOKIE] || ''), sess = S.sessions[curH];
       const rec = S.users[u.id].pw;
+      const fresh = sess && sess.via === 'kod' && now() - sess.t < 15 * 60000;
       if (rec) {
-        const fresh = sess && sess.via === 'kod' && now() - sess.t < 15 * 60000;
         if (!fresh && !(typeof b.cur === 'string' && await pwOk(b.cur, rec))) return json(res, 403, { error: 'Mevcut şifren hatalı. Unuttuysan çıkış yapıp e-postana gelen kodla gir; 15 dakika içinde mevcut şifre sormadan değiştirebilirsin.', needCur: true });
-      }
+      } else if (!fresh) return json(res, 403, { error: 'Güvenlik için şifreyi, e-postana gelen kodla giriş yaptıktan sonraki 15 dakika içinde belirleyebilirsin. Çıkış yapıp kodla yeniden gir.', needFresh: true });
+      const pwMail = what => { if (dayLimited('all:d', DAY_ALL)) return; notifyMail(u.email, `Adventure İzmir: şifren ${what}`, `Adventure İzmir hesabının şifresi ${what}. Bunu sen yapmadıysan hemen e-posta koduyla girip Hesabım'dan şifreni değiştir ve "Tüm cihazlardan çık"a bas; yöneticiye de haber ver.`, mailHtml(`Şifren ${what}`, `<p>Adventure İzmir hesabının şifresi ${what}.</p><p>Bunu sen yapmadıysan hemen e-posta koduyla girip Hesabım'dan şifreni değiştir ve "Tüm cihazlardan çık"a bas; yöneticiye de haber ver.</p>`)); };
       const closeOthers = () => { for (const [h, ss] of Object.entries(S.sessions)) if (ss.uid === u.id && h !== curH) delete S.sessions[h]; };
-      if (b.pw === null) { delete S.users[u.id].pw; closeOthers(); store.save(); return json(res, 200, { ok: true, hasPw: false }); }
+      if (b.pw === null) { delete S.users[u.id].pw; closeOthers(); store.save(); pwMail('kaldırıldı'); return json(res, 200, { ok: true, hasPw: false }); }
       const pw = String(b.pw || '');
       if (pw.length < 8) return json(res, 400, { error: 'Şifre en az 8 karakter olmalı.' });
       if (pw.length > 200) return json(res, 400, { error: 'Şifre çok uzun.' });
@@ -281,6 +314,7 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
       const salt = crypto.randomBytes(16).toString('hex');
       S.users[u.id].pw = { s: salt, h: await pwHash(pw, salt), t: now() };
       closeOthers(); store.save();   // diğer cihazlardaki oturumlar kapanır, bu cihazdaki açık kalır
+      pwMail(rec ? 'değiştirildi' : 'belirlendi');
       return json(res, 200, { ok: true, hasPw: true });
     }
     if (p === '/api/auth/logout' && m === 'POST') {

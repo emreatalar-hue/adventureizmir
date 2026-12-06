@@ -94,7 +94,7 @@
   function withPow(url, body, tries) {
     return api('GET', '/api/auth/challenge').then(function (ch) { return solve(ch.c, ch.d).then(function (n) {
       var b = {}; for (var k in body) b[k] = body[k]; b.pow = { c: ch.c, d: ch.d, s: ch.s, n: n }; return api('POST', url, b); }); })
-      .catch(function (e) { if (e && e.status === 428 && (tries || 0) < 2) return withPow(url, body, (tries || 0) + 1); throw e; });
+      .catch(function (e) { if (e && (e.status === 428 || e.status === 503) && (tries || 0) < 2) return new Promise(function (r) { setTimeout(r, e.status === 503 ? 1500 : 0); }).then(function () { return withPow(url, body, (tries || 0) + 1); }); throw e; });
   }
   function startCode(email, hp) { return withPow('/api/auth/start', { email: email, hp: hp || undefined }, 0); }
   window.advAuth = {
