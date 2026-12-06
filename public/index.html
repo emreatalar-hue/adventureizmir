@@ -647,7 +647,8 @@ g.cv .cvbk,g.cv .cvbk *{pointer-events:auto;cursor:pointer}
               <li>5. bölümdeki uçurum kenarı "Rolling Stone" parçası zordur; tek başına girme.</li>
               <li>GPX'i resmi sayfadan, yola çıkmadan hemen önce indir; parkur sık güncellenir.</li>
             </ul>
-            <p class="tetl"><a class="btn sm pri" href="https://transeurotrail.org/turkey/" target="_blank" rel="noopener">TET Türkiye sayfası</a> <a class="btn sm" href="https://transeurotrail.org/wp-content/uploads/gpxsync/TR.gpx" target="_blank" rel="noopener">GPX'i indir</a> <a class="btn sm" href="#planla">Rota Planlayıcı'yı aç</a></p>
+            <p class="tetl"><a class="btn sm pri" href="https://transeurotrail.org/turkey/" target="_blank" rel="noopener">TET Türkiye sayfası</a> <a class="btn sm" href="https://transeurotrail.org/wp-content/uploads/gpxsync/TR.gpx" target="_blank" rel="noopener">GPX'i indir</a> <button type="button" class="btn sm" id="tetMap" aria-pressed="false">Haritada göster</button> <a class="btn sm" id="tetGm" target="_blank" rel="noopener" href="#">Google Maps'te aç</a></p>
+            <p class="note" style="margin:6px 0 0">Haritadaki yeşil kesik çizgi durakları sırayla bağlar; gerçek toprak parkur değildir. Parkurun kendisi GPX dosyasındadır.</p>
           </div>
         </details>
         <div class="fil" id="tagF"></div>
@@ -1828,7 +1829,9 @@ function tours(){
 
 /* ---------- routes ---------- */
 const TAGS=['Tümü',...new Set(R.map(r=>r.tag))];
-let rs={tag:'Tümü',max:500,sel:null,day:Math.max(0,SUN)};
+let rs={tag:'Tümü',max:500,sel:null,day:Math.max(0,SUN),tet:false};
+/* TET Türkiye 4. bölümün Ege'den geçen durakları [ad, enlem, boylam] */
+const TET=[['Aizanoi · Çavdarhisar',39.2012,29.6096],['Cılandıras Köprüsü · Karahallı',38.4079,29.4848],['Ulubey Kanyonu',38.4189,29.3039],['Pamukkale',37.9187,29.1234],['Salda Gölü · Yeşilova',37.5509,29.6731]];
 
 /* ---------- zorluk ve tempo etiketi ---------- */
 const LVTAG={'Dağ':1,'Zirve':1};
@@ -1855,8 +1858,9 @@ function gmap(v){
  if(sel){lines.push({pts:sel.geo,c:'#4285f4',w:5,casing:'#1a56b8',id:sel.id,anim:1});
   sel.pts.slice(1,-1).forEach((p,i)=>markers.push({p:[p[2],p[1]],t:'pin',k:String.fromCharCode(66+i),label:p[0]}));(sel.poi||[]).forEach(x=>markers.push({p:x.p,t:'ico',k:x.ic,c:'#188038',label:x.n}));(sel.useg||[]).forEach(g=>{const seg=geoSlice(sel.geo,g.a,g.b);if(seg.length>1)lines.push({pts:seg,c:'#8b4a12',w:6,dash:'7 4'})})}
  else v.forEach(r=>{const d=r.pts.find(p=>p[0]===r.dest);if(d)markers.push({p:[d[2],d[1]],label:d[0]})});
- const cr=sel||v[0];setMap($('#gMap'),{foto:sel?{key:'r-'+sel.id,geo:sel.geo,name:sel.name}:{key:null,geo:[]},style:'g',fit:sel?sel.geo:[[26.25,36.95],[29.45,39.65]],pad:sel?.15:.03,lines,markers,rp:0,convoy:cr?{k:'rota-'+(sel?sel.id:'genel'),pts:cr.geo,stops:cr.pts.slice(0,-1).map(p=>[p[2],p[1]])}:null});enablePanZoom($('#gMap'));poiAttach($('#gMap'),sel?sel.geo:null,1.2);
- $('#cvNote').textContent=cr?(sel?'Konvoy seçili rotada duraktan durağa ilerliyor.':`Konvoy şu an “${cr.name}” rotasında. Bir rota seçince oraya geçer.`):'';
+ const tet=!sel&&rs.tet;if(tet){lines.forEach(l=>{l.o=.3;l.w=2});lines.push({pts:TET.map(p=>[p[2],p[1]]),c:'#1f6f30',w:5,dash:'9 6',title:'TET Türkiye · Ege kesimi'});markers=[{p:IZ,t:'start',label:'İzmir',big:1}];TET.forEach((p,i)=>markers.push({p:[p[2],p[1]],t:'pin',k:String(i+1),label:p[0]}))}
+ const cr=tet?null:(sel||v[0]);setMap($('#gMap'),{foto:sel?{key:'r-'+sel.id,geo:sel.geo,name:sel.name}:{key:null,geo:[]},style:'g',fit:sel?sel.geo:tet?[[26.9,37.35],[29.95,39.4]]:[[26.25,36.95],[29.45,39.65]],pad:sel?.15:.03,lines,markers,rp:0,convoy:cr?{k:'rota-'+(sel?sel.id:'genel'),pts:cr.geo,stops:cr.pts.slice(0,-1).map(p=>[p[2],p[1]])}:null});enablePanZoom($('#gMap'));poiAttach($('#gMap'),sel?sel.geo:null,1.2);
+ $('#cvNote').textContent=tet?'Haritada TET Türkiye Ege kesiminin durakları gösteriliyor (1 → 5). Rotalara dönmek için TET kutusundaki "Haritada gizle"ye dokun.':cr?(sel?'Konvoy seçili rotada duraktan durağa ilerliyor.':`Konvoy şu an “${cr.name}” rotasında. Bir rota seçince oraya geçer.`):'';
 }
 function rNear(r){const c=[0];r.legs.forEach(l=>c.push(c[c.length-1]+l));return k=>{let bi=0,bd=1e9;c.forEach((x,i)=>{if(Math.abs(x-k)<bd){bd=Math.abs(x-k);bi=i}});return bd<25?r.pts[bi][0]+' yakını':''}}
 function det(){
@@ -2317,6 +2321,9 @@ $('#wxDay').innerHTML=DAYS.map((d,i)=>`<option value="${i}" ${i===SUN?'selected'
 $('#wxDay').addEventListener('change',e=>{rs.day=+e.target.value;rlist();det()});
 $('#kmMax').addEventListener('input',e=>{rs.max=+e.target.value;$('#kmVal').textContent=rs.max+' km';rlist()});
 $('#rlist').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b)location.hash='rota-'+b.dataset.id});
+{const tb=$('.tetbox'),tm=$('#tetMap'),tg=$('#tetGm');if(tb&&tm){tg.href=gmURL(TET);
+ const tset=on=>{rs.tet=on;tm.setAttribute('aria-pressed',on);tm.textContent=on?'Haritada gizle':'Haritada göster';if(on&&rs.sel){location.hash='rotalar';return}rlist();if(on&&innerWidth<860)$('#gMap').scrollIntoView({behavior:'smooth'})};
+ tm.onclick=()=>tset(!rs.tet);tb.addEventListener('toggle',()=>{if(tb.open!==rs.tet)tset(tb.open)})}}
 $('#gMap').addEventListener('click',e=>{if(typeof FADD!=='undefined'&&FADD)return;const t=e.target.closest('[data-id]');if(t)location.hash='rota-'+t.dataset.id});
 $('#menu').onclick=()=>{const o=$('#nav').classList.toggle('open');$('#menu').setAttribute('aria-expanded',o)};
 document.addEventListener('click',e=>{const l=e.target.closest&&e.target.closest('.pllg');if(l&&innerWidth<=700)l.classList.toggle('open')});
