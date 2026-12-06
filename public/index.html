@@ -10,7 +10,12 @@
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#f2a31b">
 <link rel="icon" type="image/png" href="img/x/logo.png">
-<link rel="apple-touch-icon" href="img/x/logo.png">
+<link rel="apple-touch-icon" href="img/x/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Adventure İzmir">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta property="og:image" content="https://adventureizmir.com/img/bg-anasayfa.jpg">
 <meta property="og:url" content="https://adventureizmir.com/">
 <link rel="canonical" href="https://adventureizmir.com/">
@@ -969,18 +974,24 @@ const bikeSVG=b=>{const k=b[3],c=b[1],a=b[2],sp=k==='sport',ral=k==='rally';
  o+=`<path d="M${R.h} L${R.k} L${R.f}" stroke="#2a2a2a" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M${R.h} L${R.s}" stroke="#2f2f2f" stroke-width="3.6" stroke-linecap="round"/><path d="M${R.s} L${R.n}" stroke="#2f2f2f" stroke-width="2" stroke-linecap="round"/>`;
  o+=`<circle cx="${R.hd[0]}" cy="${R.hd[1]}" r="2.9" fill="${a}" stroke="#111" stroke-width=".6"/><path d="M${R.hd[0]+.6},${R.hd[1]-1.2} L${R.hd[0]+2.9},${R.hd[1]-.6} L${R.hd[0]+2.6},${R.hd[1]+1.2} L${R.hd[0]+.6},${R.hd[1]+.8}Z" fill="#1d2a33"/>`;
  return `<g class="bk">${o}</g>`};
-let CONV;try{CONV=JSON.parse(localStorage.getItem('advConvoy2'))}catch(e){}
-if(Array.isArray(CONV))CONV=CONV.filter(i=>Number.isInteger(i)&&i>=0&&i<BIKES.length);let CVSEL=Array.isArray(CONV)&&CONV.length>0;
-if(!Array.isArray(CONV)||!CONV.length)CONV=BIKES.map((b,i)=>i);
-function cvPicker(note){return `<div class="cvp"><div class="cvh"><b>Konvoyu seç</b><span>${CVSEL?'Haritada hangi motorlar gitsin? Dokunarak ekle/çıkar; haritadaki motora dokununca da çıkar.':'🏍 Motorunu seç, konvoy yola çıksın.'}</span><button class="cvall" type="button">Tümü</button></div><div class="cvl">${BIKES.map((b,i)=>`<button type="button" class="cvb${CVSEL&&CONV.includes(i)?' on':''}" data-bi="${i}" aria-pressed="${CVSEL&&CONV.includes(i)}"><img src="img/bk/${b[5]}.jpg" width="64" height="48" alt="" loading="lazy" style="border-radius:8px;object-fit:cover;border:2px solid ${b[1]}"><span><small>${b[4]}</small>${b[0].replace(b[4]+' ','')}</span></button>`).join('')}</div>${note?'<small class="cvn" id="cvNote"></small>':''}</div>`}
-function setConvoy(list){const first=!CVSEL;CVSEL=true;CONV=list;document.querySelectorAll('.cvh span').forEach(x=>x.textContent='Haritada hangi motorlar gitsin? Dokunarak ekle/çıkar; haritadaki motora dokununca da çıkar.');try{localStorage.setItem('advConvoy2',JSON.stringify(CONV))}catch(e){}
- document.querySelectorAll('.cvb').forEach(x=>{const on=CONV.includes(+x.dataset.bi);x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)});
- maps.forEach((o,el)=>{if(o.convoy&&o.convoy._els)buildConvoy(el,o.convoy)})}
-function cvClear(){CVSEL=false;try{localStorage.removeItem('advConvoy2')}catch(er){}CONV=BIKES.map((b,j)=>j);document.querySelectorAll('.cvb').forEach(x=>{x.classList.remove('on');x.setAttribute('aria-pressed','false')});document.querySelectorAll('.cvh span').forEach(x=>x.textContent='🏍 Motorunu seç, konvoy yola çıksın.');maps.forEach((o,el)=>{if(o.convoy&&o.convoy._els)buildConvoy(el,o.convoy)})}
-document.addEventListener('click',e=>{const k=e.target.closest&&e.target.closest('g.cvbk');if(k){e.stopPropagation();const i=+k.dataset.b;const l=CONV.filter(x=>x!==i);if(l.length)setConvoy(l);else cvClear();toast((BIKES[i]?BIKES[i][0]:'Motor')+' konvoydan çıkarıldı.');return}},true);
-document.addEventListener('click',e=>{const b=e.target.closest('.cvb');if(b){const i=+b.dataset.bi;let l=!CVSEL?[i]:CONV.includes(i)?CONV.filter(x=>x!==i):[...CONV,i].sort((a,b)=>a-b);if(!l.length)cvClear();else setConvoy(l)}if(e.target.closest('.cvall'))setConvoy(BIKES.map((b,i)=>i))});
+/* konvoy seçimi her haritada ayrı tutulur (anahtar: harita kimliği / rota) */
+let CVS={};try{const o=JSON.parse(localStorage.getItem('advConvoy3')||'{}');if(o&&typeof o==='object'&&!Array.isArray(o))CVS=o}catch(e){}
+const cvGet=k=>(Array.isArray(CVS[k])?CVS[k]:[]).filter(i=>Number.isInteger(i)&&i>=0&&i<BIKES.length);
+const cvMax=()=>Object.keys(CVS).reduce((m,k)=>Math.max(m,cvGet(k).length),0);
+const CVTX=['🏍 Motorunu seç, konvoy yola çıksın.','Haritada hangi motorlar gitsin? Dokunarak ekle/çıkar; haritadaki motora dokununca da çıkar.'];
+function cvPicker(k,note){const L=cvGet(k),all=L.length===BIKES.length;return `<div class="cvp" data-cvk="${esc(k)}"><div class="cvh"><b>Konvoyu seç</b><span>${CVTX[L.length?1:0]}</span><button class="cvall" type="button" aria-label="${all?'Tüm motorları kaldır':'Tüm motorları seç'}">${all?'Hiçbiri':'Tümü'}</button></div><div class="cvl">${BIKES.map((b,i)=>`<button type="button" class="cvb${L.includes(i)?' on':''}" data-bi="${i}" aria-pressed="${L.includes(i)}"><img src="img/bk/${b[5]}.jpg" width="64" height="48" alt="" loading="lazy" style="border-radius:8px;object-fit:cover;border:2px solid ${b[1]}"><span><small>${b[4]}</small>${b[0].replace(b[4]+' ','')}</span></button>`).join('')}</div>${note?'<small class="cvn" id="cvNote"></small>':''}</div>`}
+function cvSync(k){const L=cvGet(k),all=L.length===BIKES.length;document.querySelectorAll('.cvp[data-cvk]').forEach(p=>{if(p.dataset.cvk!==k)return;p.querySelector('.cvh span').textContent=CVTX[L.length?1:0];const a=p.querySelector('.cvall');a.textContent=all?'Hiçbiri':'Tümü';a.setAttribute('aria-label',all?'Tüm motorları kaldır':'Tüm motorları seç');p.querySelectorAll('.cvb').forEach(x=>{const on=L.includes(+x.dataset.bi);x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)})});
+ maps.forEach((o,el)=>{if(o.convoy&&o.convoy.k===k&&o.convoy._els)buildConvoy(el,o.convoy)})}
+function setConvoy(k,list){if(list.length)CVS[k]=list.slice().sort((a,b)=>a-b);else delete CVS[k];try{localStorage.setItem('advConvoy3',JSON.stringify(CVS))}catch(e){}cvSync(k)}
+/* haritanın altına kendi seçicisini koy */
+function cvBar(el,o){if(!o.convoy)return;const k=o.convoy.k;let w=el.__cvbar;if(!w){w=el.id==='heroMap'?$('#heroCv'):el.id==='gMap'?$('#gCv'):null;if(!w){w=document.createElement('div');const ref=el.__fbar&&el.__fbar.parentNode?el.__fbar:el;ref.insertAdjacentElement('afterend',w)}el.__cvbar=w}
+ if(w.__k!==k){w.__k=k;w.innerHTML=cvPicker(k,el.id==='gMap')}}
+document.addEventListener('click',e=>{const g=e.target.closest&&e.target.closest('g.cvbk');if(g){e.stopPropagation();const el=g.closest('.fig'),o=el&&maps.get(el);if(!o||!o.convoy)return;const k=o.convoy.k,i=+g.dataset.b;setConvoy(k,cvGet(k).filter(x=>x!==i));toast((BIKES[i]?BIKES[i][0]:'Motor')+' konvoydan çıkarıldı.');return}},true);
+document.addEventListener('click',e=>{const p=e.target.closest('.cvp[data-cvk]');if(!p)return;const k=p.dataset.cvk,L=cvGet(k);const b=e.target.closest('.cvb');
+ if(b){const i=+b.dataset.bi;setConvoy(k,L.includes(i)?L.filter(x=>x!==i):[...L,i]);return}
+ if(e.target.closest('.cvall'))setConvoy(k,L.length===BIKES.length?[]:BIKES.map((x,i)=>i))});
 function buildConvoy(el,c){const g=el.querySelector('g.cv');if(!g)return;
- if(!CVSEL){g.innerHTML='<polyline class="blg" fill="none" stroke="#ffd43b" stroke-opacity=".35" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><polyline class="blc" fill="none" stroke="#fff8c4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="miter"/><circle class="blh" r="9" fill="#ffe066" fill-opacity=".45"/><text class="blt" font-size="17" text-anchor="middle" dy="6">⚡</text>';c._els=[];c._bl=[g.querySelector('.blg'),g.querySelector('.blc'),g.querySelector('.blh'),g.querySelector('.blt')];placeBolt(c);return}
+ const CONV=cvGet(c.k);if(!CONV.length){g.innerHTML='<polyline class="blg" fill="none" stroke="#ffd43b" stroke-opacity=".35" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><polyline class="blc" fill="none" stroke="#fff8c4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="miter"/><circle class="blh" r="9" fill="#ffe066" fill-opacity=".45"/><text class="blt" font-size="17" text-anchor="middle" dy="6">⚡</text>';c._els=[];c._bl=[g.querySelector('.blg'),g.querySelector('.blc'),g.querySelector('.blh'),g.querySelector('.blt')];placeBolt(c);return}
  c._bl=null;g.innerHTML=CONV.map(i=>`<g data-b="${i}" class="cvbk" role="button" aria-label="${BIKES[i][0]} · konvoydan çıkar"><title>${BIKES[i][0]} · konvoydan çıkarmak için tıkla</title><ellipse cx="0" cy="8.6" rx="15" ry="2.4" fill="#000" opacity=".22"/><g class="cvr">${bikeSVG(BIKES[i])}</g></g>`).join('');c._els=[...g.querySelectorAll(':scope>g')];c._els.forEach(e=>e._r=e.querySelector('.cvr'));placeConvoy(c)}
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function prepConvoy(el,o){const P=o._P,c=o.convoy;const sp=c.pts.map(p=>P(p).map(Number));const L=[0];for(let i=1;i<sp.length;i++)L.push(L[i-1]+Math.hypot(sp[i][0]-sp[i-1][0],sp[i][1]-sp[i-1][1]));
@@ -1001,7 +1012,7 @@ let TKR=false;function tick(now){let any=false;maps.forEach((o,el)=>{const c=o.c
 function tickGo(){if(!RM&&!TKR){TKR=true;requestAnimationFrame(tick)}}tickGo();
 const VIS=new Set(),io=new IntersectionObserver(es=>{es.forEach(x=>x.isIntersecting?VIS.add(x.target):VIS.delete(x.target));if(VIS.size)tickGo()},{rootMargin:'100px'});
 const ro=new ResizeObserver(es=>es.forEach(x=>{const o=maps.get(x.target);if(o)drawMap(x.target,o)}));
-function setMap(el,o){maps.set(el,o);if(!el.__obs){ro.observe(el);io.observe(el);el.__obs=1}drawMap(el,o);if(o.foto)fotoBar(el,o)}
+function setMap(el,o){maps.set(el,o);if(o.convoy&&!o.convoy.k)o.convoy.k=el.id||'harita';if(!el.__obs){ro.observe(el);io.observe(el);el.__obs=1}drawMap(el,o);if(o.foto)fotoBar(el,o);cvBar(el,o)}
 
 /* ---------- data ---------- */
 const R=D.routes;
@@ -1741,7 +1752,7 @@ function gmap(v){
  if(sel){lines.push({pts:sel.geo,c:'#4285f4',w:5,casing:'#1a56b8',id:sel.id,anim:1});
   sel.pts.slice(1,-1).forEach((p,i)=>markers.push({p:[p[2],p[1]],t:'pin',k:String.fromCharCode(66+i),label:p[0]}));(sel.poi||[]).forEach(x=>markers.push({p:x.p,t:'ico',k:x.ic,c:'#188038',label:x.n}));(sel.useg||[]).forEach(g=>{const seg=geoSlice(sel.geo,g.a,g.b);if(seg.length>1)lines.push({pts:seg,c:'#8b4a12',w:6,dash:'7 4'})})}
  else v.forEach(r=>{const d=r.pts.find(p=>p[0]===r.dest);if(d)markers.push({p:[d[2],d[1]],label:d[0]})});
- const cr=sel||v[0];setMap($('#gMap'),{foto:sel?{key:'r-'+sel.id,geo:sel.geo,name:sel.name}:{key:null,geo:[]},style:'g',fit:sel?sel.geo:[[26.25,36.95],[29.45,39.65]],pad:sel?.15:.03,lines,markers,rp:0,convoy:cr?{pts:cr.geo,stops:cr.pts.slice(0,-1).map(p=>[p[2],p[1]])}:null});enablePanZoom($('#gMap'));poiAttach($('#gMap'),sel?sel.geo:null,1.2);
+ const cr=sel||v[0];setMap($('#gMap'),{foto:sel?{key:'r-'+sel.id,geo:sel.geo,name:sel.name}:{key:null,geo:[]},style:'g',fit:sel?sel.geo:[[26.25,36.95],[29.45,39.65]],pad:sel?.15:.03,lines,markers,rp:0,convoy:cr?{k:'rota-'+(sel?sel.id:'genel'),pts:cr.geo,stops:cr.pts.slice(0,-1).map(p=>[p[2],p[1]])}:null});enablePanZoom($('#gMap'));poiAttach($('#gMap'),sel?sel.geo:null,1.2);
  $('#cvNote').textContent=cr?(sel?'Konvoy seçili rotada duraktan durağa ilerliyor.':`Konvoy şu an “${cr.name}” rotasında. Bir rota seçince oraya geçer.`):'';
 }
 function rNear(r){const c=[0];r.legs.forEach(l=>c.push(c[c.length-1]+l));return k=>{let bi=0,bd=1e9;c.forEach((x,i)=>{if(Math.abs(x-k)<bd){bd=Math.abs(x-k);bi=i}});return bd<25?r.pts[bi][0]+' yakını':''}}
@@ -1974,7 +1985,7 @@ function plRun(keepAlt){if(PL.start<T0())PL.start=T0();plSave();
   if(!(PL.ralt<PL.rets.length))PL.ralt=0;PL.ret=PL.rets[PL.ralt]||null}
  plFit();plMap();plOut()}
 const isoD=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
-function paxQ(){const cl=(x,a,b)=>Math.min(b,Math.max(a,parseInt(x,10)||0));const n=cl(PL.pax,0,40)||Math.max(2,(typeof CVSEL!=='undefined'&&CVSEL?Math.min(20,CONV.length):2));const r=cl(PL.rooms,0,40)||Math.ceil(n/2);return `group_adults=${n}&no_rooms=${r}&group_children=0`}
+function paxQ(){const cl=(x,a,b)=>Math.min(b,Math.max(a,parseInt(x,10)||0));const n=cl(PL.pax,0,40)||Math.max(2,(typeof cvMax==='function'&&cvMax()?Math.min(20,cvMax()):2));const r=cl(PL.rooms,0,40)||Math.ceil(n/2);return `group_adults=${n}&no_rooms=${r}&group_children=0`}
 function bkURL(q,date,extra=''){const ci=new Date(date),co=new Date(date);co.setDate(co.getDate()+1);return `https://www.booking.com/searchresults.html?ss=${encodeURIComponent(q)}&checkin=${isoD(ci)}&checkout=${isoD(co)}&${paxQ()}&order=price${extra}&lang=tr`}
 function avLinks(h,city,date){return date?`<a class="av" href="${bkURL(h[0]+' '+city,date)}" target="_blank" rel="noopener">📅 ${TRFMT(date)} müsaitlik ve fiyat</a>`:''}
 function cheapLinks(city,date){return date?`<div class="cheap"><a href="${bkURL(city,date,'&nflt=hotelfacility%3D2')}" target="_blank" rel="noopener">💸 ${esc(city)} · ${TRFMT(date)} gecesi en ucuz otoparklı oteller</a><a href="${bkURL(city,date)}" target="_blank" rel="noopener">tüm oteller fiyata göre</a></div>`:''}
@@ -2003,7 +2014,7 @@ function plProgram(r,days,opt){const N=r.nodes;const last=days.length-1;const ho
   </ol></article>`}).join('');
  const head=`*Adventure İzmir · ${PN[N[0].n][0]} – ${PN[N[N.length-1].n][0]}*\n${days.length} gün · ${Math.round(r.km).toLocaleString('tr-TR')} km${PL.ret?' + dönüş '+Math.round(PL.ret.km).toLocaleString('tr-TR')+' km':''}\n\n`;PLTXT=opt.append?PLTXT+'\n\n*↩ Dönüş · farklı yoldan*\n\n'+txt.join('\n\n'):head+txt.join('\n\n');
  if(opt.noHead)return html;
- return `<div class="progh"><div><b>Gün gün konaklamalı program</b><label class="paxl">Kişi <select id="plPax">${[...Array(20)].map((_,k)=>`<option ${(PL.pax||Math.max(2,CVSEL?Math.min(20,CONV.length):2))===k+1?'selected':''}>${k+1}</option>`).join('')}</select> · oda <select id="plRooms">${[...Array(20)].map((_,k)=>`<option ${(PL.rooms||Math.ceil((PL.pax||Math.max(2,CVSEL?Math.min(20,CONV.length):2))/2))===k+1?'selected':''}>${k+1}</option>`).join('')}</select><small>Müsaitlik ve fiyat bağlantıları bu kişi ve oda sayısıyla, o gecenin tarihiyle açılır.</small></label><small>Oteller Google Haritalar puanı ve yorum sayısına göre seçildi; fiyat ve müsaitliği rezervasyondan önce kontrol edin. Kış aylarında dağ köylerindeki pansiyonlar kapalı olabilir.</small></div><span><button class="btn sm waBtn" data-wa>WhatsApp'ta paylaş</button><button class="btn sm" data-ptxt>📋 Kopyala</button><button class="btn sm" data-pprint>🖨 Yazdır / PDF</button>${gpxBtn('pgall','Adventure İzmir · '+PN[N[0].n][0]+' – '+PN[N[N.length-1].n][0],r.geo,plWpts(r),'⬇ Tüm rota GPX')}</span></div>${html}`}
+ return `<div class="progh"><div><b>Gün gün konaklamalı program</b><label class="paxl">Kişi <select id="plPax">${[...Array(20)].map((_,k)=>`<option ${(PL.pax||Math.max(2,cvMax()?Math.min(20,cvMax()):2))===k+1?'selected':''}>${k+1}</option>`).join('')}</select> · oda <select id="plRooms">${[...Array(20)].map((_,k)=>`<option ${(PL.rooms||Math.ceil((PL.pax||Math.max(2,cvMax()?Math.min(20,cvMax()):2))/2))===k+1?'selected':''}>${k+1}</option>`).join('')}</select><small>Müsaitlik ve fiyat bağlantıları bu kişi ve oda sayısıyla, o gecenin tarihiyle açılır.</small></label><small>Oteller Google Haritalar puanı ve yorum sayısına göre seçildi; fiyat ve müsaitliği rezervasyondan önce kontrol edin. Kış aylarında dağ köylerindeki pansiyonlar kapalı olabilir.</small></div><span><button class="btn sm waBtn" data-wa>WhatsApp'ta paylaş</button><button class="btn sm" data-ptxt>📋 Kopyala</button><button class="btn sm" data-pprint>🖨 Yazdır / PDF</button>${gpxBtn('pgall','Adventure İzmir · '+PN[N[0].n][0]+' – '+PN[N[N.length-1].n][0],r.geo,plWpts(r),'⬇ Tüm rota GPX')}</span></div>${html}`}
 let PLTXT='';
 document.addEventListener('change',e=>{if(e.target.id==='plPax'){PL.pax=+e.target.value;PL.rooms=Math.ceil(PL.pax/2);plSave();TABST.pl='prog';plOut()}if(e.target.id==='plRooms'){PL.rooms=+e.target.value;plSave();TABST.pl='prog';plOut()}});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-ralt]');if(!b)return;PL.ralt=+b.dataset.ralt;PL.ret=PL.rets[PL.ralt];TABST.pl='don';plSave();plFit();plMap();plOut()});
@@ -2177,7 +2188,7 @@ $('#menu').onclick=()=>{const o=$('#nav').classList.toggle('open');$('#menu').se
 document.addEventListener('click',e=>{const l=e.target.closest&&e.target.closest('.pllg');if(l&&innerWidth<=700)l.classList.toggle('open')});
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('[role=button][tabindex]:not(button):not(.fotom)')){e.preventDefault();e.target.click();return}if(e.key!=='Escape')return;const pp=document.getElementById('plPop');if(pp&&pp.offsetParent){pp.remove();return}const nv=document.getElementById('menu');if(nv&&nv.getAttribute('aria-expanded')==='true'){nv.click();return}{const mc=document.getElementById('mcard');if(mc&&!mc.hidden&&mc.offsetParent){mc.hidden=true;return}}if(document.getElementById('mtip')&&document.getElementById('mtip').offsetParent)return;{const yp=document.getElementById('yerP');if(yp&&!yp.hidden){yp.hidden=true;return}}if(rs.sel&&document.querySelector('[data-view="rotalar"].on'))location.hash='rotalar'});
 $('#bcred').innerHTML=BIKES.map(b=>{const a=BATTR[b[5]];return `<a href="${a.page}">${esc(b[0])}</a>: ${esc(a.art||'bilinmiyor')} (${esc(a.lic||'')})`}).join(' · ');
-$('#heroCv').innerHTML=cvPicker(0);$('#gCv').innerHTML=cvPicker(1);
+
 function applyLive(j){if(!j||!j.d0||!Array.isArray(j.tw))return;LV=j;
  const d0=new Date(j.d0+'T12:00:00');DAYS=[];DMON=[];for(let i=0;i<10;i++){const d=new Date(d0);d.setDate(d.getDate()+i);DAYS.push(d.toLocaleDateString('tr-TR',{weekday:'short'})+' '+d.getDate());DMON.push(d.toLocaleDateString('tr-TR',{month:'long'}))}
  const pzD=new Date(PZ.date+'T12:00:00');const di=Math.round((pzD-d0)/864e5);SUN=di>=0&&di<10?di:-1;rs.day=Math.max(0,Math.min(9,SUN<0?0:SUN));WXT=j.wt||WXT;
