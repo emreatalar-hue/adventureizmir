@@ -109,3 +109,10 @@ test('tarayıcı yalnızca mağazanın kendi alan adına gider', async () => {
     assert.ok(asked.every(u => new URL(u).host === 'c.test'), asked.join(' '));
   } finally { global.fetch = real; }
 });
+
+test('IdeaSoft kart (ARS Motor)', () => {
+  const h = `<div class="showcase-container" id="sc"><div class="showcase ars-product-card"><img loading="lazy" src="//www.arsmotor.com/idea/a.jpg?revision=1">
+  <a data-product-id="80639"></a><div class="showcase-title"> <a href="/urun/hjc-y10" title="t">HJC Y10 KASK</a> </div>
+  <span class="showcase-price-old">7.930,00 ₺</span><div class="showcase-price-new">6.344,00 ₺</div></div>`;
+  assert.deepStrictEqual(F.P.idea(h), [{ id: '80639', u: '/urun/hjc-y10', n: 'HJC Y10 KASK', was: 7930, now: 6344, img: 'https://www.arsmotor.com/idea/a.jpg?revision=1' }]);
+});

@@ -9,12 +9,13 @@ const path = require('node:path');
 const UA = 'Mozilla/5.0 (compatible; AdventureIzmirBot/1.0; +https://adventureizmir.com)';
 const MIN_PCT = 10;
 
-// kind: tsoft1 (Motomax teması), tsoft2 (DRD teması), tici (Ticimax), nop (nopCommerce), auto (altyapıyı kendisi bulur)
+// kind: tsoft (T-Soft: Motomax, DRD), tici (Ticimax), nop (nopCommerce), idea (IdeaSoft: ARS Motor), auto (altyapıyı kendisi bulur)
 const SHOPS = [
   { k: 'mototas', ad: 'Mototaş', base: 'https://www.mototas.com.tr', kind: 'tici' },
   { k: 'motomax', ad: 'Motomax', base: 'https://www.motomax.com.tr', kind: 'tsoft' },
   { k: 'motoruma', ad: 'Motoruma', base: 'https://www.motoruma.com', kind: 'nop' },
   { k: 'drd', ad: 'DRD Motorbikes', base: 'https://drdmotorbikes.com', kind: 'tsoft' },
+  { k: 'arsmotor', ad: 'ARS Motor', base: 'https://www.arsmotor.com', kind: 'idea' },
 ];
 
 // ---------- yardımcılar ----------
@@ -81,6 +82,18 @@ const P = {
     }
     return out;
   },
+};
+// IdeaSoft (ARS Motor)
+P.idea = html => {
+  const out = [];
+  for (const c of html.split(/<div class="showcase(?:\s[^"]*)?">/).slice(1)) {
+    const id = (c.match(/data-product-id="(\d+)"/) || [])[1];
+    const m = c.match(/class="showcase-title"[^>]*>\s*<a href="([^"]+)"[^>]*>\s*([^<]+?)\s*<\/a>/);
+    if (!id || !m) continue;
+    const im = (c.match(/<img[^>]*\ssrc="((?:https?:)?\/\/[^"]+?\.(?:jpe?g|png|webp)(?:\?[^"]*)?)"/i) || [])[1];
+    out.push({ id, u: m[1], n: m[2], was: num((c.match(/class="showcase-price-old"[^>]*>\s*([\d.,]+)/) || [])[1]), now: num((c.match(/class="showcase-price-new"[^>]*>\s*([\d.,]+)/) || [])[1]), img: im && im.startsWith('//') ? 'https:' + im : im });
+  }
+  return out;
 };
 P.tsoft = html => { const a = P.tsoft1(html); return a.length ? a : P.tsoft2(html); };
 
@@ -159,6 +172,7 @@ async function collect(shop, get, log) {
   if (kind === 'auto') {
     if (/tsoftapps|tsoftstatic|T-Soft/i.test(home)) kind = 'tsoft';
     else if (/ticimax/i.test(home)) kind = 'tici';
+    else if (/ideasoft|\/idea\/[a-z]{2}\/\d+\/myassets/i.test(home)) kind = 'idea';
     else if (/nopCommerce/i.test(home)) kind = 'nop';
     else if (/cdn\.shopify|Shopify\.shop/i.test(home)) kind = 'shopify';
     else if (/wp-content|woocommerce/i.test(home)) kind = 'woo';
@@ -174,6 +188,15 @@ async function collect(shop, get, log) {
     await crawlLists(homeLinks(home, shop.base), (pth, p) => p > 1 ? `${pth}?sayfa=${p}` : pth, P.tici, get, all, { k: 2 });
   } else if (kind === 'nop') {
     await crawlLists(homeLinks(home, shop.base), (pth, p) => `${pth}?pagenumber=${p}`, P.nop, get, all);
+  } else if (kind === 'idea') {
+    // Marka sayfaları tüm ürünleri kapsar; sitemap dizininden bulunur
+    let L = [];
+    try {
+      const idx = locs(await get('/sitemap.xml')).filter(sameHost(shop.base)).filter(u => /sitemap_brand/.test(u));
+      for (const u of idx.slice(0, 5)) { const x = new URL(u); L.push(...locs(await get(x.pathname + x.search)).filter(sameHost(shop.base)).map(v => new URL(v).pathname)); }
+    } catch (e) { /* yok */ }
+    L.push('/kategori/indirimli-urunler');                // markasız indirimli ürünler için
+    await crawlLists([...new Set(L)], (pth, p) => p > 1 ? `${pth}?tp=${p}` : pth, P.idea, get, all);
   } else if (kind === 'shopify') {
     for (let p = 1; p <= 40; p++) {
       const j = await get(`/products.json?limit=250&page=${p}`, 'json'); if (!j || !Array.isArray(j.products) || !j.products.length) break;
