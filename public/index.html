@@ -490,6 +490,7 @@ details.more{margin:12px 0 0;border:1px solid var(--line);border-radius:12px;pad
 @media(max-width:600px){.igg{grid-template-columns:repeat(2,1fr)}.igg.sm{grid-template-columns:repeat(3,1fr)}.igg.sm .igc{display:none}}
 @media(prefers-reduced-motion:reduce){.igp img{transition:none}}
 
+#etkinlik,#etkuye{scroll-margin-top:96px}.etkl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}.etk{display:flex;gap:12px;padding:12px 14px}.etk .d{flex:0 0 58px;display:flex;flex-direction:column;align-items:center;border:1px solid var(--line);border-radius:10px;padding:4px 0;background:var(--bg2);line-height:1.1;align-self:flex-start}.etk .d b{font-size:21px}.etk .d small{font-size:11px;color:var(--mute);text-align:center}.etk h3{font-size:16px;margin:2px 0 2px}.etk p{margin:4px 0 0;font-size:14px}.etk .m{font-size:13px;color:var(--mute)}.etkt{display:inline-block;font-size:11.5px;font-weight:700;border-radius:999px;padding:1px 8px;margin-right:4px}.etkt.festival{background:#fff3bf;color:#7a5a00}.etkt.kortej{background:#ffe3e3;color:#9c1c1c}.etkt.fuar{background:#e7f5ff;color:#1c5d99}.etkt.tah{background:var(--soft,#eee);color:var(--mute)}
 .popbox{margin:12px 0;padding:10px 14px;border:1px solid color-mix(in srgb,#f08c00 55%,var(--line));border-radius:12px;background:color-mix(in srgb,#f08c00 8%,var(--bg2))}.popbox h3{font-size:15.5px;margin:0 0 4px}.popbox ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}.popbox li{display:grid;gap:2px}.popbox li b{font-size:14.5px}.popbox small{font-size:13px;color:var(--mute);line-height:1.45}.popbox .lvl{justify-self:start}.popfav{display:inline-block;font-size:11.5px;font-weight:700;color:#8a4b00;background:#ffe8cc;border-radius:999px;padding:1px 8px;margin-left:4px}
 .bayin{margin:10px 0;padding:8px 12px;border-left:4px solid var(--sun);background:color-mix(in srgb,var(--sun) 12%,var(--bg2));border-radius:8px;font-size:14px;line-height:1.5}.bayin a{font-weight:600}
 .memb{display:grid;gap:6px;margin:8px 0}.memb a{display:block;padding:10px 12px;border-radius:12px;border:2px solid var(--sun);background:color-mix(in srgb,var(--sun) 12%,var(--bg2));color:var(--ink);text-decoration:none;font-size:14px}.memb .uyeb{display:inline-block;background:#16181a;color:#ffd43b;font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 9px;margin-bottom:4px}.memb b{display:block}.memb em{font-style:normal;color:#8a5a00;font-weight:600}.memb small{color:var(--mute)}
@@ -714,8 +715,11 @@ g.cv .cvbk,g.cv .cvbk *{pointer-events:auto;cursor:pointer}
 
 <!-- HABERLER -->
 <section class="view" data-view="haberler">
-  <div class="phead wrap"><h1>Haberler</h1><p class="lead">Motosiklet üreticilerinin geri çağırmaları, servis kampanyaları ve garanti hakları. Liste her hafta güncellenir; motorun bir duyurunun kapsamına girebilecekse Hesabım'da uyarı görürsün.</p></div>
+  <div class="phead wrap"><h1>Haberler</h1><p class="lead">Türkiye'deki motosiklet festivalleri, özel gün kortej sürüşleri, üreticilerin geri çağırmaları, servis kampanyaları ve garanti hakları. Geri çağırma listesi her hafta güncellenir; motorun bir duyurunun kapsamına girebilecekse Hesabım'da uyarı görürsün.</p></div>
   <div class="band" style="padding-top:8px"><div class="wrap">
+    <div class="sec-t" id="etkinlik" style="margin-top:0"><h2>Festivaller ve kortej sürüşleri</h2></div>
+    <div id="etkBox"><p class="note">Yükleniyor…</p></div>
+    <div class="sec-t"><h2>Geri çağırmalar ve servis kampanyaları</h2></div>
     <div id="hbMine"></div>
     <div class="hbf" id="hbF" role="group" aria-label="Marka filtresi"></div>
     <div id="hbL" class="hbl"><p class="note">Yükleniyor…</p></div>
@@ -800,6 +804,8 @@ g.cv .cvbk,g.cv .cvbk *{pointer-events:auto;cursor:pointer}
     </details>
     <p class="note" id="uyeOnlyN" style="margin:18px 0">Lastik seçici, ekipman fırsatları, veri indirmeleri ve kulübün planlanan fikirleri onaylı üyelere açıktır. <a href="#hesap">Üye ol · Giriş</a></p>
     <div id="uyeOnly" hidden>
+    <div class="sec-t" id="etkuye"><h2>Yaklaşan festivaller ve kortejler <span class="uyetag">Üyelere özel</span></h2></div>
+    <div id="etkUye"><p class="note">Yükleniyor…</p></div>
     <div class="sec-t" id="lastik"><h2>Lastik seçici <span class="uyetag">Üyelere özel</span></h2><p class="mute" style="margin:4px 0 0">Motosikletine uygun Pirelli ve Metzeler lastiklerini, ön/arka basınç değerleriyle birlikte motolastik.com'da açar.</p></div>
     <div class="card" id="lsBox"><p class="note">Yükleniyor…</p></div>
     <div class="sec-t" id="firsat"><h2>Ekipman fırsatları <span class="uyetag">Üyelere özel</span></h2><p class="mute" style="margin:4px 0 0">Mototaş, Motomax, Motoruma, DRD Motorbikes ve ARS Motor'da en az %10 indirimli ürünler. Liste her gün kendiliğinden yenilenir.</p></div>
@@ -1496,7 +1502,7 @@ function fsRender(){const el=$('#fsBox');if(!el||!FS)return;
  $('#fsN').textContent=L.length+' ürün';
  $('#fsList').innerHTML=L.length?`<div class="fsg">${L.slice(0,FSST.n).map(it=>{const sh=FS.shops[it[0]];const img=typeof it[7]==='string'&&/^https:\/\//.test(it[7])?it[7]:'';const u=typeof it[2]==='string'&&/^https:\/\//.test(it[2])?it[2]:sh.url;return `<a class="fsi" href="${esc(u)}" target="_blank" rel="noopener nofollow"><span class="pc">%${+it[5]||0}</span><span class="im${img?'':' no'}">${img?`<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('no');this.remove()">`:'🏍'}</span><span class="bd"><span class="sh">${esc(sh.ad)} · ${esc(it[6])}</span><span class="nm">${esc(it[1])}</span><span class="pr"><b>${fsTL(it[3])}</b><s>${fsTL(it[4])}</s></span></span></a>`}).join('')}</div>${L.length>FSST.n?`<p style="text-align:center;margin:14px 0 0"><button type="button" class="btn sm" id="fsMore">Daha fazla göster (${L.length-FSST.n})</button></p>`:''}`:'<p class="note">Bu seçimde indirimli ürün yok.</p>';
 }
-function uyeOnly(){const ok=!!(CL.db&&CL.uid&&meOk()),w=$('#uyeOnly'),n=$('#uyeOnlyN');if(!w)return;if(ok&&w.hidden&&$('#dataCard'))$('#dataCard').innerHTML=dataHTML();w.hidden=!ok;if(n)n.hidden=ok;if(ok){lsInit();fsInit()}}
+function uyeOnly(){const ok=!!(CL.db&&CL.uid&&meOk()),w=$('#uyeOnly'),n=$('#uyeOnlyN');if(!w)return;if(ok&&w.hidden&&$('#dataCard'))$('#dataCard').innerHTML=dataHTML();w.hidden=!ok;if(n)n.hidden=ok;if(ok){lsInit();fsInit();etkUyeRender()}}
 const REGBK={};
 function allRefresh(){dostRender();if(document.querySelector('[data-view="haberler"].on'))hbRender();uyeOnly();regRefresh();galRefresh();fotoRefresh();if(document.querySelector('[data-view="pasaport"].on')){pasaport();ppxRender()}acctRefresh();rotaRefresh();emRefresh();if(document.querySelector('[data-view="pasaport"].on'))ppLb()}
 function stOf(uid){if(uid===CL.uid&&CL.owner)return ['adm','Yönetici'];if(isOk(uid))return ['ok','Onaylı üye'];if(CL.onay[uid]&&CL.onay[uid].ok===false&&!CL.onay[uid].silindi)return ['no','Onaylanmadı'];if(CL.uye[uid])return ['wait','Onay bekliyor'];return ['none','Üye değil']}
@@ -1726,6 +1732,23 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-ics]');if(
  else if(k==='bul'){const bi=(CL.pub&&CL.pub.bilgi)||{};const s=toM(bi.saat)??1200;const n=bulNext().date;const ds=n.toLocaleDateString('sv');
   ev={uid:'persembe-bulusmasi',date:ds,s,e:s+180,rr:'FREQ=WEEKLY;INTERVAL=2',t:'Adventure İzmir · Perşembe buluşması',loc:(bi.yer||BUL.yer)+', '+(bi.adr||BUL.adr),d:'İki haftada bir Perşembe akşamı kulüp buluşması.'+(bi.saat?'':' Saat duyuruya göre değişebilir.'),url:bulURL,al:3};fn='adventure-izmir-persembe-bulusmasi.ics'}
  if(ev)saveData(fn,icsMake(ev),'text/calendar')});
+/* ---------- festivaller ve kortej sürüşleri ---------- */
+let ETK=null,ETKP=null,ETKF='hepsi';
+function etkLoad(){return ETKP||(ETKP=fetch('data/etkinlik.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{ETK=j&&Array.isArray(j.items)?j:{items:[]};return ETK}).catch(e=>{ETKP=null;throw e}))}
+const etkUp=()=>{const t=TODAY();return (ETK?ETK.items:[]).filter(x=>x&&x.ad&&(!x.t||(x.b||x.t)>=t)).sort((a,b)=>(a.t||'9999').localeCompare(b.t||'9999'))};
+const etkTur={festival:'Festival',kortej:'Kortej sürüşü',fuar:'Fuar'};
+function etkCard(x){const d=x.t?new Date(x.t+'T12:00:00'):null;const day=d?d.toLocaleDateString('tr-TR',{day:'numeric'}):'?';const mon=d?d.toLocaleDateString('tr-TR',{month:'short'})+' '+String(d.getFullYear()).slice(2):'tarih yok';
+ const rng=x.t?(x.b&&x.b!==x.t?new Date(x.t+'T12:00:00').toLocaleDateString('tr-TR',{day:'numeric',month:'long'})+' – '+new Date(x.b+'T12:00:00').toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'}):d.toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric',weekday:'long'})):'';
+ const u=typeof x.url==='string'&&/^https:\/\//.test(x.url)?x.url:'';
+ return `<article class="card etk"><div class="d"><b>${esc(day)}</b><small>${esc(mon)}</small></div><div><span class="etkt ${esc(x.tur)}">${esc(etkTur[x.tur]||x.tur)}</span>${x.kesin?'':'<span class="etkt tah">Tahmini tarih</span>'}<h3>${esc(x.ad)}</h3><div class="m">📍 ${esc(x.yer||'')}${rng?' · '+esc(rng):''}</div>${!x.kesin&&x.tarihnot?`<div class="m">${esc(x.tarihnot)}</div>`:''}<p>${esc(x.not||'')}${u?` <a href="${esc(u)}" target="_blank" rel="noopener">Kaynak</a>`:''}</p></div></article>`}
+function etkRender(){const el=$('#etkBox');if(!el)return;if(!ETK){etkLoad().then(etkRender).catch(()=>{el.innerHTML='<p class="note">Etkinlik listesi şu an açılamadı.</p>'});return}
+ const L=etkUp().filter(x=>ETKF==='hepsi'||x.tur===ETKF);
+ el.innerHTML=`<div class="hbf" role="group" aria-label="Etkinlik türü">${[['hepsi','Hepsi'],['festival','Festivaller'],['kortej','Kortej sürüşleri'],['fuar','Fuarlar']].map(([k,t])=>`<button type="button" class="chip" data-etkf="${k}" aria-pressed="${ETKF===k}">${t}</button>`).join('')}</div>
+ ${L.length?`<div class="etkl">${L.map(etkCard).join('')}</div>`:'<p class="note">Bu türde yaklaşan etkinlik yok.</p>'}
+ <p class="note" style="margin:10px 0 0">${esc(ETK.not||'')} Liste güncellendi: ${esc(ETK.guncel||'')}. Kulüp olarak katılacağımız etkinlikler ayrıca duyurulur.</p>`}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-etkf]');if(!b)return;ETKF=b.dataset.etkf;etkRender()});
+function etkUyeRender(){const el=$('#etkUye');if(!el)return;if(!ETK){etkLoad().then(etkUyeRender).catch(()=>{});return}const L=etkUp().slice(0,4);
+ el.innerHTML=L.length?`<div class="etkl">${L.map(etkCard).join('')}</div><p class="note" style="margin:8px 0 0">Tüm liste: <a href="#haberler-etkinlik">Haberler › Festivaller ve kortej sürüşleri</a></p>`:'<p class="note">Yaklaşan etkinlik yok.</p>'}
 /* ---------- haberler: geri çağırma, servis kampanyası, garanti ---------- */
 let HB=null,HBP=null,HBF='hepsi';
 function hbLoad(){return HBP||(HBP=fetch('data/haber.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{HB=j&&Array.isArray(j.items)?j:{items:[]};HB.items.sort((a,b)=>String(b.t).localeCompare(String(a.t)));return HB}).catch(e=>{HBP=null;throw e}))}
@@ -1744,7 +1767,7 @@ function hbMyBikes(){return (typeof CL!=='undefined'&&CL.uid&&CL.uye&&CL.uye[CL.
 function hbBikeName(u){return [u.marka,u.model].filter(Boolean).join(' ')+(u.yil?` (${u.yil})`:'')}
 function hbWarn(u,M,link){if(!M.length)return '';const any=M.some(m=>m.it.surme);
  return `<div class="hbw${any?' r':''}"><b>⚠ ${esc(hbBikeName(u))} için ${M.length} duyuru var</b><ul>${M.map(m=>`<li><a href="#haberler" data-hb="${esc(m.it.id)}">${esc(m.it.baslik)}</a> <small>${esc(hbD(m.it.t))}${m.it.surme?' · onarımdan önce sürmeyin uyarısı (ABD/Kanada)':''}</small></li>`).join('')}</ul><p class="note" style="margin:6px 0 0">${M.some(m=>!m.kesin)?'Model yılını Hesabım\'da yazarsan eşleşme daha kesin olur. ':''}Motorunun kapsamda olup olmadığını şasi numaranla yetkili servise sorarak kesinleştir; geri çağırma onarımları ücretsizdir.</p></div>`}
-async function hbRender(){const L=$('#hbL');if(!L)return;
+async function hbRender(){etkRender();const L=$('#hbL');if(!L)return;
  try{await hbLoad()}catch(e){L.innerHTML='<p class="note">Haberler yüklenemedi. Sayfayı yenileyip tekrar dene.</p>';return}
  const U=hbMyBikes(),MM=U.map(u=>({u,M:hbMatch(u)})),M=MM.flatMap(x=>x.M),mineIds=new Set(M.map(m=>m.it.id));
  const mine=$('#hbMine');if(mine)mine.innerHTML=U.length?(M.length?MM.filter(x=>x.M.length).map(x=>hbWarn(x.u,x.M)).join(''):`<div class="hbw ok"><b>✓ ${esc(U.map(hbBikeName).join(', '))} için listede duyuru yok.</b> <small>Yeni bir duyuru çıkarsa Hesabım'da ve burada uyarı görürsün.</small></div>`):(SOLO?'':`<p class="note" style="margin:0 0 12px">Üyeysen <a href="#hesap">Hesabım</a>'da motorunun markasını, modelini ve yılını yaz; motorunla ilgili bir duyuru çıktığında sana uyarı gösterelim.</p>`);
@@ -2415,6 +2438,7 @@ function planla(){if(!plInit){plInit=true;plForm();plInitMap();PL._quiet=true;pl
 let ROLL=null,RSY=0;function route(){if(typeof fotoStop==='function'&&FADD)fotoStop();{const dn=typeof PZDONE==='function'&&PZDONE();if(ROLL!==null&&ROLL!==dn){try{home();tours()}catch(e){}}ROLL=dn}
  let h=(location.hash||'#anasayfa').slice(1);let v=h,sel=null;
  if(h.startsWith('rota-')){v='rotalar';sel=h.slice(5)}
+ else if(h.startsWith('haberler-')){v='haberler';const id=h.slice(9);setTimeout(()=>{const t=document.getElementById(id);if(t)t.scrollIntoView({behavior:'smooth',block:'start'})},120)}
  else if(h.startsWith('kulup-')){v='kulup';const id=h.slice(6);setTimeout(()=>{const t=document.getElementById(id);if(t){t.scrollIntoView({behavior:'smooth',block:'start'});const d=t.tagName==='DETAILS'?t:t.nextElementSibling;if(d&&d.tagName==='DETAILS')d.open=true}},80)}
  if(!/^[a-z]+$/.test(v)||!document.querySelector(`[data-view="${v}"]`))v='anasayfa';
  document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.dataset.view===v));setBg(v);{const t=document.getElementById('toast');if(t&&t.dataset.v!==v)t.classList.remove('on')}
