@@ -1983,7 +1983,7 @@ const lvlBox=r=>{const L=LVL(r);return `<div class="lvlbox"><span class="lvl lvl
 const TODAY=()=>new Date().toLocaleDateString('sv',{timeZone:'Europe/Istanbul'});
 const keyDate=k=>/\d{4}-\d{2}-\d{2}$/.test(k)?k.slice(-10):'';
 function rlist(){
- const v=R.filter(r=>(rs.tag==='Tümü'||r.tag===rs.tag)&&r.km<=rs.max).map((r,i)=>[r,i]).sort((x,y)=>(popKm(y[0].geo)>0)-(popKm(x[0].geo)>0)||x[1]-y[1]).map(x=>x[0]);
+ const v=R.filter(r=>(rs.tag==='Tümü'||r.tag===rs.tag)&&r.km<=rs.max);
  const di=rs.day;$('#rlist').innerHTML=v.length?v.map(r=>{const w=r.wx[di];return `<button class="rc" data-id="${r.id}" aria-current="${rs.sel===r.id}"><span class="no">${r.no}</span><span><b>${esc(r.name)}${popKm(r.geo)?`<span class="popfav" title="Motorcuların sevdiği yol içerir">⭐ ${popKm(r.geo)} km favori yol</span>`:''}</b><small>${esc(r.pts.slice(1,-1).map(p=>p[0]).join(' · '))}</small><small><span class="tagl" style="margin-top:4px">${r.tag}</span> ${lvlChip(r)}${r.diff?` <span class="pic" title="zorluk">${DOTS(r.diff)}</span>`:''}${r.unp>=5?` <span class="pic">🟫 ${Math.round(r.unp)} km stabilize</span>`:''}${r.poi&&r.poi.length?` <span class="pic" title="${esc(r.poi.map(x=>x.n).join(', '))}">${[...new Set(r.poi.map(x=>x.ic))].join('')} ${r.poi.length} yer</span>`:''}</small></span><span class="km">${r.km} km<small>${hm(r.min)}</small><span class="w ${w[1]<=0?'ice':''}" title="${DAYS[di]}: ${esc(wxLabel(w[0]))}">${wxIcon(w[0])}${w[2]}° / ${w[1]}°</span></span></button>`}).join(''):'<p style="padding:16px" class="mute">Bu filtrelerle rota yok.</p>';
  gmap(v);
 }
