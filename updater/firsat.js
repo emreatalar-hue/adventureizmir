@@ -195,8 +195,8 @@ async function collect(shop, get, log) {
       const idx = locs(await get('/sitemap.xml')).filter(sameHost(shop.base)).filter(u => /sitemap_brand/.test(u));
       for (const u of idx.slice(0, 5)) { const x = new URL(u); L.push(...locs(await get(x.pathname + x.search)).filter(sameHost(shop.base)).map(v => new URL(v).pathname)); }
     } catch (e) { /* yok */ }
-    L.push('/kategori/indirimli-urunler');                // markasız indirimli ürünler için
-    await crawlLists([...new Set(L)], (pth, p) => p > 1 ? `${pth}?tp=${p}` : pth, P.idea, get, all);
+    // önce indirim kategorisi: süre/istek sınırı dolsa bile indirimliler okunmuş olur
+    await crawlLists([...new Set(['/kategori/indirimli-urunler', ...L])], (pth, p) => p > 1 ? `${pth}?tp=${p}` : pth, P.idea, get, all);
   } else if (kind === 'shopify') {
     for (let p = 1; p <= 40; p++) {
       const j = await get(`/products.json?limit=250&page=${p}`, 'json'); if (!j || !Array.isArray(j.products) || !j.products.length) break;
