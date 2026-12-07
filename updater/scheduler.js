@@ -5,6 +5,7 @@ const fsp = require('node:fs/promises');
 const path = require('node:path');
 const { run } = require('./run');
 const firsat = require('./firsat');
+const instagram = require('./instagram');
 
 function istanbulNow() {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date()).map(x => [x.type, x.value]));
@@ -43,6 +44,18 @@ function start({ dataDir, publicDir }) {
     } catch (e) { console.error('[fırsat] hata', e); }
     finally { fRunning = false; }
   };
+  // Instagram: hesabın son paylaşımları 6 saatte bir (INSTAGRAM=off ile kapatılır)
+  let iRunning = false;
+  const goIg = async (why) => {
+    if (process.env.INSTAGRAM === 'off' || iRunning) return; iRunning = true;
+    try {
+      try { const st = await fsp.stat(path.join(dataDir, 'ig.json')); if (why === 'açılış' && Date.now() - st.mtimeMs < 5 * 3600e3) return; } catch (e) { /* yok */ }
+      await instagram.run({ dataDir, log: (...a) => console.log(...a) });
+    } catch (e) { console.error('[instagram] alınamadı:', e.message); }
+    finally { iRunning = false; }
+  };
+  setTimeout(() => goIg('açılış'), 60000).unref();
+  setInterval(() => goIg('6 saatlik'), 6 * 3600e3).unref();
   // açılışta: veri eski mi?
   (async () => {
     try { const st = await fsp.stat(path.join(dataDir, 'live.json')); if (Date.now() - st.mtimeMs < 20 * 3600e3) return goFirsat('açılış'); } catch (e) { /* yok */ }

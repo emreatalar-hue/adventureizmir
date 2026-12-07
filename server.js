@@ -11,7 +11,7 @@ const PORT = +process.env.PORT || 3000;
 const PUBLIC = path.resolve(process.env.PUBLIC_DIR || path.join(__dirname, 'public'));
 // Sunucunun ürettiği canlı veri (live.json, osm.json) buraya yazılır. Easypanel'de kalıcı disk (volume) bağlayın.
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, 'var'));
-const LIVE_FILES = new Set(['data/live.json', 'data/osm.json']);
+const LIVE_FILES = new Set(['data/live.json', 'data/osm.json', 'data/ig.json']);
 // Üyelik arka ucu (UYELIK=off ile kapatılabilir; kapalıysa site üyelik bölümlerini "yakında" gösterir)
 const API = process.env.UYELIK === 'off' ? null : require('./api').createApi({ dataDir: DATA_DIR, publicUrl: process.env.PUBLIC_URL || 'https://adventureizmir.com' });
 
@@ -47,6 +47,9 @@ async function resolveFile(rel) {
     const live = path.join(DATA_DIR, path.basename(rel));
     try { const st = await fsp.stat(live); if (st.isFile()) return { file: live, st }; } catch (e) { /* paketlenmiş sürüme düş */ }
   }
+  // Instagram güncelleyicisinin indirdiği küçük resimler (DATA_DIR/igl)
+  const ig = /^img\/igl\/([A-Za-z0-9_-]{5,40}\.jpg)$/.exec(rel);
+  if (ig) { const f = path.join(DATA_DIR, 'igl', ig[1]); try { const st = await fsp.stat(f); if (st.isFile()) return { file: f, st }; } catch (e) { /* yok */ } return null; }
   const file = path.join(PUBLIC, rel);
   if (!file.startsWith(PUBLIC + path.sep) && file !== PUBLIC) return null;
   try { const st = await fsp.stat(file); if (st.isFile()) return { file, st }; } catch (e) { /* yok */ }
