@@ -24,5 +24,7 @@ Site Türkçedir; tüm metin, commit mesajı ve rapor Türkçe yazılır. Yer ad
 - Lokantaya varış 13:00, orada 1 saat kalınır. Forum Bornova dönüşü 17:00. Her 100 km'de 10 dakikalık bir mola verilir.
 - Ödemiş durağında ve yemek satırlarında Kültür Cafe "Adventure İzmir Üyesidir" rozetiyle gösterilir.
 - Perşembe buluşmaları iki haftada bir yapılır; ilki 2026-12-03, yer 288 Pub & Kitchen (Bayraklı).
-- Üyelerin kişisel ve acil durum bilgileri yalnızca yönetici içindir.
+- Üyelerin kişisel ve acil durum bilgileri yalnızca yönetici içindir. İstisna (Emre'nin kararı, 2026-12-07): telefon numarası, adventureizmir.com'daki Üyeler listesinde onaylı üyelere görünür (`uye/{uid}.tel`, yalnız SRV modunda yazılır; claude.ai kopyasında telefon gösterilmez çünkü oradaki db kuralları onaylı üye sınırı koyamaz).
+- Kulüp kuralları: günübirlik sürüş her ayın ilk Pazarı; ana gruba geçiş en az 3 organizasyon (2'si sürüş) ve eğitimle olur.
+- Instagram: sunucu 6 saatte bir @adventure.izmir paylaşımlarını `DATA_DIR/ig.json`'a yazar (`updater/instagram.js`); her turun altında Instagram kutusu (`igTourHTML`) bulunur.
 - Ana sayfadaki "Grubun Tavsiyesi" (`TAV` / `tavHTML()` in `index.html`): sıradaki tur yokken (`PZDONE()`) gösterilir; Ege'de bir antik kent, yakınındaki lokantalar (site verisindeki `D.lunch` kayıtları) ve altında grubun blog yazısı. Yeni bir tur eklenince kendiliğinden gizlenir; o turdan sonra eski tavsiye kaldırılır ve yerine yenisi (farklı bir antik kent) yazılır. Grubun yazısı (blog) sayfada tam genişlikte yazılır; sonraki tüm tavsiye yazıları da aynı düzende olur ve her yeni turdan sonra daha önce tanıtılmamış farklı bir yer tanıtılır.
