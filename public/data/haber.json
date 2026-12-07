@@ -1,7 +1,77 @@
 {
-  "guncel": "2026-12-06",
+  "guncel": "2026-12-07",
   "not": "Özetler üreticilerin ve resmi kurumların duyurularından kulüp için Türkçe derlenmiştir. Kapsam ülkeye göre değişebilir; kesin bilgi için şasi numaranla Türkiye distribütörüne ya da yetkili servise sor.",
   "items": [
+    {
+      "id": "indian-chief-abs-lambasi-2026",
+      "t": "2026-11-10",
+      "marka": "Indian",
+      "tur": "geri",
+      "baslik": "Chief ve Chief Bobber: ABS uyarı lambası yanmayabilir",
+      "modeller": "Chief ve Chief Bobber, 2025–2026 — yalnızca analog göstergeli olanlar (TFT ekranlı Dark Horse, Sport Chief, Super Chief Limited ve Chief Vintage kapsam dışı)",
+      "ozet": "Gösterge ile ABS ünitesi arasındaki iletişim hatası yüzünden ABS arızalandığında ya da devreye girdiğinde gösterge panelindeki uyarı lambası sönük kalabilir; sürücü ABS'nin çalışmadığını fark etmeyebilir.",
+      "cozum": "Yetkili Indian bayisi göstergenin yazılımını ücretsiz günceller. Sahiplere bildirim Aralık 2026'da başlıyor.",
+      "pazar": "ABD (NHTSA 26V742); diğer pazarlar için Indian bayisine sor",
+      "eslesme": [
+        {
+          "marka": "Indian",
+          "model": [
+            "chief bobber",
+            "chief"
+          ],
+          "yil": [
+            2025,
+            2026
+          ]
+        }
+      ],
+      "kaynak": [
+        {
+          "ad": "NHTSA 26V742",
+          "url": "https://static.nhtsa.gov/odi/rcl/2026/RCLRPT-26V742-2934.pdf"
+        },
+        {
+          "ad": "Motorcycle.com",
+          "url": "https://www.motorcycle.com/bikes/news/2025-2026-indian-chief-models-recalled-for-faulty-abs-indicator-44673970"
+        }
+      ]
+    },
+    {
+      "id": "harley-touring-vites-sensoru-2026",
+      "t": "2026-11-03",
+      "marka": "Harley-Davidson",
+      "tur": "geri",
+      "baslik": "2026 Street Glide ve Road Glide: vites viteste iken boş görünebilir",
+      "modeller": "2026 model Street Glide, Street Glide Limited, Road Glide, Road Glide Limited, Road Glide Police ve CVO Street Glide / Street Glide Limited / Street Glide ST / Road Glide ST (FLHX, FLHXL, FLTRX, FLTRXL, FLTRXP, FLHXSE, FLHXLSE, FLHXSTSE, FLTRXSTSE)",
+      "ozet": "Vites konum sensöründe kalıptan kalan fazla plastik, motor beynine yanlış bilgi gönderebilir. Motosiklet viteste olduğu halde boşta sanılabilir ya da gösterge boş ile vites arasında gidip gelebilir; motor beklenmedik biçimde ileri hareket edebilir. Üretici sorunun motorların çok küçük bir kısmında görülmesini bekliyor; ABD'de 21.643 motosiklet kapsamda.",
+      "cozum": "Yetkili Harley-Davidson bayisi vites konum sensörünü yeni kalıpla üretilmiş parçayla ücretsiz değiştirir. Onarıma kadar kalkıştan önce vitesin gerçekten boşta olduğundan emin ol.",
+      "pazar": "ABD (NHTSA 26V730); diğer pazarlar için bayiye sor",
+      "eslesme": [
+        {
+          "marka": "Harley-Davidson",
+          "model": [
+            "street glide",
+            "road glide",
+            "flhx",
+            "fltrx"
+          ],
+          "yil": [
+            2026,
+            2026
+          ]
+        }
+      ],
+      "kaynak": [
+        {
+          "ad": "NHTSA 26V730",
+          "url": "https://static.nhtsa.gov/odi/rcl/2026/RCLRPT-26V730-3248.pdf"
+        },
+        {
+          "ad": "Motorcycle.com",
+          "url": "https://www.motorcycle.com/bikes/news/2026-harley-davidson-touring-models-recalled-for-faulty-gear-indicator-44673748"
+        }
+      ]
+    },
     {
       "id": "triumph-tiger-sport-canta-2026",
       "t": "2026-10-28",
@@ -65,6 +135,81 @@
         {
           "ad": "RideApart",
           "url": "https://rideapart.com/news/812666/ktm-super-duke-evo-r-powerparts-steering-damper-recall"
+        }
+      ]
+    },
+    {
+      "id": "bmw-r18-geri-vites-2026",
+      "t": "2026-10-07",
+      "marka": "BMW",
+      "tur": "geri",
+      "baslik": "R 18: geri vites kontrol ünitesine su girebilir (ikinci onarım)",
+      "modeller": "R 18, 2021–2024 — geri vites donanımlı olup 2024'teki geri çağırmada bayide onarılanlar",
+      "ozet": "2024'teki geri çağırmada yapılan onarım bazı motorlarda yeterli olmamış olabilir. Geri vites kontrol ünitesi iyi yalıtılmadıysa içeri su girip paslanmaya ve kısa devreye yol açabilir; geri vites çalışmaz hale gelebilir, kısa devre yangın riski taşır.",
+      "cozum": "BMW Motorrad sahiplerine yazılı bildirim gönderir; bayi geri vites kontrol ünitesini değiştirir.",
+      "pazar": "Kanada (Transport Canada 2026-494); diğer pazarlar için BMW Motorrad bayisine sor",
+      "eslesme": [
+        {
+          "marka": "BMW",
+          "model": [
+            "r 18",
+            "r18"
+          ],
+          "yil": [
+            2021,
+            2024
+          ]
+        }
+      ],
+      "kaynak": [
+        {
+          "ad": "Transport Canada 2026-494",
+          "url": "https://recalls-rappels.canada.ca/en/alert-recall/transport-canada-recall-2026494-bmw"
+        }
+      ]
+    },
+    {
+      "id": "honda-fury-shadow-yakit-pompasi-2026",
+      "t": "2026-10-05",
+      "marka": "Honda",
+      "tur": "geri",
+      "baslik": "Fury ve Shadow 750: yakıt pompası arızalanabilir",
+      "modeller": "VT1300CX Fury (2023–2025) ve VT750 Shadow (2024–2025)",
+      "ozet": "Üretim hatalı yakıt pompası çalışmayı bırakabilir; motor yolda stop edebilir ya da hiç çalışmayabilir. ABD'de 4.206 motosiklet kapsamda; yaralanma bildirilmedi.",
+      "cozum": "Yetkili Honda servisi yakıt pompasını geliştirilmiş parçayla ücretsiz değiştirir. Bazı modellerde parça hazır olunca ikinci bir bildirim gönderilecek; ABD'de bu motorların satışı durduruldu.",
+      "pazar": "ABD (NHTSA 26V633); diğer pazarlar için Honda bayisine sor",
+      "eslesme": [
+        {
+          "marka": "Honda",
+          "model": [
+            "fury",
+            "vt1300"
+          ],
+          "yil": [
+            2023,
+            2025
+          ]
+        },
+        {
+          "marka": "Honda",
+          "model": [
+            "shadow",
+            "vt750"
+          ],
+          "yil": [
+            2024,
+            2025
+          ]
+        }
+      ],
+      "kaynak": [
+        {
+          "ad": "NHTSA 26V633",
+          "url": "https://static.nhtsa.gov/odi/rcl/2026/RCLRPT-26V633-2413.pdf"
+        },
+        {
+          "ad": "RideApart",
+          "url": "https://rideapart.com/news/811842/honda-fury-shadow-fuel-pump-recall-stop-sale-notice"
         }
       ]
     },
