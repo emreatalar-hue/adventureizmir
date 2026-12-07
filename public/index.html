@@ -204,7 +204,7 @@ details.safe ul{margin:8px 0 0;padding-left:18px;font-size:13.5px}
 .tour h3{font-size:22px;margin:4px 0 6px}
 .tour p{margin:0 0 10px;color:var(--mute);font-size:15px}
 .tour.nomap{grid-template-columns:110px minmax(0,1fr)}
-.tour .mini{height:150px;border-radius:12px;overflow:hidden;background:var(--sea)}
+.tour .mini{height:200px;border-radius:12px;overflow:hidden;background:var(--sea)}.mini .zctl{right:6px;bottom:6px;gap:3px}.mini .zctl button{width:28px!important;height:28px!important;font-size:15px;border-radius:7px}
 .tour .th{width:64px;height:64px;border-radius:12px;object-fit:cover;float:right;margin:0 0 6px 10px}
 .tour .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .sec-t{display:flex;align-items:baseline;gap:12px;margin:34px 0 0}
@@ -1952,7 +1952,7 @@ function home(){
 }
 
 /* ---------- tours ---------- */
-function miniFor(id,el,ptsMarks,nm){const g=D.geo[id];setMap(el,{foto:{key:'a-'+id,geo:g,name:nm},style:'g',fit:g,pad:.14,lines:[{pts:g,c:'#4285f4',w:3,casing:'#1a56b8'}],markers:ptsMarks})}
+function miniFor(id,el,ptsMarks,nm){const g=D.geo[id];setMap(el,{foto:{key:'a-'+id,geo:g,name:nm},style:'g',fit:g,pad:.26,lines:[{pts:g,c:'#4285f4',w:3,casing:'#1a56b8'}],markers:ptsMarks})}
 function moreWrap(a){const parts=[...a.querySelectorAll('.hourly,.radar,.fuelbox,.embox')];if(!parts.length)return;const d=document.createElement('details');d.className='more';d.innerHTML='<summary>⏱ Saatlik hava, yakıt durumu ve acil durum kartı</summary>';parts[0].before(d);parts.forEach(p=>d.appendChild(p));
  const lu=a.querySelector('.lunch');if(lu&&lu.children.length>3){const l=document.createElement('details');l.className='more';l.open=innerWidth>860;l.innerHTML=`<summary>🍴 Öğle yemeği seçenekleri (${lu.children.length})</summary>`;lu.before(l);const pv=lu.previousElementSibling;l.appendChild(lu)}}
 function tours(){
@@ -1976,8 +1976,8 @@ function tours(){
   <div class="fig mini" id="m-pz2"><svg></svg></div></article>`;
  document.querySelectorAll('#upcoming article.tour').forEach(moreWrap);
  regRefresh();
- setMap($('#m-pz'),{foto:{key:'pz-'+PZ.date,geo:PZ.full,name:PZ.name},style:'g',fit:PZ.conv,convoy:{pts:PZ.conv,stops:PZ.prog.map(x=>x[3])},pad:.1,lines:[{pts:PZ.ret,c:'#5f6b74',w:2.5,dash:'5 4'},{pts:PZ.full,c:'#4285f4',w:3,casing:'#1a56b8'}],markers:[{p:PZ.prog[0][3],t:'start'},{p:BORNOVA,t:'start'},...PZ.pins.map((x,i)=>({p:x[3],t:'pin',k:String.fromCharCode(65+i)}))]});enablePanZoom($('#m-pz'));
- setMap($('#m-pz2'),{foto:{key:'pz2-'+PZ2.date,geo:PZ2.full,name:PZ2.name},style:'g',fit:PZ2.full,convoy:{pts:PZ2.conv,stops:PZ2.prog.map(x=>x[3])},pad:.1,lines:[{pts:PZ2.full,c:'#4285f4',w:3,casing:'#1a56b8'}],markers:[{p:PZ2.prog[0][3],t:'start'},{p:PZ2.prog[PZ2.prog.length-1][3],t:'start'},...PZ2.pins.map((x,i)=>({p:x[3],t:'pin',k:String.fromCharCode(65+i)}))]});enablePanZoom($('#m-pz2'));
+ setMap($('#m-pz'),{foto:{key:'pz-'+PZ.date,geo:PZ.full,name:PZ.name},style:'g',fit:[...PZ.conv,...PZ.full],convoy:{pts:PZ.conv,stops:PZ.prog.map(x=>x[3])},pad:.26,lines:[{pts:PZ.ret,c:'#5f6b74',w:2.5,dash:'5 4'},{pts:PZ.full,c:'#4285f4',w:3,casing:'#1a56b8'}],markers:[{p:PZ.prog[0][3],t:'start'},{p:BORNOVA,t:'start'},...PZ.pins.map((x,i)=>({p:x[3],t:'pin',k:String.fromCharCode(65+i)}))]});enablePanZoom($('#m-pz'));
+ setMap($('#m-pz2'),{foto:{key:'pz2-'+PZ2.date,geo:PZ2.full,name:PZ2.name},style:'g',fit:PZ2.full,convoy:{pts:PZ2.conv,stops:PZ2.prog.map(x=>x[3])},pad:.26,lines:[{pts:PZ2.full,c:'#4285f4',w:3,casing:'#1a56b8'}],markers:[{p:PZ2.prog[0][3],t:'start'},{p:PZ2.prog[PZ2.prog.length-1][3],t:'start'},...PZ2.pins.map((x,i)=>({p:x[3],t:'pin',k:String.fromCharCode(65+i)}))]});enablePanZoom($('#m-pz2'));
  const past=[
   ['2026-08-05','5','Ağustos','Ayçiçekleri arasında yaz turu','Ayçiçeği tarlasında grup molası.','aycicek','https://www.instagram.com/adventure.izmir/reel/DbqvE_7s915/'],
   ['2026-08-01','1','Ağustos','Zeytinlikte kamp','Çadırlar, motorlar ve zeytin ağaçları altında bir gece.','kamp','https://www.instagram.com/adventure.izmir/reel/DbhmdMqMIFR/'],
