@@ -762,7 +762,7 @@ g.cv .cvbk,g.cv .cvbk *{pointer-events:auto;cursor:pointer}
         <li>Herkes planını yapabilsin diye <b>yıllık tur takvimi Şubat ayında</b> paylaşılacak.</li>
         <li>Günübirlik turlar duyuru grubuna açıktır; <b>konaklamalı yurt içi ve yurt dışı turlar yalnızca ana gruba</b> açıktır.</li>
         <li>İki haftada bir Perşembe buluşmalarımız devam ediyor.</li>
-        <li>Ana gruba geçmek için <b>en az 3 organizasyona katılım (2'si sürüş) ve eğitim</b> olmazsa olmaz kuralımızdır.</li>
+        <li>Ana gruba geçmek için <b>en az 3 organizasyona katılım (2’si sürüş) ve eğitim</b> olmazsa olmaz kuralımızdır.</li>
         <li>Eğitim almamış arkadaşlarımız, eğitim alma isteği ve planı olduğu sürece duyuru grubunda kalabilir ve Perşembe buluşmalarına katılabilir. Ancak herkesin güvenliği için <b>eğitim almamış kişiler turlara katılamaz</b>.</li>
         <li>Eğitim için grup üyemiz Tunca hocamızla, uygun olduğu zamanlarda birebir ya da grup eğitimi ayarlamana yardımcı olabiliriz.</li>
         <li>Bir ay boyunca mazeretsiz hiçbir etkinliğe katılmayan arkadaşlarımız duyuru grubuna alınır (şehir dışında yaşayanlar hariç).</li>
@@ -1625,7 +1625,7 @@ async function acSave(){const b=$('#fSave'),m=$('#fMsg'),v=id=>($(id).value||'')
  b.disabled=true;m.textContent='Kaydediliyor…';
  try{const cur=CL.uye[CL.uid]||{};const yil=v('#fYil').replace(/\D/g,'').slice(0,4);
   const diger=[...document.querySelectorAll('#fMot .mot')].map(r=>({marka:r.querySelector('[data-mf=marka]').value.trim().slice(0,30),model:r.querySelector('[data-mf=model]').value.trim().slice(0,40),yil:r.querySelector('[data-mf=yil]').value.replace(/\D/g,'').slice(0,4)})).filter(b=>b.marka||b.model).slice(0,4);
-  await CL.db.doc('uye/'+CL.uid).set({marka:marka.slice(0,30),model:v('#fModel').slice(0,40),yil,diger,ilk:!!($('#fIlk')&&$('#fIlk').checked),mentor:!!cur.mentor,t:cur.t||Date.now(),u:Date.now(),pp:store.pp.slice(),kural:cur.kural||Date.now(),...(SRV&&izI&&oz.tel?{tel:String(oz.tel).trim().slice(0,24)}:{})});
+  await CL.db.doc('uye/'+CL.uid).set({marka:marka.slice(0,30),model:v('#fModel').slice(0,40),yil,diger,ilk:!!($('#fIlk')&&$('#fIlk').checked),mentor:!!cur.mentor,t:cur.t||Date.now(),u:Date.now(),pp:store.pp.slice(),kural:cur.kural||Date.now(),...(SRV&&izI&&oz.tel&&meOk()?{tel:String(oz.tel).trim().slice(0,24)}:{})});
   if(anyOz)await CL.db.doc('ozel/'+CL.uid).set({...oz,izin:izI?Date.now():0,izinS:izS?Date.now():0});else if(myOz())await CL.db.doc('ozel/'+CL.uid).delete();
   if(oz.kan&&izS){store.kan=oz.kan;save()}await ownOk();CL.ppMerged=true;
   AC.dirty=false;AC.msg=cur.t?'✓ Kaydedildi':'✓ Başvurun alındı. Yönetici onayladığında haber vermene gerek yok, sayfa kendiliğinden açılır.';AC.msgT=Date.now();acctRefresh();emRefresh()}
@@ -1722,7 +1722,7 @@ function igRender(){const h=document.getElementById('igHl');if(h)h.innerHTML=IGD
  const g=document.getElementById('igGrid');if(g)g.innerHTML=IGD.p.map(igCard).join('');
  const g2=document.getElementById('igGrid2');if(g2)g2.innerHTML=IGD.p.slice(0,6).map(igCard).join('');igTourFill()}
 /* Sunucu birkaç saatte bir hesabın son paylaşımlarını data/ig.json'a yazar; yeni olanlar listenin başına eklenir */
-fetch('data/ig.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(j=>{if(!j||!Array.isArray(j.p))return;const code=u=>(String(u).match(/\/(?:p|reel|tv)\/([A-Za-z0-9_-]+)/)||[])[1]||u;const have=new Set(IGD.p.map(p=>code(p.u)));
+(window.__ADVSRV?fetch('data/ig.json',{cache:'no-cache'}):Promise.resolve(null)).then(r=>r.ok?r.json():null).then(j=>{if(!j||!Array.isArray(j.p))return;const code=u=>(String(u).match(/\/(?:p|reel|tv)\/([A-Za-z0-9_-]+)/)||[])[1]||u;const have=new Set(IGD.p.map(p=>code(p.u)));
  const nw=j.p.filter(p=>p&&typeof p.u==='string'&&/^https:\/\/www\.instagram\.com\//.test(p.u)&&typeof p.i==='string'&&/^img\/igl\/[A-Za-z0-9_-]+\.jpg$/.test(p.i)&&/^\d{4}-\d{2}-\d{2}$/.test(p.d||'')&&!have.has(code(p.u)));if(!nw.length)return;
  IGD.p.unshift(...nw);IGD.p.sort((a,b)=>String(b.d).localeCompare(String(a.d)));igRender()}).catch(()=>{});
 const GAL0={'past-2026-08-05':[[IGD.p[3].i,IGD.p[3].u,'Ayçiçekleri · reel']],'past-2026-08-01':[[IGD.p[4].i,IGD.p[4].u,'Kamp · reel'],[IGD.p[5].i,IGD.p[5].u,'@yalcin_kural']],'past-2026-05-17':[[IGD.p[7].i,IGD.p[7].u,'419,6 km · reel'],[IGD.p[6].i,IGD.p[6].u,'@yalcin_kural'],[IGD.p[8].i,IGD.p[8].u,'@bysarper']],'past-2026-03-21':[[IGD.p[9].i,IGD.p[9].u,'Dağ yolu · reel']]};
@@ -1818,7 +1818,7 @@ async function uyRender(w){const ids=Object.keys(CL.uye).filter(id=>isOk(id));co
  const h=ids.length?`<p class="note" style="margin:0 0 8px">${ids.length} onaylı üye</p><div class="uyl">${ids.map(id=>{const p=ps[id]||{},n=ppN(id),km=ppKm(id);return `<div class="mrow">${avOK(p.avatarUrl)?`<img alt="" src="${esc(p.avatarUrl)}">`:''}<span class="grow"><b>${esc(nm(id))}${uyTg(id)}</b>${uyTel(id)}<small>🏍 ${esc(bikesAll(id)||'motor bilgisi yok')}</small><small>🛂 ${n?`${n} damga · ${km.toLocaleString('tr-TR')} km`:'henüz damga yok'}</small></span></div>`}).join('')}</div>`:'<p class="note">Henüz onaylı üye yok.</p>';
  if(h!==UYK){UYK=h;w.innerHTML=h}}
 /* yönetici açıkken: üyelerin onaylı telefonlarını üye listesine taşı (yalnız adventureizmir.com) */
-const TELS={};async function telSync(){if(!SRV||!CL.owner||!CL.db||!CL.ozelOK||!CL.uyeOK)return;for(const [uid,o] of Object.entries(CL.ozel||{})){const u=CL.uye[uid];if(!u||!isOk(uid)||!o)continue;const t=o.izin&&typeof o.tel==='string'?o.tel.trim().slice(0,24):'';if((u.tel||'')===t||TELS[uid]===t)continue;TELS[uid]=t;const nu={...u};if(t)nu.tel=t;else delete nu.tel;try{await CL.db.doc('uye/'+uid).set(nu)}catch(e){}}}
+const TELS={};async function telSync(){if(!SRV||!CL.owner||!CL.db||!CL.ozelOK||!CL.uyeOK)return;for(const [uid,u] of Object.entries(CL.uye||{})){if(!u)continue;const o=CL.ozel[uid];const t=isOk(uid)&&o&&o.izin&&typeof o.tel==='string'?o.tel.trim().slice(0,24):'';if((u.tel||'')===t||TELS[uid]===t)continue;TELS[uid]=t;try{await CL.db.doc('uye/'+uid).update({tel:t})}catch(e){}}}
 /* ---------- haberler: geri çağırma, servis kampanyası, garanti ---------- */
 let HB=null,HBP=null,HBF='hepsi';
 function hbLoad(){return HBP||(HBP=fetch('data/haber.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{HB=j&&Array.isArray(j.items)?j:{items:[]};HB.items.sort((a,b)=>String(b.t).localeCompare(String(a.t)));return HB}).catch(e=>{HBP=null;throw e}))}
