@@ -500,6 +500,7 @@ details.more{margin:12px 0 0;border:1px solid var(--line);border-radius:12px;pad
 #etkinlik,#etkuye{scroll-margin-top:96px}.etkl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}.etk{display:flex;gap:12px;padding:12px 14px}.etk .d{flex:0 0 58px;display:flex;flex-direction:column;align-items:center;border:1px solid var(--line);border-radius:10px;padding:4px 0;background:var(--bg2);line-height:1.1;align-self:flex-start}.etk .d b{font-size:21px}.etk .d small{font-size:11px;color:var(--mute);text-align:center}.etk h3{font-size:16px;margin:2px 0 2px}.etk p{margin:4px 0 0;font-size:14px}.etk .m{font-size:13px;color:var(--mute)}.etkt{display:inline-block;font-size:11.5px;font-weight:700;border-radius:999px;padding:1px 8px;margin-right:4px}.etkt.festival{background:#fff3bf;color:#7a5a00}.etkt.kortej{background:#ffe3e3;color:#9c1c1c}.etkt.fuar{background:#e7f5ff;color:#1c5d99}.etkt.tah{background:var(--soft,#eee);color:var(--mute)}
 .yenib{display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:1px 6px;border-radius:6px;background:#e03131;color:#fff;vertical-align:2px}
 .fwrap{position:relative}.fwrap .fprev{display:block}.fnav{position:absolute;top:50%;transform:translateY(-50%);width:42px;height:42px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:28px;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0 0 3px}.fnav:hover{background:rgba(0,0,0,.75)}.fprv{left:8px}.fnx{right:8px}.fcnt{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.55);color:#fff;font-size:12px;padding:2px 8px;border-radius:10px}
+.gpsbtn{color:#1a73e8!important}.gpsbtn.on{background:#1a73e8!important;color:#fff!important;border-color:#1a73e8!important}.gpsp{position:absolute;left:12px;bottom:44px;z-index:4;display:flex;align-items:center;gap:10px;width:max-content;max-width:min(calc(100% - 76px),460px);box-sizing:border-box;padding:8px 8px 8px 14px;border-radius:14px;background:var(--bg2);color:var(--ink);box-shadow:0 4px 18px rgba(0,0,0,.22);border:2px solid #1a73e8;font-weight:700;font-size:14px;line-height:1.25}.gpsp i{font-style:normal;color:#b35c00}.gpsp small{display:block;font-weight:500;font-size:12.5px;color:var(--mute,#666);margin-top:2px}.gpsp.off{border-color:#e03131;background:color-mix(in srgb,#e03131 10%,var(--bg2))}.gpsx{flex:none;width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:15px;cursor:pointer}
 .popbox{margin:12px 0;padding:10px 14px;border:1px solid color-mix(in srgb,#f08c00 55%,var(--line));border-radius:12px;background:color-mix(in srgb,#f08c00 8%,var(--bg2))}.popbox h3{font-size:15.5px;margin:0 0 4px}.popbox ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}.popbox li{display:grid;gap:2px}.popbox li b{font-size:14.5px}.popbox small{font-size:13px;color:var(--mute);line-height:1.45}.popbox .lvl{justify-self:start}.popfav{display:inline-block;font-size:11.5px;font-weight:700;color:#8a4b00;background:#ffe8cc;border-radius:999px;padding:1px 8px;margin-left:4px}
 .kyb{display:inline-block;vertical-align:middle;margin:0 6px 0 4px;padding:0 7px;border-radius:999px;background:#ebfbee;color:#2b8a3e;border:1px solid #b2f2bb;font-size:11px;font-weight:700;line-height:1.6;white-space:nowrap}
 .lzbox{margin:12px 0;padding:10px 14px;border:1px solid var(--line);border-left:4px solid #2b8a3e;border-radius:10px;background:var(--bg2)}.lzbox summary{cursor:pointer;font-size:15px}.lzbox[open] summary{margin-bottom:6px}.lzbox ul{margin:0;padding-left:18px;display:grid;gap:4px;font-size:14px;line-height:1.5}.lzbox small{color:var(--mute)}.lzlink{font-size:13px;margin:6px 0 0}
@@ -1002,7 +1003,7 @@ function drawMap(el,o){
   else h+=`<circle cx="${x}" cy="${y}" r="4" fill="${m.c||'#16181a'}" stroke="#fff" stroke-width="1.5"/>`;
   if(m.label)LB.push({x:+x,y:+y,m,k:LB.length});{const r=m.t==='ico'?12:m.t==='pin'?10:8;OB.push([+x-r,+y-(m.t==='pin'?26:r),+x+r,+y+r])}});
  /* etiket çakışma önleme: önemli etiketler önce, sığmayan etiket gizlenir (yakınlaşınca görünür) */
- {const q0=el.getBoundingClientRect();el.querySelectorAll('.zctl,.maptag,.fbar').forEach(z=>{const r=z.getBoundingClientRect();if(r.width&&r.height)OB.push([r.left-q0.left-4,r.top-q0.top-4,r.right-q0.left+4,r.bottom-q0.top+4])});OB.push([0,H-46,140,H]);
+ {const q0=el.getBoundingClientRect();el.querySelectorAll('.zctl,.maptag,.fbar,.gpsp').forEach(z=>{const r=z.getBoundingClientRect();if(r.width&&r.height)OB.push([r.left-q0.left-4,r.top-q0.top-4,r.right-q0.left+4,r.bottom-q0.top+4])});OB.push([0,H-46,140,H]);
   const put=[...OB.map(b=>({b,mk:1}))],hit=(b,q)=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1];
   LB.sort((a,b)=>(b.m.big?1:0)-(a.m.big?1:0)||(b.m.t==='start'?1:0)-(a.m.t==='start'?1:0)||a.k-b.k);
   const PL0=[];LB.forEach(L=>{const {x,y,m}=L;if(PL0.some(q=>q.t===m.label&&Math.hypot(q.x-x,q.y-y)<70))return;const f=m.big?fs+2:fs,tw=String(m.label).length*f*.56+4,th=f+2,up=m.t==='pin'?18:m.t==='ico'?15:8;
@@ -1014,9 +1015,60 @@ function drawMap(el,o){
     put.push({b});PL0.push({t:m.label,x,y});h+=`<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="${an}" font-size="${f}" font-weight="${m.big?700:600}" fill="var(--ink)" paint-order="stroke" stroke="${land}" stroke-width="4" stroke-linejoin="round">${esc(m.label)}</text>`;return}});
   /* nehir, dağ, deniz adları: düşük öncelik, çakışan gizlenir */
   SOFT.forEach(t=>{const tw=String(t.t).length*t.f*.56+(t.ls||0)*String(t.t).length,b=[t.x-tw/2-2,t.y-t.f,t.x+tw/2+2,t.y+3];if(b[0]<2||b[2]>W-2||b[1]<2||b[3]>H-2)return;if(put.some(p=>hit(b,p.b)))return;put.push({b});h+=t.svg})}
- h+='<g class="cv"></g>'+fotoSVG(o,P);
+ h+='<g class="cv"></g>'+fotoSVG(o,P)+gpsSVG(el,o,P,sc);
  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=h;
- if(o.convoy)prepConvoy(el,o);}
+ if(o.convoy)prepConvoy(el,o);gpsUI(el,o);}
+/* ---------- canlı konum: rotayı GPS ile takip (konum yalnız bu cihazda kalır) ---------- */
+let GPS=null;
+/* rota üzerinde aday noktalar: [a,b] km aralığında, en yakın mesafeye tol km yakın olanlar arasından en düşük km'li */
+function gpsSnap(G,p,a,b,tol){const g=G.g,kx=Math.cos(p[1]*Math.PI/180),C=[];let md=1e9;
+ for(let i=1;i<g.length;i++){if(G.cum[i]<a||G.cum[i-1]>b)continue;const A=g[i-1],B=g[i];const ax=(A[0]-p[0])*kx,ay=A[1]-p[1],bx=(B[0]-p[0])*kx,by=B[1]-p[1],dx=bx-ax,dy=by-ay,L=dx*dx+dy*dy;let t=L?-(ax*dx+ay*dy)/L:0;t=Math.max(0,Math.min(1,t));const q=[A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t],d=kmD(q,p),km=G.cum[i-1]+(G.cum[i]-G.cum[i-1])*t;if(km<a||km>b)continue;C.push({d,km,q});if(d<md)md=d}
+ if(!C.length)return {d:1e9,km:a<0?0:a,q:null};const ok=C.filter(c=>c.d<=md+(tol??0));return ok.reduce((x,c)=>c.km<x.km?c:x)}
+function gpsPrep(c){if(c._g)return c._g;const g=c.geo,cum=[0];for(let i=1;i<g.length;i++)cum.push(cum[i-1]+kmD(g[i-1],g[i]));const k=(c.km||cum[cum.length-1])/(cum[cum.length-1]||1);
+ const G={g,cum:cum.map(x=>x*k),tot:c.km||cum[cum.length-1]};let from=0,ex=0;
+ G.st=(c.stops||[]).map(([n,p,lunch],i)=>{let s;if(c.legs){ex+=c.legs[i]||0;const w=Math.max(5,ex*.15);s=gpsSnap(G,p,Math.max(from,ex-w),ex+w,0)}if(!s||s.d>3){const s1=gpsSnap(G,p,from,from+400,1);s=s1.q?gpsSnap(G,p,s1.km,s1.km+3,0):s1}from=s.km;return [n,s.km,!!lunch]}).filter(x=>x[1]>0.5).sort((a,b)=>a[1]-b[1]);
+ c._g=G;return G}
+function pzGps(T){const rv=T.ret.slice().reverse(),rk=T.ret.reduce((a,p,i)=>i?a+kmD(T.ret[i-1],p):0,0);const st=[[T.prog[0][1],T.prog[0][3]],...T.prog.slice(1).map(x=>[x[1],x[3],/Öğle/.test(x[2]||'')]),['İzmir · Forum Bornova',T.ret[T.ret.length-1]]];return {key:'pz-'+T.date,geo:[...rv,...T.full,...T.ret],km:Math.round(T.km+2*rk),stops:st}}
+function gpsOk(){if(!('geolocation' in navigator)||!isSecureContext)return false;try{if(document.featurePolicy&&document.featurePolicy.allowsFeature('geolocation')===false)return false}catch(e){}return true}
+function gpsUI(el,o){const z=el.querySelector('.zctl');let b=el.querySelector('.gpsbtn');
+ if(!o.gps||!gpsOk()){if(b)b.remove();if(GPS&&GPS.el===el)gpsStop();return}
+ if(GPS&&GPS.el===el&&GPS.key!==o.gps.key)gpsStop();
+ if(!b&&z){b=document.createElement('button');b.type='button';b.className='gpsbtn';b.setAttribute('aria-label','Konumumu rota üzerinde takip et');b.title='Konumumu rota üzerinde takip et';b.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>';
+  b.onclick=e=>{e.stopPropagation();const O=maps.get(el);if(!GPS||GPS.el!==el)gpsStart(el,O);else if(!GPS.follow){GPS.follow=true;gpsView(1);gpsPanel()}else gpsStop()};z.appendChild(b)}
+ if(b)b.classList.toggle('on',!!(GPS&&GPS.el===el))}
+function gpsStart(el,o){if(!gpsOk()){toast('Bu cihazda ya da bu sayfada konum kullanılamıyor.');return}
+ gpsStop();GPS={el,key:o.gps.key,c:o.gps,G:gpsPrep(o.gps),follow:true,km:null,pos:null,off:false,wl:null,z0:1,last:0};
+ const pn=document.createElement('div');pn.className='gpsp';pn.innerHTML='<span class="gpst"></span><button type="button" class="gpsx" aria-label="Takibi durdur">✕</button>';pn.querySelector('.gpsx').onclick=e=>{e.stopPropagation();gpsStop()};['pointerdown','wheel'].forEach(t=>pn.addEventListener(t,e=>e.stopPropagation()));el.appendChild(pn);GPS.pn=pn;gpsPanel();
+ GPS.unf=e=>{if(e&&e.target&&e.target.closest&&e.target.closest('.gpsbtn,.gpsp,.laybar,.lay,.poim,.fotom,a'))return;if(e&&e.target&&e.target.closest&&e.target.closest('.zctl button')&&!/sıfırla|Uzaklaştır/.test(e.target.closest('button').getAttribute('aria-label')||''))return;if(GPS&&GPS.follow){GPS.follow=false;gpsPanel()}};el.addEventListener('pointerdown',GPS.unf);el.addEventListener('wheel',GPS.unf,{passive:true});
+ GPS.w=navigator.geolocation.watchPosition(gpsOn,er=>{if(!GPS)return;if(er.code===1){toast(window.claude&&!window.__ADVSRV?'Bu sayfa konum izni alamadı. Takip için siteyi adventureizmir.com adresinden aç.':'Konum izni verilmedi. Tarayıcı ayarlarından bu site için konuma izin ver.');gpsStop()}else{GPS.err=1;gpsPanel()}},{enableHighAccuracy:true,maximumAge:3000,timeout:20000});
+ GPS.tk=setInterval(()=>{if(GPS&&!GPS.el.offsetParent){gpsStop();return}gpsPanel()},10000);
+ gpsWake();document.addEventListener('visibilitychange',gpsWake);gpsUI(el,o)}
+async function gpsWake(){const g=GPS;if(!g||document.hidden||!('wakeLock' in navigator))return;try{if(!g.wl||g.wl.released){const l=await navigator.wakeLock.request('screen');if(GPS!==g){l.release();return}g.wl=l}}catch(e){}}
+function gpsStop(){if(!GPS)return;const g=GPS;GPS=null;try{navigator.geolocation.clearWatch(g.w)}catch(e){}clearInterval(g.tk);clearTimeout(g.dt);try{g.wl&&g.wl.release()}catch(e){}document.removeEventListener('visibilitychange',gpsWake);g.pn&&g.pn.remove();g.el.removeEventListener('pointerdown',g.unf);g.el.removeEventListener('wheel',g.unf);const o=maps.get(g.el);if(o&&g.el.isConnected){drawMap(g.el,o);gpsUI(g.el,o)}}
+addEventListener('hashchange',()=>setTimeout(()=>{if(GPS&&(!GPS.el.isConnected||!GPS.el.offsetParent))gpsStop()},0));
+function gpsOn(ps){if(!GPS)return;if(!GPS.el.isConnected||!GPS.el.offsetParent){gpsStop();return}const p=[ps.coords.longitude,ps.coords.latitude],acc=ps.coords.accuracy||0,G=GPS.G,now=Date.now();GPS.err=0;
+ const tol=Math.max(0.15,Math.min(acc,500)/1000),lim=Math.max(0.4,Math.min(acc,1000)/1000*1.5);let s;
+ if(GPS.km==null)s=gpsSnap(G,p,-1,1e9,tol);
+ else{const dt=(now-(GPS.pos?GPS.pos.t:now))/1000;s=gpsSnap(G,p,GPS.km-0.5,GPS.km+2+dt*0.05,tol);if(s.d>lim){const s2=gpsSnap(G,p,GPS.km-0.5,1e9,tol);if(s2.d<=lim)s=s2;else{const s3=gpsSnap(G,p,-1,1e9,tol);if(s3.d<s.d)s=s3}}}
+ const was=GPS.off;GPS.pos={p,acc,t:now};GPS.snap=s;GPS.off=s.d>lim;if(!GPS.off)GPS.km=s.km;
+ GPS.pre=GPS.km==null&&GPS.off;GPS.d0=kmD(p,G.g[0]);
+ if(GPS.off&&!was&&!GPS.pre&&navigator.vibrate)try{navigator.vibrate([200,100,200])}catch(e){}
+ gpsView(was!==GPS.off);gpsPanel()}
+function gpsView(now){if(!GPS||!GPS.pos)return;const go=()=>{if(!GPS)return;GPS.dt=null;GPS.last=Date.now();const o=maps.get(GPS.el);if(!o)return;if(GPS.follow){const v=o.view||{z:1};const z=GPS.z0?Math.max(v.z||1,5):(v.z||1);GPS.z0=0;o.view={z,c:GPS.pos.p.slice()}}drawMap(GPS.el,o)};
+ if(now||Date.now()-GPS.last>800)requestAnimationFrame(go);else if(!GPS.dt)GPS.dt=setTimeout(go,800)}
+function gpsEta(km1){if(!GPS)return 0;const G=GPS.G,from=GPS.km??0,d=Math.max(0,km1-from);let m=d*0.6+Math.floor(d/100)*10;const L=G.st.find(x=>x[2]);if(L&&L[1]>from+0.3&&L[1]<km1-0.3)m+=60;return m}
+function gpsPanel(){if(!GPS||!GPS.pn)return;const t=GPS.pn.querySelector('.gpst'),G=GPS.G;GPS.pn.classList.toggle('off',!!(GPS.off&&!GPS.pre));
+ const f=n=>n<10?n.toFixed(1).replace('.',','):Math.round(n),hm2=m=>new Date(Date.now()+m*60000).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'});
+ const notes=[];if(!('wakeLock' in navigator))notes.push('ekranı açık tut');if(GPS.pos&&(GPS.err||Date.now()-GPS.pos.t>30000))notes.push('konum güncel değil');const nt=notes.length?` · <i>${notes.join(' · ')}</i>`:'';
+ if(!GPS.pos){t.innerHTML=(GPS.err?'📍 Konum alınamıyor<small>Açık alanda ya da konum servisleri açıkken tekrar dener.':'📍 Konum bekleniyor…<small>Tarayıcı izin isterse “İzin ver”e dokun.')+nt+'</small>';return}
+ if(GPS.pre){t.innerHTML=`📍 Rotanın başlangıcına ${f(GPS.d0)} km<small>Rotaya girince takip başlar.${nt}</small>`;return}
+ const km=GPS.km??0,kal=Math.max(0,G.tot-km),nx=G.st.find(x=>x[1]>km+0.3);
+ const top=GPS.off?`⚠ Rotadan ${f(GPS.snap.d)} km uzaktasın`:`📍 Kalan ${f(kal)} km · varış ≈ ${hm2(gpsEta(G.tot))}`;
+ const sub=GPS.off?'Mavi çizgiye dön; en yakın rota noktası haritada işaretli.':nx?`Sıradaki: <b>${esc(nx[0])}</b> · ${f(nx[1]-km)} km · ≈ ${hm2(gpsEta(nx[1]))}`:'Rotanın sonundasın.';
+ t.innerHTML=`${top}<small>${sub}${GPS.follow?'':' · ortalamak için ◎'}${nt}</small>`}
+function gpsSVG(el,o,P,sc){if(!GPS||GPS.el!==el||!GPS.pos)return '';const [x,y]=P(GPS.pos.p),r=Math.max(9,Math.min(120,GPS.pos.acc/111000*sc));let h='';
+ if(GPS.off&&!GPS.pre&&GPS.snap&&GPS.snap.q){const [qx,qy]=P(GPS.snap.q);h+=`<line x1="${x}" y1="${y}" x2="${qx}" y2="${qy}" stroke="#e03131" stroke-width="2" stroke-dasharray="4 4"/><circle cx="${qx}" cy="${qy}" r="5" fill="#fff" stroke="#e03131" stroke-width="2"/>`}
+ return h+`<g class="gpsme"><circle cx="${x}" cy="${y}" r="${r.toFixed(1)}" fill="#1a73e8" fill-opacity=".14" stroke="#1a73e8" stroke-opacity=".35"/><circle cx="${x}" cy="${y}" r="8" fill="#1a73e8" stroke="#fff" stroke-width="3"/></g>`}
 /* ---------- pan / zoom ---------- */
 function zoomAt(el,o,f,px,py){const m=o._m,v=o.view;if(!m)return;const nz=Math.max(.6,Math.min(14,v.z*f));f=nz/v.z;
  const lon=v.c[0]+(px-m.cx)/(m.kx*m.sc),lat=v.c[1]-(py-m.cy)/m.sc;v.c=[lon-(lon-v.c[0])/f,lat-(lat-v.c[1])/f];v.z=nz;drawMap(el,o)}
@@ -1979,7 +2031,7 @@ function home(){
   <div><div class="fig" id="nextMap"><svg role="img" aria-label="6 Aralık turu haritası"></svg></div><div class="nlg"><b>6 Aralık · harita anahtarı</b><span><i class="ln"></i>Tur rotası (Google Haritalar)</span><span><i class="ln d"></i>Forum Bornova dönüşü</span><span><i class="tk">100</i>100 km işaretleri · her 100 km'de 10 dk mola</span><span>🍴 yemek · ⛽ yakıt · 🏛 ören yeri · 📷 manzara</span></div><div class="nstrip">${PZ.prog.map((x,i)=>`<div class="${i===3?'l':''}"><b>${x[0].split('–')[0]}</b><span>${esc(x[1].split(' · ').pop())}</span><small>${esc(x[2].split(' · ')[0])}</small></div>`).join('')}</div></div>`;if(new Date().toLocaleDateString('sv',{timeZone:'Europe/Istanbul'})===PZ.date)n.insertAdjacentHTML('afterbegin',`<p class="today2">🏍 Bugün 2 tur var: <b>${esc(PZ.name)}</b> ve <b>${esc(PZ2.name)}</b> · ikisi de 09:00 çıkışlı · <a href="#turlar">Turlar sayfasında ikisini de gör →</a></p>`);
  const NT=TOWNS.filter(t=>t[2]>27.0&&t[2]<29&&t[1]>37.3&&t[1]<38.6).map(t=>({p:[t[2],t[1]],label:t[0],c:'#8a949c'}));
  const IC={1:'🏛',3:'🍴',4:'📷',5:'⛽'};
- setMap($('#nextMap'),{foto:{key:'pz-'+PZ.date,geo:PZ.full,name:PZ.name},style:'g',fit:PZ.conv,extra:heroExtra,convoy:{k:'heroMap',nopick:1,pts:PZ.conv,stops:PZ.prog.map(x=>x[3])},pad:.08,
+ setMap($('#nextMap'),{gps:pzGps(PZ),foto:{key:'pz-'+PZ.date,geo:PZ.full,name:PZ.name},style:'g',fit:PZ.conv,extra:heroExtra,convoy:{k:'heroMap',nopick:1,pts:PZ.conv,stops:PZ.prog.map(x=>x[3])},pad:.08,
   lines:[{pts:PZ.ret,c:'#5f6b74',w:3,dash:'6 5'},{pts:PZ.full,c:'#4285f4',w:4.5,casing:'#1a56b8'}],
   markers:[...NT,...kmTicks(PZ.conv,100,PZ.km+52).map(t=>({p:t.p,t:'tick',k:t.km+' km'})),{p:PZ.prog[0][3],t:'start',label:'09:00 Shell · başlangıç'},{p:BORNOVA,t:'start',label:'17:00 Forum Bornova',big:1},
    ...PZ.pins.map((x,i)=>IC[i+1]?{p:x[3],t:'ico',k:IC[i+1],c:i+1===3?'#d9531c':'#1a56b8',label:x[0].split('–')[0]+' '+x[1].split(' · ').pop()}:{p:x[3],t:'pin',k:String.fromCharCode(65+i),label:x[0]+' '+x[1].split(' · ').pop()})]});enablePanZoom($('#nextMap'));poiAttach($('#nextMap'),[...PZ.full,...PZ.ret],1.5);}
@@ -2077,7 +2129,7 @@ function gmap(v){
   sel.pts.slice(1,-1).forEach((p,i)=>markers.push({p:[p[2],p[1]],t:'pin',k:String.fromCharCode(66+i),label:p[0]}));(sel.poi||[]).forEach(x=>markers.push({p:x.p,t:'ico',k:x.ic,c:'#188038',label:x.n}));(sel.useg||[]).forEach(g=>{const seg=geoSlice(sel.geo,g.a,g.b);if(seg.length>1)lines.push({pts:seg,c:'#8b4a12',w:6,dash:'7 4'})})}
  else v.forEach(r=>{const d=r.pts.find(p=>p[0]===r.dest);if(d)markers.push({p:[d[2],d[1]],label:d[0]})});
  const tet=!sel&&rs.tet;if(tet){lines.forEach(l=>{l.o=.3;l.w=2});lines.push({pts:TET.map(p=>[p[2],p[1]]),c:'#1f6f30',w:5,dash:'9 6',title:'TET Türkiye · Ege kesimi'});markers=[{p:IZ,t:'start',label:'İzmir',big:1}];TET.forEach((p,i)=>markers.push({p:[p[2],p[1]],t:'pin',k:String(i+1),label:p[0]}))}
- const cr=tet?null:(sel||v[0]);setMap($('#gMap'),{foto:sel?{key:'r-'+sel.id,geo:sel.geo,name:sel.name}:{key:null,geo:[]},style:'g',fit:sel?sel.geo:tet?[[26.9,37.35],[29.95,39.4]]:[[26.25,36.95],[29.45,39.65]],pad:sel?.15:.03,lines,markers,rp:0,convoy:cr?{k:'rota-'+(sel?sel.id:'genel'),pts:cr.geo,stops:cr.pts.slice(0,-1).map(p=>[p[2],p[1]])}:null});enablePanZoom($('#gMap'));poiAttach($('#gMap'),sel?sel.geo:null,1.2);
+ const cr=tet?null:(sel||v[0]);setMap($('#gMap'),{foto:sel?{key:'r-'+sel.id,geo:sel.geo,name:sel.name}:{key:null,geo:[]},style:'g',fit:sel?sel.geo:tet?[[26.9,37.35],[29.95,39.4]]:[[26.25,36.95],[29.45,39.65]],pad:sel?.15:.03,lines,markers,rp:0,gps:sel?{key:'r-'+sel.id,geo:sel.geo,km:sel.km,legs:sel.legs,stops:sel.pts.slice(1).map((p,i)=>[p[0],[p[2],p[1]],sel.plan&&sel.plan.li===i+1])}:null,convoy:cr?{k:'rota-'+(sel?sel.id:'genel'),pts:cr.geo,stops:cr.pts.slice(0,-1).map(p=>[p[2],p[1]])}:null});enablePanZoom($('#gMap'));poiAttach($('#gMap'),sel?sel.geo:null,1.2);
  $('#cvNote').textContent=tet?'Haritada TET Türkiye Ege kesiminin durakları gösteriliyor (1 → 5). Rotalara dönmek için TET düğmesine tekrar dokun ya da TET kutusunu kapat.':cr?(sel?'Konvoy seçili rotada duraktan durağa ilerliyor.':`Konvoy şu an “${cr.name}” rotasında. Bir rota seçince oraya geçer.`):'';
 }
 function rNear(r){const c=[0];r.legs.forEach(l=>c.push(c[c.length-1]+l));return k=>{let bi=0,bd=1e9;c.forEach((x,i)=>{if(Math.abs(x-k)<bd){bd=Math.abs(x-k);bi=i}});return bd<25?r.pts[bi][0]+' yakını':''}}
