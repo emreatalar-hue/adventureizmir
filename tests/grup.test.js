@@ -67,6 +67,23 @@ test('konumu gelmeyen sürücü durmuş görünmez; kötü doğruluk durmayı bo
   p = G.view('a', id).people[0]; assert.ok(p.stop, 'kötü ölçüm durma işaretini silmez');
 });
 
+test('kaba doğruluklu ama hareket eden sürücü durmuş görünmez; kalp atışı durmayı sürdürür', () => {
+  const k = kur(), { G } = k;
+  const id = G.create('a', { name: 'Kaba konum', start: k.t }).tour.id;
+  for (let i = 0; i < 14; i++) { k.at(30000); G.pos('a', id, { lat: 38.45 + i * 0.01, lon: 27.21, acc: 1500 }); }
+  assert.strictEqual(G.view('a', id).people[0].stop, null, '13 km giden sürücü durmuş sayılmaz');
+  const id2 = G.create('b', { name: 'Kalp', start: k.t }).tour.id;
+  k.at(1000); G.pos('b', id2, { lat: 38.45, lon: 27.21, acc: 10 });
+  for (let i = 0; i < 12; i++) { k.at(30000); G.pos('b', id2, { hb: 1 }); }
+  const p = G.view('b', id2).people[0]; assert.ok(p.stop, 'yerinde bekleyen 6 dk sonra durmuş'); assert.strictEqual(p.stale, false);
+});
+
+test('biten turun canlı görünümü 404 döner', () => {
+  const k = kur(), { G } = k;
+  const id = G.create('a', { name: 'Biten', start: k.t }).tour.id; G.finish('a', id, false);
+  assert.strictEqual(G.view('a', id).code, 404);
+});
+
 test('açan ayrılınca yönetim kalan katılımcıya geçer', () => {
   const k = kur(), { G, S } = k;
   const id = G.create('a', { name: 'Devir', start: k.t }).tour.id; G.join('b', id);

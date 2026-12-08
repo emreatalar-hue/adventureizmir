@@ -78,34 +78,40 @@ function createGrup({ S, save, now = () => Date.now(), crypto = require('node:cr
     const g = get(id); if (!g || ended(g)) return { code: 404, error: 'Tur bulunamadı ya da bitti.' };
     if (!g.people.includes(uid)) return { code: 403, error: 'Bu turun katılımcısı değilsin.' };
     if (now() < g.start - 3600e3) return { code: 409, error: 'Konum paylaşımı turdan 1 saat önce açılır.' };
+    // kalp atışı: telefon yeni konum vermiyor ama sayfa açık ve sürücü yerinde → "hâlâ burada"
+    if (b.hb) { const r0 = live.get(id) && live.get(id).get(uid); if (r0) { r0.t = now(); r0.g = r0.t; } return { code: 200, ok: true }; }
     const lon = num(b.lon, -180, 180), lat = num(b.lat, -90, 90), acc = num(b.acc, 0, 100000);
     if (lon === null || lat === null) return { code: 400, error: 'Geçersiz konum.' };
     let L = live.get(id); if (!L) live.set(id, L = new Map());
     const p = [Math.round(lon * 1e5) / 1e5, Math.round(lat * 1e5) / 1e5], t = now();
     let r = L.get(uid);
-    if (!r) { r = { p, acc: acc || 0, t, a: { p, t }, stops: [] }; L.set(uid, r); return { code: 200, ok: true }; }
+    if (!r) { r = { p, acc: acc || 0, t, g: t, a: { p, t }, stops: [] }; L.set(uid, r); return { code: 200, ok: true }; }
     if (t - r.t < 2500) return { code: 200, ok: true, skip: true };
     // doğruluğu kötü ölçüm (ör. tünel, kapalı alan) durma hesabını bozmasın: yalnız son konum güncellenir
-    if ((acc || 0) > BAD_ACC) { r.p = p; r.acc = acc; r.t = t; return { code: 200, ok: true }; }
+    if ((acc || 0) > BAD_ACC) {
+      // kaba ölçüm durma süresini uzatmaz; ama çapadan belirgin biçimde uzaksa sürücü hareket ediyor demektir
+      if (kmD(r.a.p, p) > STOP_M + acc / 1000) { r.a = { p, t }; r.g = t; }
+      r.p = p; r.acc = acc; r.t = t; return { code: 200, ok: true };
+    }
     const far = kmD(r.a.p, p) > Math.max(STOP_M, (acc || 0) / 1000);
     if (far) {
       // önceki durma 5 dakikayı geçtiyse geçmiş durak olarak saklanır (süre son gelen konuma göre)
-      if (r.t - r.a.t >= STOP_MS) { r.stops.push({ p: r.a.p, from: r.a.t, to: r.t }); if (r.stops.length > 30) r.stops.shift(); }
+      if (r.g - r.a.t >= STOP_MS) { r.stops.push({ p: r.a.p, from: r.a.t, to: r.g }); if (r.stops.length > 30) r.stops.shift(); }
       r.a = { p, t };
     }
-    r.p = p; r.acc = acc || 0; r.t = t;
+    r.p = p; r.acc = acc || 0; r.t = t; r.g = t;
     return { code: 200, ok: true };
   }
 
   function view(uid, id, admin) {
-    const g = get(id); if (!g) return { code: 404, error: 'Tur bulunamadı.' };
+    const g = get(id); if (!g || ended(g)) return { code: 404, error: 'Tur bitti ya da bulunamadı.' };
     if (!g.people.includes(uid)) return { code: 403, error: 'Canlı konumları yalnız turun katılımcıları görür.' };
     const L = live.get(id) || new Map(), t = now();
     const people = g.people.map(u => {
       const r = L.get(u);
       if (!r) return { uid: u };
       // durma, son gelen konuma göre hesaplanır: konumu gelmeyen (ekranı kilitli) sürücü "duruyor" görünmez
-      const stopNow = r.t - r.a.t >= STOP_MS ? { p: r.a.p, from: r.a.t, to: r.t } : null;
+      const stopNow = r.g - r.a.t >= STOP_MS ? { p: r.a.p, from: r.a.t, to: r.g } : null;
       return { uid: u, p: r.p, acc: r.acc, t: r.t, stale: t - r.t > STALE_MS, stop: stopNow, stops: r.stops };
     });
     return { code: 200, tour: pub(g, uid), people, now: t };
