@@ -35,3 +35,4 @@ Site Türkçedir; tüm metin, commit mesajı ve rapor Türkçe yazılır. Yer ad
   - Yalnız Türkiye içi turlar serbesttir. Türkiye dışına çıkan tur, yönetici onaylayana dek yalnız sahibine ve yöneticiye görünür. Onaylar `pub/pxok.k` belgesindedir, yalnız yönetici yazar. Denetim için `inTR`, `pxDis` kullanılır.
   - Relive bağlantısından rota okunamaz; turda yalnız "▶ Relive" düğmesi olarak saklanır (`item.r`).
 - Yetkili servisler resmi marka listelerinden alınır. Kaynaklar ve üretim `tools/servis/` altındadır (`python3 tools/servis/build.py public/index.html`).
+- Yol Pasaportu ve üye turları alanında yapılan her değişiklikten sonra denetim ajanı çalıştırılır; bulduğu sorunlar düzeltilmeden yayınlanmaz (Emre'nin kararı, 2026-12-08). Sitede yönetici için "🔍 Tur denetimi" paneli (`pxAudit`) her açılışta bütün üye turlarını denetler.
