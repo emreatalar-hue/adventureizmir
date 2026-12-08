@@ -160,6 +160,8 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
   const mailHtml = (title, body) => `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px;color:#16181a"><h2 style="margin:0 0 12px">${esc(title)}</h2>${body}<p style="color:#777;font-size:12px;margin-top:28px">Adventure İzmir · <a href="${publicUrl}">${publicUrl.replace(/^https?:\/\//, '')}</a></p></div>`;
   const notifyMail = (to, subject, text, html) => sendMail({ to, subject, text, html }).catch(e => console.error('[e-posta] gönderilemedi', to, e.message));
 
+  // üye turlarının yol çizgisi önbelleği (/api/yol)
+  const YOL = new Map(), YOLP = new Map(), YOLX = new Map(); let yolQ = Promise.resolve();
   // giriş kodu sınırları
   const ipHits = new Map();
   function hits(key, win) { if (ipHits.size > 200000) ipHits.clear(); const t = now(); return (ipHits.get(key) || []).filter(x => t - x < win).length; }
@@ -232,6 +234,36 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
       if (!txt) return json(res, 404, { error: 'liste henüz hazır değil' });
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-cache' });
       return res.end(txt);
+    }
+    // Üye turlarının küçük haritası için yol çizgisi: OSRM'e sunucudan gidilir (tarayıcı engelleyicilerinden etkilenmez), bellekte saklanır.
+    if (p === '/api/yol' && m === 'GET') {
+      if (levelOf(u) < 1) return json(res, 401, { error: 'Giriş gerekli.' });
+      const k = new URL(req.url, 'http://x').searchParams.get('k') || '';
+      const P = k.split(';').map(s => s.split(',').map(Number));
+      // Türkiye ve komşu ülkeler (Balkan, Kafkas turları dahil)
+      if (P.length < 2 || P.length > 25 || !P.every(p => p.length === 2 && p[0] >= 12 && p[0] <= 50 && p[1] >= 33 && p[1] <= 48)) return json(res, 400, { error: 'Geçersiz noktalar.' });
+      const key = P.map(p => p[0].toFixed(4) + ',' + p[1].toFixed(4)).join(';');
+      if (YOL.has(key)) { const g = YOL.get(key); YOL.delete(key); YOL.set(key, g); return json(res, 200, { g }); }
+      const bad = YOLX.get(key); if (bad && now() - bad < 3600e3) return json(res, 404, { error: 'Yol bulunamadı.' });
+      if (YOLP.has(key)) { try { return json(res, 200, { g: await YOLP.get(key) }); } catch (e) { return json(res, 502, { error: 'Yol çizgisi alınamadı.' }); } }
+      if (YOLP.size >= 30) return json(res, 503, { error: 'Sunucu meşgul, biraz sonra tekrar dene.' });
+      if (limited('yol:' + u.id, 120, 3600e3)) return json(res, 429, { error: 'Çok fazla istek.' });
+      // OSRM demo sunucusu saniyede bir isteğe izin verir: istekler sıraya alınır
+      const job = yolQ.then(() => new Promise(r => setTimeout(r, 1100))).then(async () => {
+        const r = await fetch('https://router.project-osrm.org/route/v1/driving/' + key + '?overview=full&geometries=geojson', { signal: AbortSignal.timeout(15000), headers: { 'User-Agent': 'adventureizmir.com' } });
+        if (!r.ok) throw new Error('OSRM ' + r.status);
+        const j = await r.json(); const g = j && j.routes && j.routes[0] && j.routes[0].geometry && j.routes[0].geometry.coordinates;
+        if (!Array.isArray(g) || g.length < 2) throw new Error('rota yok');
+        const st = Math.max(1, Math.ceil(g.length / 400));
+        return g.filter((_, i) => i % st === 0 || i === g.length - 1).map(p => [+(+p[0]).toFixed(4), +(+p[1]).toFixed(4)]);
+      });
+      yolQ = job.catch(() => {}); YOLP.set(key, job);
+      try { const g = await job; YOL.set(key, g); if (YOL.size > 400) YOL.delete(YOL.keys().next().value); return json(res, 200, { g }); }
+      catch (e) {
+        console.warn('[yol] hata:', e && e.message);
+        if (/rota yok|OSRM 4/.test(e && e.message)) { YOLX.set(key, now()); if (YOLX.size > 400) YOLX.delete(YOLX.keys().next().value); }
+        return json(res, 502, { error: 'Yol çizgisi alınamadı.' });
+      } finally { YOLP.delete(key); }
     }
     // ---------- grup turları (yalnız onaylı üyeler; canlı konum yalnız katılımcılara) ----------
     // Google Maps kısa bağlantısını (maps.app.goo.gl) açar: üye turlarının haritası için. Yalnız Google adreslerine gidilir.
