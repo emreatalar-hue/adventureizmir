@@ -990,7 +990,8 @@ function drawMap(el,o){
  const P=p=>[(WW/2+(p[0]-v.c[0])*kx*sc).toFixed(1),(H/2-(p[1]-v.c[1])*sc).toFixed(1)];o._P=P;
  const g=o.style==='g',sea=g?'var(--gsea)':'var(--sea)',land=g?'var(--gland)':'var(--land)',coast=g?'var(--gcoast)':'var(--coast)';
  let h=`<rect width="${W}" height="${H}" fill="${sea}"/>`;
- h+=`<path d="${D.land.map(r=>'M'+r.map(P).join('L')+'Z').join('')}" fill="${land}" stroke="${coast}" stroke-width="1" fill-rule="nonzero"/>`;
+ const LANDR=(o.landTR&&TR&&TR.map)?TR.map.C.flatMap(c=>c[1]):D.land;
+ h+=`<path d="${LANDR.map(r=>'M'+r.map(P).join('L')+'Z').join('')}" fill="${land}" stroke="${coast}" stroke-width="1" fill-rule="nonzero"/>`;
  (o.lines||[]).forEach(l=>{const d=l.pts.map(P).join(' ');
   if(l.casing)h+=`<polyline points="${d}" fill="none" stroke="${l.casing}" stroke-width="${l.w+3}" stroke-linecap="round" stroke-linejoin="round"/>`;
   let len=0;if(l.anim){for(let i=1;i<l.pts.length;i++){const a=P(l.pts[i-1]),b=P(l.pts[i]);len+=Math.hypot(b[0]-a[0],b[1]-a[1])}}
@@ -2306,9 +2307,18 @@ function roadOf(pts){pts=(pts||[]).filter(okPt).map(p=>[+p[0],+p[1]]);if(pts.len
  const res=road?out:null;ROADC.set(key,res);return res}
 function pxMapCell(x){const raw=x.kind==='r'?(x.g&&x.g.filter(okPt).length>1?x.g.filter(okPt):cfgPts(x.cfg)):gmPts(x.u);const plan=x.kind==='r'&&x.g&&x.g.filter(okPt).length>1;
  const g=plan?raw:((TR||ppxRender.fail||!ppxRender.loading)?roadOf(raw):null);if(!g&&raw.length<2)return thumbSVG(raw,{dots:true});
- PXG.push({g:g||raw,stops:raw,road:!!g});return `<div class="fig mini pxm" data-pxg="${PXG.length-1}"><svg></svg></div>`}
+ PXG.push({g:g||raw,stops:raw,road:!!g,plan});return `<div class="fig mini pxm" data-pxg="${PXG.length-1}"><svg></svg></div>`}
+/* üye rotalarının gerçek yol çizgisi: tarayıcıdan OSRM ile alınır, bellekte ve tarayıcıda saklanır */
+const OSC=new Map();
+function osrmGeo(pts){const P=pts.filter(okPt).map(p=>[+(+p[0]).toFixed(4),+(+p[1]).toFixed(4)]);if(P.length<2||P.length>25)return Promise.resolve(null);const k=P.map(p=>p.join(',')).join(';');
+ if(OSC.has(k))return OSC.get(k);let c=null;try{c=JSON.parse(localStorage.getItem('osrm:'+k)||'null')}catch(e){}if(c&&c.length>1){const pr=Promise.resolve(c);OSC.set(k,pr);return pr}
+ const pr=fetch('https://router.project-osrm.org/route/v1/driving/'+k+'?overview=full&geometries=geojson').then(r=>r.ok?r.json():null).then(j=>{const g=j&&j.routes&&j.routes[0]&&j.routes[0].geometry&&j.routes[0].geometry.coordinates;if(!g||g.length<2)return null;
+  const st=Math.max(1,Math.ceil(g.length/400)),out=g.filter((_,i)=>i%st===0||i===g.length-1).map(p=>[+p[0].toFixed(4),+p[1].toFixed(4)]);try{localStorage.setItem('osrm:'+k,JSON.stringify(out))}catch(e){}return out}).catch(()=>null);
+ OSC.set(k,pr);pr.then(v=>{if(!v)OSC.delete(k)});return pr}
 function pxMaps(w){w.querySelectorAll('.pxm[data-pxg]').forEach(el=>{const d=PXG[+el.dataset.pxg];if(!d)return;const s=d.stops.filter(okPt).map(p=>[+p[0],+p[1]]);
- setMap(el,{style:'g',fit:d.g,pad:.14,lines:[{pts:d.g,c:'#4285f4',w:3,casing:'#1a56b8'}],markers:[s.length?{p:s[0],t:'start'}:null,s.length>1?{p:s[s.length-1],t:'pin',k:'B'}:null,...s.slice(1,-1).map(p=>({p,c:'#1a56b8'}))].filter(Boolean)})})}
+ const far=d.g.some(p=>p[0]>32||p[1]>40.6||p[1]<35.3);
+ if(!d.plan&&!d.osrm){d.osrm=1;osrmGeo(s).then(g=>{if(g&&el.isConnected){d.g=g;d.road=true;pxMaps(el.parentNode||w)}})}
+ setMap(el,{style:'g',landTR:far||!!TR,fit:d.g,pad:.14,lines:[{pts:d.g,c:'#4285f4',w:3,casing:'#1a56b8'}],markers:[s.length?{p:s[0],t:'start'}:null,s.length>1?{p:s[s.length-1],t:'pin',k:'B'}:null,...s.slice(1,-1).map(p=>({p,c:'#1a56b8'}))].filter(Boolean)})})}
 let PXF='';
 function ppxRender(){const w=document.getElementById('ppx');if(!w||!document.querySelector('[data-view="pasaport"].on'))return;if(!(CL.db&&meOk())){w.innerHTML='';return}
  const gm=u=>{try{const x=new URL(String(u||''));if(x.protocol!=='https:'||/[\s"'<>]/.test(String(u)))return false;const h=x.hostname;return h==='maps.app.goo.gl'||(h==='goo.gl'&&x.pathname.startsWith('/maps'))||(['www.google.com','google.com','www.google.com.tr','google.com.tr','maps.google.com'].includes(h)&&(x.pathname.startsWith('/maps')||h==='maps.google.com'))}catch(e){return false}};
