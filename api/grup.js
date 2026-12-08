@@ -35,7 +35,7 @@ function createGrup({ S, save, now = () => Date.now(), crypto = require('node:cr
   setInterval(sweep, 60000).unref();
 
   const pub = (g, uid) => ({ id: g.id, name: g.name, by: g.by, start: g.start, end: g.end || null, rid: g.rid || null, km: g.km || null, geo: g.geo || null,
-    n: g.people.length, joined: !!uid && g.people.includes(uid), live: !ended(g) && now() >= g.start - 3600e3 });
+    n: g.people.length, joined: !!uid && g.people.includes(uid), ot: !!uid && (g.ot || []).includes(uid), live: !ended(g) && now() >= g.start - 3600e3 });
 
   function list(uid) { sweep(); return Object.values(S.grup).filter(g => !g.end || now() - g.end < 6 * 3600e3).sort((a, b) => a.start - b.start).map(g => pub(g, uid)); }
 
@@ -63,7 +63,7 @@ function createGrup({ S, save, now = () => Date.now(), crypto = require('node:cr
   }
   function leave(uid, id) {
     const g = get(id); if (!g) return { code: 404, error: 'Tur bulunamadı.' };
-    g.people = g.people.filter(x => x !== uid); const L = live.get(id); if (L) L.delete(uid);
+    g.people = g.people.filter(x => x !== uid); g.ot = (g.ot || []).filter(x => x !== uid); const L = live.get(id); if (L) L.delete(uid);
     if (!g.people.length && !g.end) { g.end = now(); live.delete(id); }
     else if (g.by === uid) g.by = g.people[0];   // turu açan ayrılırsa yönetim kalan ilk katılımcıya geçer
     save(); return { code: 200, ok: true };
@@ -117,7 +117,23 @@ function createGrup({ S, save, now = () => Date.now(), crypto = require('node:cr
     return { code: 200, tour: pub(g, uid), people, now: t };
   }
 
-  return { list, create, join, leave, finish, pos, view, live, sweep, STOP_MS };
+  // OwnTracks (telefon kilitliyken de çalışan uygulama): yalnız üyenin "uygulamadan paylaş" dediği ve şu an süren turlara yazılır;
+  // süren tur yoksa konum hiçbir yere kaydedilmez.
+  function setOt(uid, id, on) {
+    const g = get(id); if (!g || ended(g)) return { code: 404, error: 'Tur bulunamadı ya da bitti.' };
+    if (!g.people.includes(uid)) return { code: 403, error: 'Bu turun katılımcısı değilsin.' };
+    g.ot = (g.ot || []).filter(x => x !== uid); if (on) g.ot.push(uid);
+    save(); return { code: 200, tour: pub(g, uid) };
+  }
+  function otPos(uid, b) {
+    let n = 0;
+    for (const g of Object.values(S.grup)) {
+      if (ended(g) || !(g.ot || []).includes(uid) || !g.people.includes(uid) || now() < g.start - 3600e3) continue;
+      if (pos(uid, g.id, b).code === 200) n++;
+    }
+    return n;
+  }
+  return { list, create, join, leave, finish, pos, view, setOt, otPos, live, sweep, STOP_MS };
 }
 
 module.exports = { createGrup, kmD };

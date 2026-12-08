@@ -191,6 +191,23 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
     if (p === '/api/client.js') { res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' }); return res.end(clientJs); }
     const u = userOf(req);
     const m = req.method;
+    // OwnTracks uygulamasından gelen konum (çerez ve X-Adv yok; HTTP Basic ile üye kimliği + uygulama anahtarı)
+    if (p === '/api/ot' && m === 'POST') {
+      const ah = String(req.headers.authorization || ''); const mm = /^Basic\s+(.+)$/i.exec(ah);
+      let uid = '', tok = ''; if (mm) { const d = Buffer.from(mm[1], 'base64').toString('utf8'); const k = d.indexOf(':'); uid = d.slice(0, k); tok = d.slice(k + 1); }
+      const rec = uid && S.ot && Object.hasOwn(S.ot, uid) ? S.ot[uid] : null;
+      if (!rec || !tok || !crypto.timingSafeEqual(Buffer.from(rec.h, 'hex'), Buffer.from(hash('ot', uid, tok), 'hex')) || !S.users[uid] || levelOf(S.users[uid] && { id: uid, ...S.users[uid] }) < 2) { limited('ot:' + ipOf(req), 60, 60000); return json(res, ipHits.get('ot:' + ipOf(req)).length >= 60 ? 429 : 401, []); }
+      if (limited('otu:' + uid, 90, 60000)) return json(res, 429, []);
+      let b = {}; try { b = await readBody(req); } catch (e) { return json(res, 400, []); }
+      rec.seen = now();
+      for (const x of (Array.isArray(b) ? b : [b]).slice(0, 50)) {
+        if (!x || x._type !== 'location') continue;
+        // kuyrukta bekleyip geç gelen ya da sırası bozuk konumlar şu anki konum sayılmaz (yanıt yine 200: uygulama tekrar denemesin)
+        const ts = +x.tst * 1000; if (!(ts > 0) || now() - ts > 120e3 || (rec.lt && ts <= rec.lt)) continue; rec.lt = ts;
+        const n = GR.otPos(uid, { lat: x.lat, lon: x.lon, acc: x.acc }); if (!n) rec.idle = now();
+      }
+      return json(res, 200, []);
+    }
     if (m !== 'GET' && m !== 'HEAD' && req.headers['x-adv'] !== '1') return json(res, 403, { error: 'istek reddedildi' });
 
     if (p === '/api/events' && m === 'GET') {
@@ -217,6 +234,22 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
       return res.end(txt);
     }
     // ---------- grup turları (yalnız onaylı üyeler; canlı konum yalnız katılımcılara) ----------
+    // OwnTracks kurulumu: üyeye özel uygulama anahtarı üretir (eskisi geçersiz olur)
+    if (p.startsWith('/api/ot/')) {
+      if (levelOf(u) < 2) return json(res, u ? 403 : 401, { error: u ? 'Onaylı üyelere açık.' : 'Giriş gerekli.' });
+      if (!S.ot) S.ot = {};
+      if (p === '/api/ot/durum' && m === 'GET') { const r = Object.hasOwn(S.ot, u.id) ? S.ot[u.id] : null; return json(res, 200, { kurulu: !!r, son: r && r.seen || null, bosta: !!(r && r.idle && now() - r.idle < 15 * 60000 && r.seen - r.idle < 60000) }); }
+      if (p === '/api/ot/kur' && m === 'POST') {
+        if (limited('otk:' + u.id, 10, 3600e3)) return json(res, 429, { error: 'Çok fazla deneme.' });
+        const tok = crypto.randomBytes(18).toString('base64url'); S.ot[u.id] = { h: hash('ot', u.id, tok), t: now(), seen: null }; store.save();
+        const base = publicUrl.replace(/\/+$/, '');
+        const nm = String((S.users[u.id] && S.users[u.id].name) || 'AI'); const tr = { 'Ç': 'C', 'Ğ': 'G', 'İ': 'I', 'Ö': 'O', 'Ş': 'S', 'Ü': 'U', 'ç': 'C', 'ğ': 'G', 'ı': 'I', 'i': 'I', 'ö': 'O', 'ş': 'S', 'ü': 'U' }; const tid = (nm.split(/\s+/).map(x => x[0] || '').join('').replace(/./g, c => tr[c] || c).toUpperCase().replace(/[^A-Z0-9]/g, '') + 'AI').slice(0, 2);
+        const cfg = { _type: 'configuration', mode: 3, url: base + '/api/ot', auth: true, username: u.id, password: tok, deviceId: 'telefon', tid, monitoring: 2, locatorInterval: 15, locatorDisplacement: 0, moveModeLocatorInterval: 10, extendedData: false, pubExtendedData: false, cmd: false, remoteConfiguration: false, allowRemoteLocation: false };
+        return json(res, 200, { cfg, link: 'owntracks:///config?inline=' + encodeURIComponent(Buffer.from(JSON.stringify(cfg)).toString('base64')) });
+      }
+      if (p === '/api/ot/sil' && m === 'POST') { delete S.ot[u.id]; store.save(); return json(res, 200, { ok: true }); }
+      return json(res, 404, { error: 'bulunamadı' });
+    }
     if (p === '/api/grup' || p.startsWith('/api/grup/')) {
       if (levelOf(u) < 2) return json(res, u ? 403 : 401, { error: u ? 'Grup turları onaylı üyelere açık.' : 'Giriş gerekli.' });
       const seg = p.split('/').slice(3), id = seg[0], act = seg[1], own = isOwner(u);
@@ -224,6 +257,7 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
       if (!id && m === 'GET') return json(res, 200, { tours: GR.list(u.id) });
       if (!id && m === 'POST') { if (limited('gr:' + u.id, 20, 3600e3) || limited('grd:' + u.id, 10, 864e5)) return json(res, 429, { error: 'Çok fazla tur açma denemesi; daha sonra tekrar dene.' }); return out(GR.create(u.id, await readBody(req))); }
       if (id && !act && m === 'GET') return out(GR.view(u.id, id, own));
+      if (id && m === 'POST' && act === 'ot') { if (limited('gj:' + u.id, 60, 3600e3)) return json(res, 429, { error: 'Çok fazla istek.' }); const bb = await readBody(req); return out(GR.setOt(u.id, id, !!bb.on)); }
       if (id && m === 'POST' && (act === 'katil' || act === 'ayril') && limited('gj:' + u.id, 60, 3600e3)) return json(res, 429, { error: 'Çok fazla istek.' });
       if (id && m === 'POST' && act === 'katil') return out(GR.join(u.id, id));
       if (id && m === 'POST' && act === 'ayril') return out(GR.leave(u.id, id));
@@ -343,7 +377,7 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
         if (!fresh && !(typeof b.cur === 'string' && await pwOk(b.cur, rec))) return json(res, 403, { error: 'Mevcut şifren hatalı. Unuttuysan çıkış yapıp e-postana gelen kodla gir; 15 dakika içinde mevcut şifre sormadan değiştirebilirsin.', needCur: true });
       } else if (!fresh) return json(res, 403, { error: 'Güvenlik için şifreyi, e-postana gelen kodla giriş yaptıktan sonraki 15 dakika içinde belirleyebilirsin. Çıkış yapıp kodla yeniden gir.', needFresh: true });
       const pwMail = what => { if (dayLimited('all:d', DAY_ALL)) return; notifyMail(u.email, `Adventure İzmir: şifren ${what}`, `Adventure İzmir hesabının şifresi ${what}. Bunu sen yapmadıysan hemen e-posta koduyla girip Hesabım'dan şifreni değiştir ve "Tüm cihazlardan çık"a bas; yöneticiye de haber ver.`, mailHtml(`Şifren ${what}`, `<p>Adventure İzmir hesabının şifresi ${what}.</p><p>Bunu sen yapmadıysan hemen e-posta koduyla girip Hesabım'dan şifreni değiştir ve "Tüm cihazlardan çık"a bas; yöneticiye de haber ver.</p>`)); };
-      const closeOthers = () => { for (const [h, ss] of Object.entries(S.sessions)) if (ss.uid === u.id && h !== curH) delete S.sessions[h]; };
+      const closeOthers = () => { for (const [h, ss] of Object.entries(S.sessions)) if (ss.uid === u.id && h !== curH) delete S.sessions[h]; if (S.ot) delete S.ot[u.id]; };
       if (b.pw === null) { delete S.users[u.id].pw; closeOthers(); store.save(); pwMail('kaldırıldı'); return json(res, 200, { ok: true, hasPw: false }); }
       const pw = String(b.pw || '');
       if (pw.length < 8) return json(res, 400, { error: 'Şifre en az 8 karakter olmalı.' });
