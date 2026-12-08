@@ -1,0 +1,112 @@
+"""Resmi yetkili servis listelerini sitedeki D.srv biçimine çevirir.
+
+D.srv kaydı: [ad, [markalar], lat, lon, puan, yorum, adres, tel, place_id, yaklaşık(1|0), kaynak]
+Kaynaklar: korlas.com.tr (Triumph, Ducati), kawasaki.com.tr, honda.com.tr,
+bmw-motorrad.com.tr (borusanotomotiv), spormoto.com (KTM, Husqvarna; iki liste aynı).
+Koordinatı olmayanlar Nominatim (OpenStreetMap) ile bulundu; 'n' işletme düzeyi,
+diğerleri (sokak/mahalle/ilçe) yaklaşık. Yaklaşık kayıtlar, mevcut Google kaydıyla
+aynı markada ve 1,5 km içinde eşleşirse o kaydın kesin konumunu alır.
+"""
+import json, math, re, sys, unicodedata
+
+import os
+D = os.path.dirname(os.path.abspath(__file__)) + '/'
+SRC = [('honda', ['honda'], 'Honda Türkiye'), ('bmw', ['bmw'], 'BMW Motorrad Türkiye'),
+       ('kawasaki', ['kawasaki'], 'Kawasaki Türkiye'), ('korlas', ['triumph', 'ducati'], 'Korlas'),
+       ('ktm', ['ktm', 'husqvarna'], 'Spormoto'), ('yamaha', ['yamaha'], 'Yamaha Motor Türkiye')]
+geo = {(f, i): (c, lv) for f, i, c, lv in json.load(open(D + 'geo.json'))}
+
+
+def km(a, b):
+    R = 6371; la1, lo1, la2, lo2 = map(math.radians, (a[0], a[1], b[0], b[1]))
+    h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+    return 2 * R * math.asin(math.sqrt(h))
+
+
+def norm(s):
+    s = s.replace('İ', 'i').replace('I', 'ı').lower()
+    s = unicodedata.normalize('NFKD', s.replace('ı', 'i'))
+    return re.sub(r'[^a-z0-9]', '', ''.join(c for c in s if not unicodedata.combining(c)))
+
+
+def title(s):
+    if s.upper() != s:
+        return s
+    keep = {'KTM', 'BMW', 'ARN', 'AKD', 'MKZ', 'HB', 'ER', '3A', 'DST', 'BRD', 'CNR'}
+    out = []
+    for w in s.split(' '):
+        out.append(w if w in keep else (w[:1] + w[1:].replace('I', 'ı').replace('İ', 'i').lower()))
+    return ' '.join(out)
+
+
+def tel(t):
+    t = re.sub(r'[^0-9]', '', t or '')
+    if not t:
+        return None
+    if t.startswith('90'):
+        t = t[2:]
+    if t.startswith('0'):
+        t = t[1:]
+    if len(t) == 7 and t.startswith('444'):
+        return '444 ' + t[3:5] + ' ' + t[5:]
+    if len(t) == 10:
+        return '0' + t[:3] + ' ' + t[3:6] + ' ' + t[6:8] + ' ' + t[8:]
+    return t
+
+
+def main(html):
+    s = open(html).read()
+    i = s.index('"srv":[') + 6; dep = 0
+    for k in range(i, len(s)):
+        if s[k] == '[': dep += 1
+        elif s[k] == ']':
+            dep -= 1
+            if dep == 0: break
+    old = json.loads(s[i:k + 1])
+    covered = {'honda', 'bmw', 'kawasaki', 'triumph', 'ducati', 'ktm', 'yamaha'}
+    keep = [x for x in old if not set(x[1]) & covered]
+    gold = [x for x in old if set(x[1]) & covered]
+    out = []
+    for f, brands, src in SRC:
+        for j, r in enumerate(json.load(open(D + f + '.json'))):
+            name, adr, t, c = r[0], r[1], r[2], r[3]
+            ap = 0
+            if not c:
+                g = geo.get((f, j))
+                if not g:
+                    print('konum yok', f, name, file=sys.stderr); continue
+                c, lv = g
+                ap = 0 if lv == 'n' else 1
+            lat, lon = c[1], c[0]
+            rec = [title(name), list(brands), round(lat, 5), round(lon, 5), None, 0, adr, tel(t), None, ap, src]
+            # mevcut Google kaydıyla eşleştir (puan + kesin konum)
+            best = None
+            for x in gold:
+                if not set(x[1]) & set(brands): continue
+                d = km((lat, lon), (x[2], x[3]))
+                nm = norm(name)[:6] and norm(name)[:6] in norm(x[0])
+                lim = 6 if nm else (1.5 if not ap else 0)
+                if d <= lim and (best is None or d < best[0]): best = (d, x)
+            if best:
+                x = best[1]; rec[4], rec[5], rec[8] = x[4], x[5], x[8]
+                if ap: rec[2], rec[3], rec[9] = x[2], x[3], 0
+            # resmi kaynaklar arası tekrarları birleştir (aynı ad, 3 km)
+            dup = next((o for o in out if norm(o[0])[:8] == norm(rec[0])[:8] and km((o[2], o[3]), (rec[2], rec[3])) < 3), None)
+            if dup:
+                dup[1] = sorted(set(dup[1]) | set(brands), key=lambda b: ['yamaha','honda','bmw','kawasaki','triumph','ducati','ktm','husqvarna','mv'].index(b))
+                dup[10] = dup[10] + ', ' + src if src not in dup[10] else dup[10]
+                if dup[9] and not rec[9]: dup[2], dup[3], dup[9] = rec[2], rec[3], 0
+                if not dup[4] and rec[4]: dup[4], dup[5], dup[8] = rec[4], rec[5], rec[8]
+                continue
+            out.append(rec)
+    for x in keep:
+        out.append(list(x) + [0, 'Google Haritalar'])
+    new = json.dumps(out, ensure_ascii=False, separators=(',', ':'))
+    s = s[:i] + new + s[k + 1:]
+    open(html, 'w').write(s)
+    from collections import Counter
+    print('eski', len(old), 'yeni', len(out), 'yaklaşık', sum(1 for x in out if x[9]), 'puanlı', sum(1 for x in out if x[4]))
+    print(Counter(b for x in out for b in x[1]))
+
+
+main(sys.argv[1])
