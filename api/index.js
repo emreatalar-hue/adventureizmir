@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createStore } = require('./store');
 const { sendMail } = require('./mail');
+const { createGrup } = require('./grup');
 
 // Erişim seviyeleri: 0 ziyaretçi, 1 giriş yapmış (onay bekleyen), 2 onaylı üye, 3 yönetici
 const L = { view: 0, login: 1, member: 2, owner: 3 };
@@ -36,6 +37,7 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
   const S = store.S;
   if (!S.fails) S.fails = {};
   if (!S.secret) { S.secret = crypto.randomBytes(32).toString('hex'); store.save(); }
+  const GR = createGrup({ S, save: () => store.save() });
   const SECRET = process.env.SECRET || S.secret;
   // Kurucu yönetici her zaman emreatalar@gmail.com; ADMIN_EMAILS ile başka adresler eklenebilir.
   const admins = () => ['emreatalar@gmail.com', ...String(process.env.ADMIN_EMAILS || process.env.ADMIN_EMAIL || '').toLowerCase().split(/[,\s]+/)].filter(Boolean);
@@ -213,6 +215,21 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
       if (!txt) return json(res, 404, { error: 'liste henüz hazır değil' });
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-cache' });
       return res.end(txt);
+    }
+    // ---------- grup turları (yalnız onaylı üyeler; canlı konum yalnız katılımcılara) ----------
+    if (p === '/api/grup' || p.startsWith('/api/grup/')) {
+      if (levelOf(u) < 2) return json(res, u ? 403 : 401, { error: u ? 'Grup turları onaylı üyelere açık.' : 'Giriş gerekli.' });
+      const seg = p.split('/').slice(3), id = seg[0], act = seg[1], own = isOwner(u);
+      const out = r => { const { code, ...rest } = r; return json(res, code, rest); };
+      if (!id && m === 'GET') return json(res, 200, { tours: GR.list(u.id) });
+      if (!id && m === 'POST') { if (limited('gr:' + u.id, 20, 3600e3) || limited('grd:' + u.id, 10, 864e5)) return json(res, 429, { error: 'Çok fazla tur açma denemesi; daha sonra tekrar dene.' }); return out(GR.create(u.id, await readBody(req))); }
+      if (id && !act && m === 'GET') return out(GR.view(u.id, id, own));
+      if (id && m === 'POST' && (act === 'katil' || act === 'ayril') && limited('gj:' + u.id, 60, 3600e3)) return json(res, 429, { error: 'Çok fazla istek.' });
+      if (id && m === 'POST' && act === 'katil') return out(GR.join(u.id, id));
+      if (id && m === 'POST' && act === 'ayril') return out(GR.leave(u.id, id));
+      if (id && m === 'POST' && act === 'bitir') return out(GR.finish(u.id, id, own));
+      if (id && m === 'POST' && act === 'konum') { if (limited('gp:' + u.id, 60, 60000)) return json(res, 429, { error: 'Çok sık konum.' }); return out(GR.pos(u.id, id, await readBody(req))); }
+      return json(res, 404, { error: 'bulunamadı' });
     }
     if (p === '/api/profiles' && m === 'POST') {
       const b = await readBody(req); const ids = Array.isArray(b.ids) ? b.ids.slice(0, 500) : [];

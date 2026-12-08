@@ -1,0 +1,117 @@
+// Grup turları: onaylı üyeler tur açar, katılır ve birlikte sürer.
+// Canlı konumu yalnız o turun katılımcıları görür. Konumlar yalnız bellekte tutulur, tur bitince silinir.
+// Bir üye 5 dakikadan uzun aynı yerde kalırsa haritada "durdu" işareti çıkar; kimseye bildirim gönderilmez.
+'use strict';
+
+const STOP_MS = 5 * 60000;      // durma eşiği
+const STOP_M = 0.08;            // 80 m içinde kalırsa durmuş sayılır
+const TOUR_MS = 18 * 3600e3;    // başlangıçtan 18 saat sonra tur kendiliğinden biter
+const KEEP_MS = 12 * 3600e3;    // biten tur bilgisi 12 saat sonra silinir
+const STALE_MS = 2 * 60000;     // bu süredir konum gelmiyorsa "konum gelmiyor" sayılır
+const BAD_ACC = 150;            // daha kötü doğruluktaki ölçümler durma hesabına katılmaz
+const MAX_TOURS = 200, MAX_PEOPLE = 1000;
+
+function kmD(a, b) { const t = Math.PI / 180, dl = (b[1] - a[1]) * t, dg = (b[0] - a[0]) * t; const x = Math.sin(dl / 2) ** 2 + Math.cos(a[1] * t) * Math.cos(b[1] * t) * Math.sin(dg / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); }
+const num = (v, lo, hi) => { const n = +v; return Number.isFinite(n) && n >= lo && n <= hi ? n : null; };
+const txt = (v, n) => String(v || '').replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+
+function createGrup({ S, save, now = () => Date.now(), crypto = require('node:crypto') }) {
+  if (!S.grup || typeof S.grup !== 'object') S.grup = {};
+  const live = new Map();   // tur id -> Map(uid -> {p, acc, t, a:{p,t}, stops:[]})
+
+  const ended = g => !!g.end || now() > g.start + TOUR_MS;
+  function sweep() {
+    let ch = false;
+    for (const [id, g] of Object.entries(S.grup)) {
+      if (ended(g)) {
+        live.delete(id);
+        if (!g.end) { g.end = Math.min(now(), g.start + TOUR_MS); ch = true; }
+        if (now() - g.end > KEEP_MS) { delete S.grup[id]; ch = true; }
+      }
+    }
+    for (const id of live.keys()) if (!S.grup[id]) live.delete(id);
+    if (ch) save();
+  }
+  setInterval(sweep, 60000).unref();
+
+  const pub = (g, uid) => ({ id: g.id, name: g.name, by: g.by, start: g.start, end: g.end || null, rid: g.rid || null, km: g.km || null, geo: g.geo || null,
+    n: g.people.length, joined: !!uid && g.people.includes(uid), live: !ended(g) && now() >= g.start - 3600e3 });
+
+  function list(uid) { sweep(); return Object.values(S.grup).filter(g => !g.end || now() - g.end < 6 * 3600e3).sort((a, b) => a.start - b.start).map(g => pub(g, uid)); }
+
+  function create(uid, b) {
+    sweep();
+    const mine = Object.values(S.grup).filter(g => g.by === uid && !ended(g)).length;
+    if (mine >= 5) return { code: 429, error: 'Aynı anda en fazla 5 açık turun olabilir.' };
+    if (Object.values(S.grup).filter(g => !ended(g)).length >= MAX_TOURS) return { code: 429, error: 'Şu an çok fazla tur var; biraz sonra tekrar dene.' };
+    const name = txt(b.name, 80); if (name.length < 3) return { code: 400, error: 'Tura bir ad ver.' };
+    const start = num(b.start, now() - 6 * 3600e3, now() + 120 * 864e5); if (start === null) return { code: 400, error: 'Geçerli bir başlangıç zamanı seç.' };
+    const rid = b.rid ? txt(b.rid, 40).replace(/[^A-Za-z0-9_-]/g, '') : '';
+    const km = num(b.km, 1, 3000);
+    const id = 'g' + crypto.randomBytes(6).toString('hex');
+    S.grup[id] = { id, name, by: uid, start, rid: rid || null, geo: null, km: km ? Math.round(km) : null, people: [uid], t: now() };
+    save();
+    return { code: 200, tour: pub(S.grup[id], uid) };
+  }
+
+  const get = id => (typeof id === 'string' && Object.hasOwn(S.grup, id)) ? S.grup[id] : null;
+
+  function join(uid, id) {
+    const g = get(id); if (!g || ended(g)) return { code: 404, error: 'Tur bulunamadı ya da bitti.' };
+    if (!g.people.includes(uid)) { if (g.people.length >= MAX_PEOPLE) return { code: 429, error: 'Tur dolu.' }; g.people.push(uid); save(); }
+    return { code: 200, tour: pub(g, uid) };
+  }
+  function leave(uid, id) {
+    const g = get(id); if (!g) return { code: 404, error: 'Tur bulunamadı.' };
+    g.people = g.people.filter(x => x !== uid); const L = live.get(id); if (L) L.delete(uid);
+    if (!g.people.length && !g.end) { g.end = now(); live.delete(id); }
+    else if (g.by === uid) g.by = g.people[0];   // turu açan ayrılırsa yönetim kalan ilk katılımcıya geçer
+    save(); return { code: 200, ok: true };
+  }
+  function finish(uid, id, admin) {
+    const g = get(id); if (!g) return { code: 404, error: 'Tur bulunamadı.' };
+    if (g.by !== uid && !admin) return { code: 403, error: 'Turu yalnız açan üye ya da yönetici bitirebilir.' };
+    if (!g.end) g.end = now(); live.delete(id); save(); return { code: 200, ok: true };
+  }
+
+  function pos(uid, id, b) {
+    const g = get(id); if (!g || ended(g)) return { code: 404, error: 'Tur bulunamadı ya da bitti.' };
+    if (!g.people.includes(uid)) return { code: 403, error: 'Bu turun katılımcısı değilsin.' };
+    if (now() < g.start - 3600e3) return { code: 409, error: 'Konum paylaşımı turdan 1 saat önce açılır.' };
+    const lon = num(b.lon, -180, 180), lat = num(b.lat, -90, 90), acc = num(b.acc, 0, 100000);
+    if (lon === null || lat === null) return { code: 400, error: 'Geçersiz konum.' };
+    let L = live.get(id); if (!L) live.set(id, L = new Map());
+    const p = [Math.round(lon * 1e5) / 1e5, Math.round(lat * 1e5) / 1e5], t = now();
+    let r = L.get(uid);
+    if (!r) { r = { p, acc: acc || 0, t, a: { p, t }, stops: [] }; L.set(uid, r); return { code: 200, ok: true }; }
+    if (t - r.t < 2500) return { code: 200, ok: true, skip: true };
+    // doğruluğu kötü ölçüm (ör. tünel, kapalı alan) durma hesabını bozmasın: yalnız son konum güncellenir
+    if ((acc || 0) > BAD_ACC) { r.p = p; r.acc = acc; r.t = t; return { code: 200, ok: true }; }
+    const far = kmD(r.a.p, p) > Math.max(STOP_M, (acc || 0) / 1000);
+    if (far) {
+      // önceki durma 5 dakikayı geçtiyse geçmiş durak olarak saklanır (süre son gelen konuma göre)
+      if (r.t - r.a.t >= STOP_MS) { r.stops.push({ p: r.a.p, from: r.a.t, to: r.t }); if (r.stops.length > 30) r.stops.shift(); }
+      r.a = { p, t };
+    }
+    r.p = p; r.acc = acc || 0; r.t = t;
+    return { code: 200, ok: true };
+  }
+
+  function view(uid, id, admin) {
+    const g = get(id); if (!g) return { code: 404, error: 'Tur bulunamadı.' };
+    if (!g.people.includes(uid)) return { code: 403, error: 'Canlı konumları yalnız turun katılımcıları görür.' };
+    const L = live.get(id) || new Map(), t = now();
+    const people = g.people.map(u => {
+      const r = L.get(u);
+      if (!r) return { uid: u };
+      // durma, son gelen konuma göre hesaplanır: konumu gelmeyen (ekranı kilitli) sürücü "duruyor" görünmez
+      const stopNow = r.t - r.a.t >= STOP_MS ? { p: r.a.p, from: r.a.t, to: r.t } : null;
+      return { uid: u, p: r.p, acc: r.acc, t: r.t, stale: t - r.t > STALE_MS, stop: stopNow, stops: r.stops };
+    });
+    return { code: 200, tour: pub(g, uid), people, now: t };
+  }
+
+  return { list, create, join, leave, finish, pos, view, live, sweep, STOP_MS };
+}
+
+module.exports = { createGrup, kmD };
