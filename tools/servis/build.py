@@ -2,7 +2,9 @@
 
 D.srv kaydı: [ad, [markalar], lat, lon, puan, yorum, adres, tel, place_id, yaklaşık(1|0), kaynak]
 Kaynaklar: korlas.com.tr (Triumph, Ducati), kawasaki.com.tr, honda.com.tr,
-bmw-motorrad.com.tr (borusanotomotiv), spormoto.com (KTM, Husqvarna; iki liste aynı).
+bmw-motorrad.com.tr (borusanotomotiv), spormoto.com (KTM, Husqvarna; iki liste aynı),
+yamaha-motor.eu (Türkiye bayi bulucu, motosiklet servisi olanlar), k-rides.com.tr (MV Agusta, Royal Enfield).
+Kullanım: python3 tools/servis/build.py public/index.html
 Koordinatı olmayanlar Nominatim (OpenStreetMap) ile bulundu; 'n' işletme düzeyi,
 diğerleri (sokak/mahalle/ilçe) yaklaşık. Yaklaşık kayıtlar, mevcut Google kaydıyla
 aynı markada ve 1,5 km içinde eşleşirse o kaydın kesin konumunu alır.
@@ -13,7 +15,7 @@ import os
 D = os.path.dirname(os.path.abspath(__file__)) + '/'
 SRC = [('honda', ['honda'], 'Honda Türkiye'), ('bmw', ['bmw'], 'BMW Motorrad Türkiye'),
        ('kawasaki', ['kawasaki'], 'Kawasaki Türkiye'), ('korlas', ['triumph', 'ducati'], 'Korlas'),
-       ('ktm', ['ktm', 'husqvarna'], 'Spormoto'), ('yamaha', ['yamaha'], 'Yamaha Motor Türkiye')]
+       ('ktm', ['ktm', 'husqvarna'], 'Spormoto'), ('yamaha', ['yamaha'], 'Yamaha Motor Türkiye'), ('kmotor', ['mv', 'enfield'], 'K-Rides')]
 geo = {(f, i): (c, lv) for f, i, c, lv in json.load(open(D + 'geo.json'))}
 
 
@@ -62,8 +64,8 @@ def main(html):
         elif s[k] == ']':
             dep -= 1
             if dep == 0: break
-    old = json.loads(s[i:k + 1])
-    covered = {'honda', 'bmw', 'kawasaki', 'triumph', 'ducati', 'ktm', 'yamaha'}
+    old = json.load(open(D + 'google.json'))  # eski Google Haritalar kayıtları (puan + kesin konum için)
+    covered = {'honda', 'bmw', 'kawasaki', 'triumph', 'ducati', 'ktm', 'yamaha', 'mv'}
     keep = [x for x in old if not set(x[1]) & covered]
     gold = [x for x in old if set(x[1]) & covered]
     out = []
@@ -91,9 +93,10 @@ def main(html):
                 x = best[1]; rec[4], rec[5], rec[8] = x[4], x[5], x[8]
                 if ap: rec[2], rec[3], rec[9] = x[2], x[3], 0
             # resmi kaynaklar arası tekrarları birleştir (aynı ad, 3 km)
-            dup = next((o for o in out if norm(o[0])[:8] == norm(rec[0])[:8] and km((o[2], o[3]), (rec[2], rec[3])) < 3), None)
+            il = lambda a: norm(a.rsplit('/', 1)[-1])[:6]
+            dup = next((o for o in out if norm(o[0])[:8] == norm(rec[0])[:8] and (km((o[2], o[3]), (rec[2], rec[3])) < 3 or ((o[9] or rec[9]) and il(o[6]) == il(rec[6])))), None)
             if dup:
-                dup[1] = sorted(set(dup[1]) | set(brands), key=lambda b: ['yamaha','honda','bmw','kawasaki','triumph','ducati','ktm','husqvarna','mv'].index(b))
+                dup[1] = sorted(set(dup[1]) | set(brands), key=lambda b: ['yamaha','honda','bmw','kawasaki','triumph','ducati','ktm','husqvarna','mv','enfield'].index(b))
                 dup[10] = dup[10] + ', ' + src if src not in dup[10] else dup[10]
                 if dup[9] and not rec[9]: dup[2], dup[3], dup[9] = rec[2], rec[3], 0
                 if not dup[4] and rec[4]: dup[4], dup[5], dup[8] = rec[4], rec[5], rec[8]
