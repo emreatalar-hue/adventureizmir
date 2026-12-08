@@ -234,6 +234,29 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
       return res.end(txt);
     }
     // ---------- grup turları (yalnız onaylı üyeler; canlı konum yalnız katılımcılara) ----------
+    // Google Maps kısa bağlantısını (maps.app.goo.gl) açar: üye turlarının haritası için. Yalnız Google adreslerine gidilir.
+    if (p === '/api/gmcoz' && m === 'GET') {
+      if (levelOf(u) < 1) return json(res, 401, { error: 'Giriş gerekli.' });
+      if (limited('gmc:' + (u ? u.id : ipOf(req)), 60, 3600e3)) return json(res, 429, { error: 'Çok fazla istek.' });
+      const q = new URL(req.url, 'http://x').searchParams.get('u') || '';
+      const okHost = h => h === 'maps.app.goo.gl' || h === 'goo.gl' || /^(www\.|maps\.)?google\.com(\.tr)?$/.test(h);
+      let cur; try { cur = new URL(q); } catch (e) { return json(res, 400, { error: 'Geçersiz adres.' }); }
+      if (cur.protocol !== 'https:' || !(cur.hostname === 'maps.app.goo.gl' || (cur.hostname === 'goo.gl' && cur.pathname.startsWith('/maps')))) return json(res, 400, { error: 'Yalnız Google Maps kısa bağlantısı.' });
+      if (!S.gmc) S.gmc = {};
+      if (Object.hasOwn(S.gmc, cur.href)) return json(res, 200, { u: S.gmc[cur.href] });
+      try {
+        for (let i = 0; i < 6; i++) {
+          const r = await fetch(cur.href, { redirect: 'manual', signal: AbortSignal.timeout(6000), headers: { 'User-Agent': 'Mozilla/5.0 (adventureizmir.com)' } });
+          const loc = r.headers.get('location');
+          if (r.status >= 300 && r.status < 400 && loc) { const nx = new URL(loc, cur); if (nx.protocol !== 'https:' || !okHost(nx.hostname)) break; cur = nx; continue; }
+          break;
+        }
+      } catch (e) { return json(res, 502, { error: 'Bağlantı açılamadı.' }); }
+      if (!/^(www\.|maps\.)?google\.com(\.tr)?$/.test(cur.hostname)) return json(res, 502, { error: 'Bağlantı açılamadı.' });
+      const keys = Object.keys(S.gmc); if (keys.length > 500) delete S.gmc[keys[0]];
+      S.gmc[new URL(q).href] = cur.href; store.save();
+      return json(res, 200, { u: cur.href });
+    }
     // OwnTracks kurulumu: üyeye özel uygulama anahtarı üretir (eskisi geçersiz olur)
     if (p.startsWith('/api/ot/')) {
       if (levelOf(u) < 2) return json(res, u ? 403 : 401, { error: u ? 'Onaylı üyelere açık.' : 'Giriş gerekli.' });
