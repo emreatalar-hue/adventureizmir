@@ -29,3 +29,9 @@ Site Türkçedir; tüm metin, commit mesajı ve rapor Türkçe yazılır. Yer ad
 - Kulüp kuralları: günübirlik sürüş her ayın ilk Pazarı; ana gruba geçiş en az 3 organizasyon (2'si sürüş) ve eğitimle olur.
 - Instagram: sunucu 6 saatte bir @adventure.izmir paylaşımlarını `DATA_DIR/ig.json`'a yazar (`updater/instagram.js`); her turun altında Instagram kutusu (`igTourHTML`) bulunur.
 - Ana sayfadaki "Grubun Tavsiyesi" (`TAV` / `tavHTML()` in `index.html`): sıradaki tur yokken (`PZDONE()`) gösterilir; Ege'de bir antik kent, yakınındaki lokantalar (site verisindeki `D.lunch` kayıtları) ve altında grubun blog yazısı. Yeni bir tur eklenince kendiliğinden gizlenir; o turdan sonra eski tavsiye kaldırılır ve yerine yenisi (farklı bir antik kent) yazılır. Grubun yazısı (blog) sayfada tam genişlikte yazılır; sonraki tüm tavsiye yazıları da aynı düzende olur ve her yeni turdan sonra daha önce tanıtılmamış farklı bir yer tanıtılır.
+- Üye turları (Yol Pasaportu, Emre'nin kararları, 2026-12-08):
+  - Tur tek yön eklenir; uyarı "Kendi turların" bölümündedir.
+  - Tura sonradan üye eklenebilir. Tur sahibi ve yönetici "👥 Üyeler" ile ekler ya da çıkarır (`item.w`, çıkarılanlar `item.wx`). Üye "🙋 Ben de vardım" ile kendini ekler (`ppx/{uid}.kt`, "sahip|t").
+  - Yalnız Türkiye içi turlar serbesttir. Türkiye dışına çıkan tur, yönetici onaylayana dek yalnız sahibine ve yöneticiye görünür. Onaylar `pub/pxok.k` belgesindedir, yalnız yönetici yazar. Denetim için `inTR`, `pxDis` kullanılır.
+  - Relive bağlantısından rota okunamaz; turda yalnız "▶ Relive" düğmesi olarak saklanır (`item.r`).
+- Yetkili servisler resmi marka listelerinden alınır. Kaynaklar ve üretim `tools/servis/` altındadır (`python3 tools/servis/build.py public/index.html`).
