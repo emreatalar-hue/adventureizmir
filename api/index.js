@@ -245,7 +245,7 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
       const key = P.map(p => p[0].toFixed(4) + ',' + p[1].toFixed(4)).join(';');
       if (YOL.has(key)) { const g = YOL.get(key); YOL.delete(key); YOL.set(key, g); return json(res, 200, { g }); }
       const bad = YOLX.get(key); if (bad && now() - bad < 3600e3) return json(res, 404, { error: 'Yol bulunamadı.' });
-      if (YOLP.has(key)) { try { return json(res, 200, { g: await YOLP.get(key) }); } catch (e) { return json(res, 502, { error: 'Yol çizgisi alınamadı.' }); } }
+      if (YOLP.has(key)) { try { return json(res, 200, { g: await YOLP.get(key) }); } catch (e) { return /^(rota yok|OSRM 40[04])$/.test(e && e.message) ? json(res, 404, { error: 'Yol bulunamadı.' }) : json(res, 502, { error: 'Yol çizgisi alınamadı.' }); } }
       if (YOLP.size >= 30) return json(res, 503, { error: 'Sunucu meşgul, biraz sonra tekrar dene.' });
       if (limited('yol:' + u.id, 120, 3600e3)) return json(res, 429, { error: 'Çok fazla istek.' });
       // OSRM demo sunucusu saniyede bir isteğe izin verir: istekler sıraya alınır
@@ -261,7 +261,8 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
       try { const g = await job; YOL.set(key, g); if (YOL.size > 400) YOL.delete(YOL.keys().next().value); return json(res, 200, { g }); }
       catch (e) {
         console.warn('[yol] hata:', e && e.message);
-        if (/rota yok|OSRM 4/.test(e && e.message)) { YOLX.set(key, now()); if (YOLX.size > 400) YOLX.delete(YOLX.keys().next().value); }
+        // yalnız kalıcı hatalar (yol yok, geçersiz istek) bir saat hatırlanır; 429 ve 5xx geçicidir
+        if (/^(rota yok|OSRM 40[04])$/.test(e && e.message)) { YOLX.set(key, now()); if (YOLX.size > 400) YOLX.delete(YOLX.keys().next().value); return json(res, 404, { error: 'Yol bulunamadı.' }); }
         return json(res, 502, { error: 'Yol çizgisi alınamadı.' });
       } finally { YOLP.delete(key); }
     }

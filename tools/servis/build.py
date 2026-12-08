@@ -32,12 +32,20 @@ def norm(s):
 
 
 def title(s):
+    """Büyük harfle yazılmış adı düzeltir. Türkçe harf içeren sözcükte I→ı, İ→i; içermeyende (RIDES, KAIZEN) I→i.
+    3 harf ve altındaki sözcükler kısaltma sayılır (AG, ENG, KTM)."""
     if s.upper() != s:
         return s
-    keep = {'KTM', 'BMW', 'ARN', 'AKD', 'MKZ', 'HB', 'ER', '3A', 'DST', 'BRD', 'CNR'}
     out = []
     for w in s.split(' '):
-        out.append(w if w in keep else (w[:1] + w[1:].replace('I', 'ı').replace('İ', 'i').lower()))
+        core = re.sub(r'[^A-ZÇĞİÖŞÜ]', '', w)
+        if len(core) <= 3 or not core:
+            out.append(w); continue
+        tr = bool(re.search('[ÇĞİÖŞÜ]', w))
+        l = w.replace('I', 'ı').replace('İ', 'i').lower() if tr else w.replace('İ', 'i').lower()
+        i = next((k for k, c in enumerate(l) if c.isalpha()), 0)
+        first = {'i': 'İ', 'ı': 'I'}.get(l[i], l[i].upper()) if tr else l[i].upper()
+        out.append(l[:i] + first + l[i + 1:])
     return ' '.join(out)
 
 
@@ -93,8 +101,7 @@ def main(html):
                 x = best[1]; rec[4], rec[5], rec[8] = x[4], x[5], x[8]
                 if ap: rec[2], rec[3], rec[9] = x[2], x[3], 0
             # resmi kaynaklar arası tekrarları birleştir (aynı ad, 3 km)
-            il = lambda a: norm(a.rsplit('/', 1)[-1])[:6]
-            dup = next((o for o in out if norm(o[0])[:8] == norm(rec[0])[:8] and (km((o[2], o[3]), (rec[2], rec[3])) < 3 or ((o[9] or rec[9]) and il(o[6]) == il(rec[6])))), None)
+            dup = next((o for o in out if norm(o[0])[:8] == norm(rec[0])[:8] and km((o[2], o[3]), (rec[2], rec[3])) < 3), None)
             if dup:
                 dup[1] = sorted(set(dup[1]) | set(brands), key=lambda b: ['yamaha','honda','bmw','kawasaki','triumph','ducati','ktm','husqvarna','mv','enfield'].index(b))
                 dup[10] = dup[10] + ', ' + src if src not in dup[10] else dup[10]
@@ -102,6 +109,11 @@ def main(html):
                 if not dup[4] and rec[4]: dup[4], dup[5], dup[8] = rec[4], rec[5], rec[8]
                 continue
             out.append(rec)
+    seen = {}
+    for o in out:
+        if o[9]:
+            pk = (o[2], o[3]); n = seen.get(pk, 0); seen[pk] = n + 1
+            if n: o[2] = round(o[2] + 0.0018 * n, 5)
     for x in keep:
         out.append(list(x) + [0, 'Google Haritalar'])
     new = json.dumps(out, ensure_ascii=False, separators=(',', ':'))
