@@ -1830,11 +1830,15 @@ function ppMerge(){const mine=CL.uid&&CL.uye[CL.uid];if(!mine)return;const r=(mi
  else if(!ppT&&JSON.stringify(r)!==JSON.stringify(store.pp)){store.pp=r;save()}
  if(document.querySelector('[data-view="pasaport"].on'))pasaport()}
 const ppN=id=>{const p=CL.uye[id]&&CL.uye[id].pp;return Array.isArray(p)?new Set(p.filter(x=>R.some(r=>r.id===x))).size:0};
+/* üye başına tur sayısı ve km: kendi eklediği turlar + birlikte sürdüğü (etiketlendiği, gizlemediği) turlar; aynı tarih ve bağlantı bir kez sayılır */
+function pxStats(){const GZ=new Set();Object.entries(CL.ppx||{}).forEach(([uid,d])=>{if(d&&Array.isArray(d.gz))d.gz.forEach(k=>GZ.add(uid+'>'+k))});const seen={},out={};
+ const add=(id,it,owner)=>{const k=(it.d||'')+'|'+(it.u||'');if(!seen[id])seen[id]=new Set();if(it.d&&seen[id].has(k))return;seen[id].add(k);const o=out[id]||(out[id]={n:0,km:0});o.n++;o.km+=Math.max(0,Math.min(20000,+it.k||0))};
+ Object.entries(CL.ppx||{}).forEach(([uid,d])=>{if(!d||!Array.isArray(d.items))return;d.items.forEach(it=>{if(!it||typeof it!=='object'||typeof it.ad!=='string')return;add(uid,it,uid);[...new Set(Array.isArray(it.w)?it.w:[])].forEach(x=>{if(typeof x==='string'&&x!==uid&&isOk(x)&&!GZ.has(x+'>'+uid+'|'+(+it.t||0)))add(x,it,uid)})})});return out}
 async function ppLb(){const w=document.getElementById('ppLb'),n=document.getElementById('ppNote');
  if(n)n.textContent=CL.uid&&CL.uye[CL.uid]?'Damgaların hesabına kaydediliyor; her cihazda aynı pasaportu görürsün.':'Damgalar şimdilik bu tarayıcıda saklanır. Üyeliğin onaylanınca hesabına kaydedilir ve kulüp sıralamasına girersin.';
- if(!w)return;const ids=Object.keys(CL.uye).filter(id=>isOk(id)&&ppN(id)).sort((a,b)=>ppN(b)-ppN(a)).slice(0,10);
+ if(!w)return;const st=pxStats();const sc=id=>ppN(id)+((st[id]&&st[id].n)||0);const ids=Object.keys(CL.uye).filter(id=>isOk(id)&&sc(id)).sort((a,b)=>sc(b)-sc(a)||((st[b]&&st[b].km)||0)-((st[a]&&st[a].km)||0)).slice(0,10);
  if(!ids.length){w.innerHTML='';return}const ps=await names(ids);
- w.innerHTML=`<h4 class="dh" style="margin-top:16px">Kulüp sıralaması</h4><ol class="lb">${ids.map(id=>{const pp=CL.uye[id].pp,km=R.filter(r=>pp.includes(r.id)).reduce((a,r)=>a+r.km,0);const ox=(CL.ppx[id]&&Array.isArray(CL.ppx[id].items))?CL.ppx[id].items.length:0;return `<li${id===CL.uid?' class="me"':''}><span>${esc((ps[id]&&ps[id].name)||'Üye')}</span><small>${ppN(id)} damga · ${km.toLocaleString('tr-TR')} km${ox?` · ${ox} kendi turu`:''}</small></li>`}).join('')}</ol>`}
+ w.innerHTML=`<h4 class="dh" style="margin-top:16px">Kulüp sıralaması</h4><ol class="lb">${ids.map(id=>{const pp=CL.uye[id].pp,km=R.filter(r=>pp.includes(r.id)).reduce((a,r)=>a+r.km,0);const ox=st[id]||{n:0,km:0};return `<li${id===CL.uid?' class="me"':''}><span>${esc((ps[id]&&ps[id].name)||'Üye')}</span><small>${ppN(id)} damga · ${km.toLocaleString('tr-TR')} km${ox.n?` · ${ox.n} üye turu${ox.km?' · '+ox.km.toLocaleString('tr-TR')+' km':''}`:''}</small></li>`}).join('')}</ol>`}
 
 /* ---------- üye rotaları (planlayıcı) ---------- */
 const pnN=i=>(PN[i]&&PN[i][0])||'?';const pnC=(c,i)=>i<0&&c.cu&&c.cu[-1-i]?String(c.cu[-1-i].n):pnN(i);
@@ -2295,7 +2299,10 @@ function thumbSVG(pts,o){o=o||{};const W=o.w||72,H=o.h||54,P=o.pad==null?6:o.pad
  return `<svg class="${o.cls||'thumb'}" viewBox="0 0 ${W} ${H}" aria-hidden="true" preserveAspectRatio="xMidYMid meet">${bg}${line}${dots}</svg>`}
 /* Google Maps bağlantısındaki koordinatlar (uzun bağlantılarda bulunur; kısa bağlantıda yoktur) */
 function gmPts(u){let t='';try{t=decodeURIComponent(String(u||''))}catch(e){t=String(u||'')}const inTR=(la,lo)=>la>35&&la<43&&lo>25&&lo<45;let m;
- const dd=[],d=/!1d(-?\d+\.\d+)!2d(-?\d+\.\d+)/g;while((m=d.exec(t))){const lo=+m[1],la=+m[2];if(inTR(la,lo))dd.push([lo,la])}if(dd.length)return dd;   // duraklar varsa yalnız onlar
+ const dd=[],d=/!1d(-?\d+\.\d+)!2d(-?\d+\.\d+)/g;while((m=d.exec(t))){const lo=+m[1],la=+m[2];if(inTR(la,lo))dd.push([lo,la])}
+ // yol tarifi: duraklar adres çubuğundaki sırayla; koordinatlı durak yolda yazılı, adlı durağın koordinatı data içinde sırayla (!1d!2d)
+ const dm=/\/maps\/dir\/([^?#]*)/.exec(t);if(dm){const out=[],q=dd.slice();for(const seg of dm[1].split('/')){if(!seg||seg[0]==='@'||seg.startsWith('data='))break;const c=/^\s*(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)\s*$/.exec(seg);if(c){const la=+c[1],lo=+c[2];if(inTR(la,lo))out.push([lo,la]);continue}if(q.length){out.push(q.shift());continue}if(TR&&TR.n){const nm=gmNames('/maps/dir/'+seg+'/');if(nm.length)out.push(nm[0])}}if(out.length>=2)return out}
+ if(dd.length)return dd;   // duraklar varsa yalnız onlar
  const out=[],re=/(@)?(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})/g;
  while((m=re.exec(t))){if(m[1])continue;const la=+m[2],lo=+m[3];if(inTR(la,lo)&&!(out.length&&Math.abs(out[out.length-1][0]-lo)<1e-4&&Math.abs(out[out.length-1][1]-la)<1e-4))out.push([lo,la])}
  if(out.length<2&&TR&&TR.n){const nm=gmNames(t);if(nm.length>=2)return nm}return out}
