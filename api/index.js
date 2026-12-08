@@ -246,13 +246,18 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
       if (Object.hasOwn(S.gmc, cur.href)) return json(res, 200, { u: S.gmc[cur.href] });
       try {
         for (let i = 0; i < 6; i++) {
-          const r = await fetch(cur.href, { redirect: 'manual', signal: AbortSignal.timeout(6000), headers: { 'User-Agent': 'Mozilla/5.0 (adventureizmir.com)' } });
+          // Avrupa'daki sunuculara Google çerez onay sayfasına yönlendirir: asıl adres 'continue' parametresindedir
+          if (cur.hostname === 'consent.google.com') { const c = cur.searchParams.get('continue'); if (!c) break; const nx = new URL(c); if (nx.protocol !== 'https:' || !okHost(nx.hostname)) break; cur = nx; continue; }
+          if (/^(www\.|maps\.)?google\.com(\.tr)?$/.test(cur.hostname)) break;
+          const r = await fetch(cur.href, { redirect: 'manual', signal: AbortSignal.timeout(6000), headers: { 'User-Agent': 'curl/8.5.0', Accept: '*/*' } });
           const loc = r.headers.get('location');
-          if (r.status >= 300 && r.status < 400 && loc) { const nx = new URL(loc, cur); if (nx.protocol !== 'https:' || !okHost(nx.hostname)) break; cur = nx; continue; }
+          if (r.status >= 300 && r.status < 400 && loc) { const nx = new URL(loc, cur); if (nx.protocol !== 'https:' || !(okHost(nx.hostname) || nx.hostname === 'consent.google.com')) break; cur = nx; continue; }
+          // bazen yönlendirme yerine sayfa döner: içindeki Google Maps adresi alınır
+          if (r.ok) { const t = (await r.text()).slice(0, 300000).replace(/\\u0026/g, '&').replace(/&amp;/g, '&'); const mm = /https:\/\/(?:www\.|maps\.)?google\.com(?:\.tr)?\/maps\/[^"'\s<>\\]+/.exec(t); if (mm) { cur = new URL(mm[0]); continue; } }
           break;
         }
-      } catch (e) { return json(res, 502, { error: 'Bağlantı açılamadı.' }); }
-      if (!/^(www\.|maps\.)?google\.com(\.tr)?$/.test(cur.hostname)) return json(res, 502, { error: 'Bağlantı açılamadı.' });
+      } catch (e) { console.warn('[gmcoz] hata:', e && e.message); return json(res, 502, { error: 'Bağlantı açılamadı.' }); }
+      if (!/^(www\.|maps\.)?google\.com(\.tr)?$/.test(cur.hostname)) { console.warn('[gmcoz] açılamadı →', cur.hostname); return json(res, 502, { error: 'Bağlantı açılamadı.' }); }
       const keys = Object.keys(S.gmc); if (keys.length > 500) delete S.gmc[keys[0]];
       S.gmc[new URL(q).href] = cur.href; store.save();
       return json(res, 200, { u: cur.href });
