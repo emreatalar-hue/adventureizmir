@@ -3,7 +3,7 @@
 D.srv kaydı: [ad, [markalar], lat, lon, puan, yorum, adres, tel, place_id, yaklaşık(1|0), kaynak]
 Kaynaklar: korlas.com.tr (Triumph, Ducati), kawasaki.com.tr, honda.com.tr,
 bmw-motorrad.com.tr (borusanotomotiv), spormoto.com (KTM, Husqvarna; iki liste aynı),
-yamaha-motor.eu (Türkiye bayi bulucu, motosiklet servisi olanlar), k-rides.com.tr (MV Agusta, Royal Enfield).
+yamaha-motor.eu (Türkiye bayi bulucu, motosiklet servisi olanlar), k-rides.com.tr (MV Agusta, Royal Enfield), rksmotor.com.tr (QJ Motor, Zontes, RKS; yalnız 'RKS Motor Servisi' olanlar).
 Kullanım: python3 tools/servis/build.py public/index.html
 Koordinatı olmayanlar Nominatim (OpenStreetMap) ile bulundu; 'n' işletme düzeyi,
 diğerleri (sokak/mahalle/ilçe) yaklaşık. Yaklaşık kayıtlar, mevcut Google kaydıyla
@@ -15,7 +15,7 @@ import os
 D = os.path.dirname(os.path.abspath(__file__)) + '/'
 SRC = [('honda', ['honda'], 'Honda Türkiye'), ('bmw', ['bmw'], 'BMW Motorrad Türkiye'),
        ('kawasaki', ['kawasaki'], 'Kawasaki Türkiye'), ('korlas', ['triumph', 'ducati'], 'Korlas'),
-       ('ktm', ['ktm', 'husqvarna'], 'Spormoto'), ('yamaha', ['yamaha'], 'Yamaha Motor Türkiye'), ('kmotor', ['mv', 'enfield'], 'K-Rides')]
+       ('ktm', ['ktm', 'husqvarna'], 'Spormoto'), ('yamaha', ['yamaha'], 'Yamaha Motor Türkiye'), ('kmotor', ['mv', 'enfield'], 'K-Rides'), ('rks', ['qj', 'zontes', 'rks'], 'RKS Motor')]
 geo = {(f, i): (c, lv) for f, i, c, lv in json.load(open(D + 'geo.json'))}
 
 
@@ -47,6 +47,15 @@ def title(s):
         first = {'i': 'İ', 'ı': 'I'}.get(l[i], l[i].upper()) if tr else l[i].upper()
         out.append(l[:i] + first + l[i + 1:])
     return ' '.join(out)
+
+
+ABBR = {'Cr', 'Ckf', 'Td', 'Gzd', 'Mbk', 'Nvs', 'Clk', 'Ykm', 'Ns', 'Bkf', 'Efk', 'Ht', 'Tr', 'Mk', 'Ogz', 'Hsn', 'Mstf'}
+
+
+def rks_name(n):
+    n = re.sub(r'\s*(Ltd\.?\s*Şti\.?|Limited Şirketi|A\.Ş\.?|Anonim Şirketi|D\.T\.M\.?|A\.V\.M\.?|Adi Ortaklığı|San\. ve Tic\.|Tic\.)\s*$', '', n).strip(' -')
+    n = re.sub(r'\s*(Ltd\.?\s*Şti\.?|A\.Ş\.?)\s*$', '', n).strip(' -')
+    return ' '.join(w.upper() if w in ABBR else w for w in n.split())
 
 
 def tel(t):
@@ -88,6 +97,7 @@ def main(html):
                 c, lv = g
                 ap = 0 if lv == 'n' else 1
             lat, lon = c[1], c[0]
+            if f == 'rks': name = rks_name(name)
             rec = [title(name), list(brands), round(lat, 5), round(lon, 5), None, 0, adr, tel(t), None, ap, src]
             # mevcut Google kaydıyla eşleştir (puan + kesin konum)
             best = None
@@ -101,9 +111,10 @@ def main(html):
                 x = best[1]; rec[4], rec[5], rec[8] = x[4], x[5], x[8]
                 if ap: rec[2], rec[3], rec[9] = x[2], x[3], 0
             # resmi kaynaklar arası tekrarları birleştir (aynı ad, 3 km)
-            dup = next((o for o in out if norm(o[0])[:8] == norm(rec[0])[:8] and km((o[2], o[3]), (rec[2], rec[3])) < 3), None)
+            tn = re.sub(r'\D', '', rec[7] or '')[-10:]
+            dup = next((o for o in out if src not in o[10] and ((norm(o[0])[:8] == norm(rec[0])[:8] and km((o[2], o[3]), (rec[2], rec[3])) < 3) or (len(tn) == 10 and re.sub(r'\D', '', o[7] or '')[-10:] == tn and km((o[2], o[3]), (rec[2], rec[3])) < 5))), None)
             if dup:
-                dup[1] = sorted(set(dup[1]) | set(brands), key=lambda b: ['yamaha','honda','bmw','kawasaki','triumph','ducati','ktm','husqvarna','mv','enfield'].index(b))
+                dup[1] = sorted(set(dup[1]) | set(brands), key=lambda b: ['yamaha','honda','bmw','kawasaki','triumph','ducati','ktm','husqvarna','mv','enfield','qj','zontes','rks'].index(b))
                 dup[10] = dup[10] + ', ' + src if src not in dup[10] else dup[10]
                 if dup[9] and not rec[9]: dup[2], dup[3], dup[9] = rec[2], rec[3], 0
                 if not dup[4] and rec[4]: dup[4], dup[5], dup[8] = rec[4], rec[5], rec[8]
@@ -111,7 +122,7 @@ def main(html):
             out.append(rec)
     seen = {}
     for o in out:
-        if o[9]:
+        if True:
             pk = (o[2], o[3]); n = seen.get(pk, 0); seen[pk] = n + 1
             if n: o[2] = round(o[2] + 0.0018 * n, 5)
     for x in keep:
