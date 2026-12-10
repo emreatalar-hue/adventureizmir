@@ -13,6 +13,8 @@ const { createGrup } = require('./grup');
 const L = { view: 0, login: 1, member: 2, owner: 3 };
 // claude.ai sürümündeki db kurallarının karşılığı. self: belge kimliği kullanıcının kendi kimliğiyse geçerli kural.
 const FOTO = { read: 'view', write: 'owner', self: { read: 'view', write: 'member' } };
+// Yüklenen fotoğraflar (fa–fd) yalnız onaylı üyelere (Emre'nin kararı, 2026-12-11); kişi kendi belgesini her zaman okur
+const FOTOM = { read: 'member', write: 'owner', self: { read: 'login', write: 'member' } };
 const RULES = {
   reg: { read: 'member', write: 'owner', self: { read: 'login', write: 'member' } },
   uye: { read: 'member', write: 'owner', self: { read: 'login', write: 'login' } },
@@ -21,7 +23,7 @@ const RULES = {
   onay: { read: 'owner', write: 'owner', self: { read: 'login', write: 'owner' } },
   pub: { read: 'view', write: 'owner' },
   ppx: { read: 'member', write: 'owner', self: { read: 'login', write: 'member' } },
-  gal: FOTO, yor: FOTO, rota: FOTO, fa: FOTO, fb: FOTO, fc: FOTO, fd: FOTO
+  gal: FOTO, yor: FOTO, rota: FOTO, fa: FOTOM, fb: FOTOM, fc: FOTOM, fd: FOTOM
 };
 const ID = /^(?!__proto__$|constructor$|prototype$)[A-Za-z0-9_-]{1,64}$/;
 const EMAIL = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[a-z]{2,}$/i;
