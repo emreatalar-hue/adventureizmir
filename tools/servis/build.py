@@ -73,6 +73,38 @@ def tel(t):
     return t
 
 
+RKS_MAX = 3  # Emre'nin kararı (2026-12-10): yalnız RKS kaynaklı (QJ Motor/Zontes/RKS) servislerden her ilde en çok 3
+
+
+def il_of(adr):
+    p = [x.strip() for x in (adr or '').split('/') if x.strip()]
+    return p[-1] if p else ''
+
+
+def rks_limit(out):
+    """Yalnız RKS kaynaklı servislerde her il için en çok RKS_MAX kayıt bırakır. Önce Google puanı (puan, yorum sayısı);
+    puan yoksa ilin içine en iyi yayılan kayıtlar seçilir (il ortasına en yakın kayıttan başlayıp birbirinden en uzak olanlar)."""
+    only = lambda o: o[10] == 'RKS Motor' and set(o[1]) <= {'qj', 'zontes', 'rks'}
+    groups = {}
+    for o in out:
+        if only(o): groups.setdefault(il_of(o[6]), []).append(o)
+    drop = set()
+    for il, L in groups.items():
+        if len(L) <= RKS_MAX: continue
+        rated = sorted([o for o in L if o[4]], key=lambda o: (-(o[4] or 0), -(o[5] or 0), o[0]))
+        pick = rated[:RKS_MAX]
+        rest = sorted([o for o in L if o not in pick], key=lambda o: o[0])
+        if len(pick) < RKS_MAX and rest:
+            cy = sum(o[2] for o in L) / len(L); cx = sum(o[3] for o in L) / len(L)
+            if not pick: pick.append(min(rest, key=lambda o: km((cy, cx), (o[2], o[3])))); rest.remove(pick[0])
+            while len(pick) < RKS_MAX and rest:
+                nx = max(rest, key=lambda o: min(km((o[2], o[3]), (p[2], p[3])) for p in pick)); pick.append(nx); rest.remove(nx)
+        drop.update(id(o) for o in L if o not in pick)
+    kept = [o for o in out if id(o) not in drop]
+    print('RKS: il başına en çok', RKS_MAX, '→', sum(1 for o in kept if only(o)), 'kayıt kaldı,', len(drop), 'çıkarıldı', file=sys.stderr)
+    return kept
+
+
 def main(html):
     s = open(html).read()
     i = s.index('"srv":[') + 6; dep = 0
@@ -120,6 +152,7 @@ def main(html):
                 if not dup[4] and rec[4]: dup[4], dup[5], dup[8] = rec[4], rec[5], rec[8]
                 continue
             out.append(rec)
+    out = rks_limit(out)
     seen = {}
     for o in out:
         if True:
