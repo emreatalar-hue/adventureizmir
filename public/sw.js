@@ -17,7 +17,8 @@ self.addEventListener('notificationclick', e => {
   e.waitUntil((async () => {
     if (own) {
       const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-      for (const c of all) if (new URL(c.url).origin === self.location.origin) { try { await c.focus(); if ('navigate' in c) await c.navigate(target.href); } catch (x) { /* */ } return; }
+      // açık sayfa varsa ona odaklanılır ve adres iletilir (sayfa yeniden yüklenmez); yoksa yeni pencere açılır
+      for (const c of all) if (new URL(c.url).origin === self.location.origin) { try { await c.focus(); c.postMessage({ nbgo: target.href }); return; } catch (x) { /* yeni pencereye düş */ } }
     }
     return self.clients.openWindow(target.href);
   })());

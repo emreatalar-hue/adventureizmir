@@ -133,7 +133,7 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
   // yeni kulüp turu ve yeni rota önerisi: ilk açılışta yalnız taban kaydı alınır, sonraki sürümlerde yeniler duyurulur
   function checkSite() {
     readSite(); const base = !S.pushSiteBase; const today = istDay();
-    for (const p of SITE.pz) { const k = 'pz|' + p.id + '|' + p.date; if (base || p.date < today || seen(k)) { S.pushSeen[k] = Date.now(); continue; } once(k, { cat: 'tur', title: '🏍️ Kulüp turu', body: `${p.name} · ${p.txt}`, url: '/#turlar', tag: 'pz-' + p.id }); }
+    for (const p of SITE.pz) { const k = 'pz|' + p.id + '|' + p.date; if (base || p.date < today || seen(k)) { S.pushSeen[k] = Date.now(); continue; } once(k, { cat: 'tur', title: '🏍️ Kulüp turu', body: `${p.name} · ${p.txt}`, url: '/#git/pz/' + encodeURIComponent(p.id), tag: 'pz-' + p.id }); }
     for (const r of SITE.routes) { const k = 'rt|' + r.id; if (base || seen(k)) { S.pushSeen[k] = Date.now(); continue; } once(k, { cat: 'tur', title: '🧭 Yeni rota önerisi', body: r.name + (r.km ? ` · ${r.km} km` : ''), url: '/#rota-' + r.id, tag: 'rt-' + r.id }); }
     S.pushSiteBase = S.pushSiteBase || Date.now(); save();
   }
@@ -157,20 +157,20 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
       for (const x of nbWxDays(L.tw[34], L.d0, today, SITE.pz.map(p => p.date))) {
         if (!(x.rel <= 1 || (x.tour && x.rel <= 3))) continue;
         const lb = (x.rel === 0 ? 'Bugün' : x.rel === 1 ? 'Yarın' : 'Tur günü') + ' (' + trDate(x.ds) + ')';
-        once('hv|' + x.ds + '|' + (+x.kar) + (+x.buz) + (+x.yag), { cat: 'hava', title: (x.kar ? '❄️' : x.buz ? '🧊' : '🌧️') + ' İzmir hava uyarısı', body: `${lb}: ${wxText(x)}`, url: '/#turlar', tag: 'hava-' + x.ds });
+        once('hv|' + x.ds + '|' + (+x.kar) + (+x.buz) + (+x.yag), { cat: 'hava', title: (x.kar ? '❄️' : x.buz ? '🧊' : '🌧️') + ' İzmir hava uyarısı', body: `${lb}: ${wxText(x)}`, url: '/#git/hava/' + x.ds, tag: 'hava-' + x.ds });
       }
     }
   }
 
   // fotoğraflar: aynı üyenin aynı yere eklediği fotoğraflar 10 dakika toplanıp tek bildirimde gider
   const FP = new Map();
-  function photos(uid, r, n, kind) {
+  function photos(uid, r, n, kind, last) {
     let g = FP.get(uid);
     if (!g) { g = { ft: 0, ig: 0, rs: new Set() }; FP.set(uid, g); g.to = setTimeout(() => { FP.delete(uid); if (!quota(uid, 'foto')) return;
-      const one = g.rs.size === 1 ? yer([...g.rs][0]) : null, lb = one ? one[0] + ' için' : 'birkaç yere', url = one ? one[1] : '/#rotalar';
+      const one = g.rs.size === 1 ? yer([...g.rs][0]) : null, lb = one ? one[0] + ' için' : 'birkaç yere', url = g.last ? '/#git/foto/' + encodeURIComponent(uid) + '/' + encodeURIComponent(g.last) : one ? one[1] : '/#rotalar';
       const what = [g.ft ? (g.ft > 1 ? g.ft + ' fotoğraf' : 'fotoğraf') : '', g.ig ? (g.ig > 1 ? g.ig + ' Instagram paylaşımı' : 'Instagram paylaşımı') : ''].filter(Boolean).join(' ve ');
       broadcast({ cat: 'foto', title: g.ft ? '📷 Yeni fotoğraf' : '📸 Yeni paylaşım', body: `${nameOf(uid)}, ${lb} ${what} ekledi`, url, tag: 'foto-' + uid }, uid); }, +process.env.PUSH_FOTO_MS || 600000); if (g.to.unref) g.to.unref(); }
-    if (g.rs.size < 20) g.rs.add(String(r).slice(0, 64)); g[kind] += n;
+    if (g.rs.size < 20) g.rs.add(String(r).slice(0, 64)); g[kind] += n; if (last) g.last = last;
   }
 
   // veritabanı yazımlarından sonra (api/index.js afterWrite)
@@ -178,12 +178,12 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
     try {
       const pd = prev && prev.data;
       if (c === 'onay' && data && data.ok === true && !(pd && pd.ok === true) && S.users[id]) {
-        once('uy|' + id, { cat: 'uye', title: '🆕 Yeni üye', body: `${nameOf(id)} kulübe katıldı`, url: '/#kulup-uyeler', tag: 'uye-' + id }, id);
+        once('uy|' + id, { cat: 'uye', title: '🆕 Yeni üye', body: `${nameOf(id)} kulübe katıldı`, url: '/#git/uye/' + encodeURIComponent(id), tag: 'uye-' + id }, id);
       }
       if (/^f[a-d]$/.test(c) && u && id === u.id && member(id)) {
         const old = new Set(((pd && Array.isArray(pd.items)) ? pd.items : []).map(x => x && x.id));
-        const by = {}; (Array.isArray(data.items) ? data.items : []).forEach(x => { if (x && x.id && !old.has(x.id) && Math.abs(Date.now() - (+x.t || 0)) < 3600e3) by[x.r] = (by[x.r] || 0) + 1; });
-        for (const [r, n] of Object.entries(by)) photos(id, r, n, 'ft');
+        const by = {}, lastOf = {}; (Array.isArray(data.items) ? data.items : []).forEach(x => { if (x && x.id && !old.has(x.id) && Math.abs(Date.now() - (+x.t || 0)) < 3600e3) { by[x.r] = (by[x.r] || 0) + 1; lastOf[x.r] = String(x.id).slice(0, 64); } });
+        for (const [r, n] of Object.entries(by)) photos(id, r, n, 'ft', lastOf[r]);
       }
       if (c === 'gal' && u && id === u.id && member(id)) {
         const old = new Set(((pd && Array.isArray(pd.items)) ? pd.items : []).map(x => x && x.u));
@@ -194,7 +194,7 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
   // grup turu açıldı
   function groupCreated(uid, g) {
     if (!g || seen('gr|' + g.id) || !quota(uid, 'grup')) return; const when = new Date(g.start).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'long', weekday: 'long', hour: '2-digit', minute: '2-digit' });
-    once('gr|' + g.id, { cat: 'tur', title: '👥 Grup turu', body: `${nameOf(uid)} grup turu açtı: ${g.name} · ${when}`, url: '/#turlar', tag: 'gr-' + g.id }, uid);
+    once('gr|' + g.id, { cat: 'tur', title: '👥 Grup turu', body: `${nameOf(uid)} grup turu açtı: ${g.name} · ${when}`, url: '/#git/grup/' + encodeURIComponent(g.id), tag: 'gr-' + g.id }, uid);
   }
   // Google Maps bağlantısındaki koordinatlar (kısa bağlantılar /api/gmcoz önbelleğinden, S.gmc)
   function linkPts(u0) {
@@ -216,7 +216,7 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
     // Türkiye denetimi sitede (pxDis); sunucu da bağlantıdaki koordinatlara bakar: Türkiye kutusu dışında nokta varsa ya da
     // koordinat okunamıyorsa tur adı ve km yazılmaz (onay bekleyen yurt dışı turun adı duyurulmasın)
     const pts = linkPts(it.u), inBox = pts.length > 0 && pts.every(([la, lo]) => la >= 35.8 && la <= 42.2 && lo >= 25.6 && lo <= 44.9);
-    once('px|' + uid + '|' + it.t, { cat: 'tur', title: '🗺️ Yeni tur', body: inBox ? `${nameOf(uid)} yeni tur ekledi: ${it.ad.slice(0, 60)}${+it.k ? ' · ' + Math.round(+it.k) + ' km' : ''}` : `${nameOf(uid)} Yol Pasaportu'na yeni bir tur ekledi`, url: '/#pasaport', tag: 'px-' + uid + '-' + it.t }, uid);
+    once('px|' + uid + '|' + it.t, { cat: 'tur', title: '🗺️ Yeni tur', body: inBox ? `${nameOf(uid)} yeni tur ekledi: ${it.ad.slice(0, 60)}${+it.k ? ' · ' + Math.round(+it.k) + ' km' : ''}` : `${nameOf(uid)} Yol Pasaportu'na yeni bir tur ekledi`, url: '/#git/tur/' + encodeURIComponent(uid) + '/' + it.t, tag: 'px-' + uid + '-' + it.t }, uid);
     return true;
   }
 
