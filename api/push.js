@@ -128,12 +128,19 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
       SITE = { pz, routes, arch };
     } catch (e) { log.warn('[push] site verisi okunamadı', e.message); }
   }
+  // üye turu fotoğraf anahtarı (px|sahip|t ya da pr|sahip|kimlik): tur var mı, adı ve konumu duyurulabilir mi
+  // (Google Maps turunda koordinatlar Türkiye kutusu dışındaysa ya da okunamıyorsa duyurulmaz: onay bekleyen yurt dışı tur olabilir)
+  function mtour(r) {
+    const m = /^(px|pr)\|([^|]+)\|(.+)$/.exec(String(r || '')); if (!m) return { it: null, ok: true, member: false };
+    const col = S.data[m[1] === 'px' ? 'ppx' : 'rota'], d = col && col[m[2]], L = d && d.data && Array.isArray(d.data.items) ? d.data.items : [];
+    const it = L.find(x => x && (m[1] === 'px' ? String(+x.t || 0) === m[3] : x.id === m[3])) || null;
+    const pts = m[1] === 'px' && it ? linkPts(it.u) : [];
+    const ok = !!it && (m[1] === 'pr' || (pts.length > 0 && pts.every(([la, lo]) => la >= 35.8 && la <= 42.2 && lo >= 25.6 && lo <= 44.9)));
+    return { it, ok, member: true };
+  }
   const yer = r => { r = String(r || ''); const rt = SITE.routes.find(x => x.id === r); if (rt) return [rt.name + ' rotası', '/#rota-' + r]; for (const p of SITE.pz) if (r === (p.v === 'PZ' ? 'pz-' : 'pz2-') + p.date) return [p.name, '/#turlar']; if (r.startsWith('a-')) return [SITE.arch[r.slice(2)] || 'geçmiş bir tur', '/#turlar'];
     const m = /^(px|pr)\|([^|]+)\|(.+)$/.exec(r);
-    if (m) { const d = S.data[m[1] === 'px' ? 'ppx' : 'rota'] && S.data[m[1] === 'px' ? 'ppx' : 'rota'][m[2]], L = d && d.data && Array.isArray(d.data.items) ? d.data.items : [];
-      const it = L.find(x => x && (m[1] === 'px' ? String(+x.t || 0) === m[3] : x.id === m[3]));
-      // Google Maps turunda koordinatlar Türkiye kutusu dışındaysa ya da okunamıyorsa ad yazılmaz (onay bekleyen yurt dışı tur)
-      const pts = m[1] === 'px' && it ? linkPts(it.u) : [], ok = m[1] === 'pr' || (pts.length > 0 && pts.every(([la, lo]) => la >= 35.8 && la <= 42.2 && lo >= 25.6 && lo <= 44.9));
+    if (m) { const { it, ok } = mtour(r);
       return [it && typeof it.ad === 'string' && ok ? '“' + it.ad.slice(0, 50) + '” turu' : 'bir üye turu', m[1] === 'px' ? '/#git/tur/' + encodeURIComponent(m[2]) + '/' + m[3] : '/#pasaport']; }
     return ['bir rota', '/#rotalar']; };
 
@@ -190,11 +197,11 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
       if (/^f[a-d]$/.test(c) && u && id === u.id && member(id)) {
         const old = new Set(((pd && Array.isArray(pd.items)) ? pd.items : []).map(x => x && x.id));
         const by = {}, lastOf = {}; (Array.isArray(data.items) ? data.items : []).forEach(x => { if (x && x.id && !old.has(x.id) && Math.abs(Date.now() - (+x.t || 0)) < 3600e3) { by[x.r] = (by[x.r] || 0) + 1; lastOf[x.r] = String(x.id).slice(0, 64); } });
-        for (const [r, n] of Object.entries(by)) photos(id, r, n, 'ft', lastOf[r]);
+        for (const [r, n] of Object.entries(by)) { const t = mtour(r); if (t.member && !t.ok) continue; photos(id, r, n, 'ft', lastOf[r]); }
       }
       if (c === 'gal' && u && id === u.id && member(id)) {
         const old = new Set(((pd && Array.isArray(pd.items)) ? pd.items : []).map(x => x && x.u));
-        (Array.isArray(data.items) ? data.items : []).forEach(x => { if (x && typeof x.r === 'string' && !old.has(x.u) && Math.abs(Date.now() - (+x.t || 0)) < 3600e3) photos(id, x.r, 1, 'ig'); });
+        (Array.isArray(data.items) ? data.items : []).forEach(x => { if (x && typeof x.r === 'string' && !old.has(x.u) && Math.abs(Date.now() - (+x.t || 0)) < 3600e3) { const t = mtour(x.r); if (t.member && !t.ok) return; photos(id, x.r, 1, 'ig'); } });
       }
     } catch (e) { log.warn('[push] olay hatası', e && e.message); }
   }
