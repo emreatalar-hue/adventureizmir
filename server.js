@@ -24,7 +24,7 @@ const TYPES = {
 const COMPRESSIBLE = /\.(html|js|json|css|svg|txt|xml|webmanifest)$/;
 
 function cacheControl(rel) {
-  if (rel === 'index.html' || LIVE_FILES.has(rel)) return 'no-cache';
+  if (rel === 'index.html' || rel === 'sw.js' || rel === 'manifest.webmanifest' || LIVE_FILES.has(rel)) return 'no-cache';
   if (rel.startsWith('img/')) return 'public, max-age=2592000';            // 30 gün
   if (rel.startsWith('data/')) return 'public, max-age=86400';              // 1 gün
   return 'public, max-age=3600';

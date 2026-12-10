@@ -38,6 +38,9 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
   if (!S.fails) S.fails = {};
   if (!S.secret) { S.secret = crypto.randomBytes(32).toString('hex'); store.save(); }
   const GR = createGrup({ S, save: () => store.save() });
+  // telefona anlık bildirim (PUSH=off ile kapatılır); levelOf aşağıda tanımlı, çağrı anında çözülür
+  const PUSH = process.env.PUSH === 'off' ? null : require('./push').createPush({ S, save: () => store.save(), publicUrl, levelOf: x => levelOf(x),
+    indexFile: path.join(process.env.PUBLIC_DIR || path.join(__dirname, '..', 'public'), 'index.html'), liveFile: path.join(dataDir, 'live.json') });
   const SECRET = process.env.SECRET || S.secret;
   // Kurucu yönetici her zaman emreatalar@gmail.com; ADMIN_EMAILS ile başka adresler eklenebilir.
   const admins = () => ['emreatalar@gmail.com', ...String(process.env.ADMIN_EMAILS || process.env.ADMIN_EMAIL || '').toLowerCase().split(/[,\s]+/)].filter(Boolean);
@@ -316,7 +319,7 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
       const seg = p.split('/').slice(3), id = seg[0], act = seg[1], own = isOwner(u);
       const out = r => { const { code, ...rest } = r; return json(res, code, rest); };
       if (!id && m === 'GET') return json(res, 200, { tours: GR.list(u.id) });
-      if (!id && m === 'POST') { if (limited('gr:' + u.id, 20, 3600e3) || limited('grd:' + u.id, 10, 864e5)) return json(res, 429, { error: 'Çok fazla tur açma denemesi; daha sonra tekrar dene.' }); return out(GR.create(u.id, await readBody(req))); }
+      if (!id && m === 'POST') { if (limited('gr:' + u.id, 20, 3600e3) || limited('grd:' + u.id, 10, 864e5)) return json(res, 429, { error: 'Çok fazla tur açma denemesi; daha sonra tekrar dene.' }); const r = GR.create(u.id, await readBody(req)); if (r.code === 200 && PUSH && r.tour) PUSH.groupCreated(u.id, S.grup[r.tour.id]); return out(r); }
       if (id && !act && m === 'GET') return out(GR.view(u.id, id, own));
       if (id && m === 'POST' && act === 'ot') { if (limited('gj:' + u.id, 60, 3600e3)) return json(res, 429, { error: 'Çok fazla istek.' }); const bb = await readBody(req); return out(GR.setOt(u.id, id, !!bb.on)); }
       if (id && m === 'POST' && (act === 'katil' || act === 'ayril') && limited('gj:' + u.id, 60, 3600e3)) return json(res, 429, { error: 'Çok fazla istek.' });
@@ -325,6 +328,15 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
       if (id && m === 'POST' && act === 'bitir') return out(GR.finish(u.id, id, own));
       if (id && m === 'POST' && act === 'konum') { if (limited('gp:' + u.id, 60, 60000)) return json(res, 429, { error: 'Çok sık konum.' }); return out(GR.pos(u.id, id, await readBody(req))); }
       return json(res, 404, { error: 'bulunamadı' });
+    }
+    // telefona anlık bildirim: abonelik, tercihler, deneme, üye turu olayı (yalnız onaylı üyeler)
+    if (p.startsWith('/api/push/')) {
+      if (!PUSH) return json(res, 404, { error: 'Telefon bildirimleri kapalı.' });
+      if (levelOf(u) < 2) return json(res, u ? 403 : 401, { error: u ? 'Onaylı üyelere açık.' : 'Giriş gerekli.' });
+      const act = p.slice(10);
+      if (act === 'durum' ? m !== 'GET' : m !== 'POST') return json(res, 405, { error: 'yöntem desteklenmiyor' });
+      if (limited('push:' + u.id, act === 'dene' ? 6 : 60, 3600e3)) return json(res, 429, { error: 'Çok fazla istek; biraz sonra tekrar dene.' });
+      const r = PUSH.api(u, act, m === 'POST' ? await readBody(req) : {}); const { code, ...rest } = r; return json(res, code, rest);
     }
     if (p === '/api/profiles' && m === 'POST') {
       const b = await readBody(req); const ids = Array.isArray(b.ids) ? b.ids.slice(0, 500) : [];
@@ -485,6 +497,7 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
         coll(c)[id] = { data, t: now(), by: u.id };
         store.save(); notify(c, id);
         afterWrite(c, id, prev, data, u);
+        if (PUSH) PUSH.afterWrite(c, id, prev, data, u);
         return json(res, 200, { ok: true });
       }
     }

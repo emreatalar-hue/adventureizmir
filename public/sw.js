@@ -1,0 +1,24 @@
+/* Adventure İzmir hizmet çalışanı: yalnız telefon bildirimleri (Web Push). Sayfaları önbelleğe almaz. */
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (x) { d = { body: e.data ? e.data.text() : '' }; }
+  const url = typeof d.url === 'string' ? d.url : '/';
+  e.waitUntil(self.registration.showNotification(d.title || 'Adventure İzmir', {
+    body: d.body || '', tag: d.tag || undefined, renotify: !!d.tag, icon: '/img/x/logo.png', lang: 'tr', data: { url }
+  }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const raw = (e.notification.data && e.notification.data.url) || '/';
+  const target = new URL(raw, self.location.origin);
+  const own = target.origin === self.location.origin;
+  e.waitUntil((async () => {
+    if (own) {
+      const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      for (const c of all) if (new URL(c.url).origin === self.location.origin) { try { await c.focus(); if ('navigate' in c) await c.navigate(target.href); } catch (x) { /* */ } return; }
+    }
+    return self.clients.openWindow(target.href);
+  })());
+});
