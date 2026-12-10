@@ -939,7 +939,7 @@ const FSH=['fa','fb','fc','fd'],FMAX=800000,FOTO={};let FADD=null;
 const fOK=(u,n)=>typeof u==='string'&&u.length<(n||260000)&&/^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/.test(u);
 let FCA=null;function fotoAll(){if(FCA)return FCA.filter(fotoVis);const out=[];FSH.forEach(c=>Object.entries(FOTO[c]||{}).forEach(([uid,d])=>((d&&d.items)||[]).forEach(it=>{if(it&&typeof it.r==='string'&&Array.isArray(it.p)&&it.p.length===2&&typeof it.p[0]==='number'&&typeof it.p[1]==='number'&&isFinite(it.p[0])&&isFinite(it.p[1])&&fOK(it.th,20000)&&fOK(it.img)&&(typeof shown!=='function'||shown(uid)))out.push({...it,uid,sh:c})})));FCA=out;return out.filter(fotoVis)}
 /* üye turlarına eklenen fotoğraflar (px|…, pr|…) turlar gibi yalnız onaylı üyelere; tur silinmişse gösterilmez; onay bekleyen yurt dışı turun fotoğrafları yalnız tur sahibine, ekleyene ve yöneticiye */
-function fotoVis(f){/* bütün fotoğraflar yalnız onaylı üyelere (Emre'nin kararı, 2026-12-11) */if(!(CL.db&&CL.uid&&typeof meOk==='function'&&meOk()))return false;const m=/^(px|pr)\|([^|]+)\|(.+)$/.exec(f.r);if(!m)return true;
+function fotoVis(f){/* bütün fotoğraflar yalnız onaylı üyelere (Emre'nin kararı, 2026-12-11) */if(!(CL.db&&CL.uid&&typeof meOk==='function'&&meOk()))return !!(CL.uid&&f.uid===CL.uid);const m=/^(px|pr)\|([^|]+)\|(.+)$/.exec(f.r);if(!m)return true;
  const d=(m[1]==='px'?CL.ppx:CL.rota)||{},o=d[m[2]],it=o&&Array.isArray(o.items)&&o.items.find(x=>x&&(m[1]==='px'?String(+x.t||0)===m[3]:x.id===m[3]));if(!it)return false;
  if(m[1]==='pr'||CL.owner||m[2]===CL.uid||f.uid===CL.uid)return true;
  /* Türkiye sınırı henüz yüklenmediyse bir kez yükle; gelince fotoğraflar ve bildirimler yenilenir */
