@@ -941,7 +941,10 @@ let FCA=null;function fotoAll(){if(FCA)return FCA.filter(fotoVis);const out=[];F
 /* üye turlarına eklenen fotoğraflar (px|…, pr|…) turlar gibi yalnız onaylı üyelere; tur silinmişse gösterilmez; onay bekleyen yurt dışı turun fotoğrafları yalnız tur sahibine, ekleyene ve yöneticiye */
 function fotoVis(f){const m=/^(px|pr)\|([^|]+)\|(.+)$/.exec(f.r);if(!m)return true;if(!(CL.db&&CL.uid&&typeof meOk==='function'&&meOk()))return false;
  const d=(m[1]==='px'?CL.ppx:CL.rota)||{},o=d[m[2]],it=o&&Array.isArray(o.items)&&o.items.find(x=>x&&(m[1]==='px'?String(+x.t||0)===m[3]:x.id===m[3]));if(!it)return false;
- if(m[1]==='pr'||CL.owner||m[2]===CL.uid||f.uid===CL.uid)return true;return typeof trPoly==='function'&&!!trPoly()&&!pxDis(it,m[2])}
+ if(m[1]==='pr'||CL.owner||m[2]===CL.uid||f.uid===CL.uid)return true;
+ /* Türkiye sınırı henüz yüklenmediyse bir kez yükle; gelince fotoğraflar ve bildirimler yenilenir */
+ if(typeof trPoly!=='function'||!trPoly()){if(!fotoVis.tr&&typeof trLoad==='function'){fotoVis.tr=1;trLoad().then(()=>{FCA=null;try{fotoRefresh()}catch(e){}nbSoon()},()=>{fotoVis.tr=0})}return false}
+ return !pxDis(it,m[2])}
 function fotoList(key){return key?fotoAll().filter(f=>f.r===key):[]}
 function fotoSVG(o,P){if(!o.foto)return '';let h='';fotoList(o.foto.key).forEach(f=>{const [x,y]=P(f.p);h+=`<g class="fotom" data-fot="${esc(f.sh+'|'+f.uid+'|'+f.id)}" transform="translate(${x},${y})" tabindex="0" role="button" aria-label="Rota fotoğrafı${f.c?': '+esc(f.c):''}"><title>${esc(f.c||'Rota fotoğrafı')}</title><circle r="15" fill="#fff" stroke="#d9531c" stroke-width="2.5"/><image href="${f.th}" x="-12.5" y="-12.5" width="25" height="25" preserveAspectRatio="xMidYMid slice" clip-path="url(#fpc)"/></g>`});
  if(FADD&&FADD.o===o&&FADD.pin){const [x,y]=P(FADD.pin);h+=`<g transform="translate(${x},${y})"><circle r="10" fill="#d9531c" fill-opacity=".25"/><circle r="5.5" fill="#d9531c" stroke="#fff" stroke-width="2.5"/></g>`}return h}
@@ -961,7 +964,7 @@ function fotoGal(k){const L=fotoList(k).filter(f=>fOK(f.img));if(!L.length)retur
  c.innerHTML=`<button class="x" aria-label="Kapat">×</button><b>📷 Üye fotoğrafları · ${L.length}</b><div class="fgal">${L.map((f,i)=>`<button type="button" data-fi="${i}"><img alt="" loading="lazy"></button>`).join('')}</div>`;
  c.querySelectorAll('[data-fi]').forEach(bt=>{const f=L[+bt.dataset.fi];const im=bt.querySelector('img');im.src=f.th||f.img;im.alt=f.c||'Rota fotoğrafı';bt.onclick=()=>fotoCard(f.sh,f.uid,f.id,fotoSeqAll(k))});c.querySelector('.x').onclick=()=>c.remove()}
 function fotoStart(el){fotoStop();const o=maps.get(el);if(!o||!o.foto||!o.foto.key)return;FADD={el,o,pin:null};
- let bd=document.getElementById('fbd');if(!bd){bd=document.createElement('div');bd.id='fbd';bd.onclick=fotoStop}(el.closest('#pxfo')||document.body).appendChild(bd);bd.classList.add('on');
+ let bd=document.getElementById('fbd');if(!bd){bd=document.createElement('div');bd.id='fbd';bd.onclick=fotoStop}(el.closest('#pxfo')||document.body).appendChild(bd);bd.inert=false;bd.__pxin=0;bd.classList.add('on');
  el.classList.add('fx');const hn=document.createElement('div');hn.className='fhint';hn.innerHTML='<span>📍 Fotoğrafın çekildiği yere dokun<small>Rotaya en fazla 2,5 km uzaklıkta</small></span><button class="btn sm" type="button">Bitti</button>';hn.querySelector('button').onclick=e=>{e.stopPropagation();fotoStop()};hn.addEventListener('pointerdown',e=>e.stopPropagation());el.appendChild(hn);
  o.view=null;requestAnimationFrame(()=>drawMap(el,o));fotoBar(el,o)}
 function fotoStop(){if(!FADD)return;const {el,o}=FADD;FADD=null;el.classList.remove('fx');el.querySelector('.fhint')?.remove();document.getElementById('fbd')?.classList.remove('on');o.view=null;requestAnimationFrame(()=>drawMap(el,o));fotoBar(el,o)}
@@ -1502,7 +1505,7 @@ const CL={db:null,user:null,uid:null,canW:null,admin:false,owner:false,pub:{},pp
   db.collection('reg').onSnapshot(s=>{CL.reg={};s.docs.forEach(d=>{const x=d.data();if(x&&typeof x==='object')CL.reg[d.id]=x});if(!s.metadata.fromCache){CL.ready=true;clearTimeout(tm);CL.err='';CL.regNo=false}regRefresh();acctRefresh()},e=>{CL.regNo=true;CL.ready=true;clearTimeout(tm);regRefresh()});
   db.collection('gal').onSnapshot(s=>{CL.galOK=true;CL.gal={};s.docs.forEach(d=>CL.gal[d.id]=d.data());galRefresh();acctRefresh()},()=>{});
   db.collection('yor').onSnapshot(s=>{CL.yorOK=true;CL.yor={};s.docs.forEach(d=>CL.yor[d.id]=d.data());yorRefresh();acctRefresh()},()=>{});
-  db.collection('ppx').onSnapshot(s=>{CL.ppxOK=true;CL.ppx={};s.docs.forEach(d=>CL.ppx[d.id]=d.data());ppxRender();acctRefresh();lbRe()},()=>{CL.ppxOK=true;CL.ppx={};ppxRender()});
+  db.collection('ppx').onSnapshot(s=>{CL.ppxOK=true;CL.ppx={};s.docs.forEach(d=>CL.ppx[d.id]=d.data());ppxRender();acctRefresh();lbRe();nbSoon()},()=>{CL.ppxOK=true;CL.ppx={};ppxRender()});
   db.collection('rota').onSnapshot(s=>{CL.rotaOK=true;CL.rota={};s.docs.forEach(d=>CL.rota[d.id]=d.data());rotaRefresh();acctRefresh();ppxRender()},()=>{});
   FSH.forEach(c=>db.collection(c).onSnapshot(s=>{FLD.add(c);FCA=null;FOTO[c]={};s.docs.forEach(d=>{const x=d.data();if(x&&JSON.stringify(x).length<=900000)FOTO[c][d.id]=x});fotoRefresh();acctRefresh()},()=>{}));
   CL.onayli=new Set();CL.pub={};
@@ -2573,7 +2576,7 @@ function pxFotoOpen(fk,btn){const cell=btn.closest('.ppxi'),m=cell&&cell.querySe
   /* Escape sırası: önce fotoğraf kartı, sonra ekleme modu, en son katman */
   document.addEventListener('keydown',e=>{if(e.key!=='Escape'||ov.hidden)return;if(document.getElementById('mcard')||FADD)return;pxFotoClose()},true)}
  ov.querySelector('b').textContent='📷 '+(d.fn||'Üye turu');ov.hidden=false;document.body.classList.add('pxfo-on');ov.__fk=fk;
- [...document.body.children].forEach(c=>{if(c!==ov&&c.id!=='toast'&&c.id!=='mcard'&&!c.inert){c.inert=true;c.__pxin=1}});const el=ov.querySelector('.pxfm');const s=d.stops.filter(okPt).map(p=>[+p[0],+p[1]]);
+ [...document.body.children].forEach(c=>{if(c!==ov&&c.id!=='toast'&&c.id!=='mcard'&&c.id!=='fbd'&&!c.inert){c.inert=true;c.__pxin=1}});const el=ov.querySelector('.pxfm');const s=d.stops.filter(okPt).map(p=>[+p[0],+p[1]]);
  el.__fret=fk;const draw=()=>setMap(el,{foto:{key:fk,geo:d.g,name:d.fn},style:'g',fit:d.g,pad:.1,lines:[{pts:d.g,c:'#4285f4',w:4,casing:'#1a56b8'}],markers:[s.length?{p:s[0],t:'start'}:null,s.length>1?{p:s[s.length-1],t:'pin',k:'B'}:null].filter(Boolean)});draw();enablePanZoom(el);ov.querySelector('.x').focus();
  /* yol çizgisi henüz gelmediyse gelince haritayı yeniden çiz (fotoğraf yerleşimi ve km bu çizgiye göre) */
  if(!d.road&&!d.plan)osrmGeo(s).then(g=>{if(g&&g.length>1&&!ov.hidden&&ov.__fk===fk&&!FADD){d.g=g;d.road=true;draw()}})}
