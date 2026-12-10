@@ -28,6 +28,9 @@ const heap = /--max-old-space-size=(\d+)/.exec(df);
 if (!heap) fail('Dockerfile NODE_OPTIONS --max-old-space-size içermiyor');
 else if (+heap[1] > LIMIT_MB * 0.7) fail(`Node yığını (${heap[1]} MB) ${LIMIT_MB} MB sınırına çok yakın`);
 else ok(`Dockerfile: Node yığını ${heap[1]} MB (konteyner sınırı ${LIMIT_MB} MB)`);
+const umax = /UYELIK_MAX_MB=(\d+)/.exec(df);
+// açılışta veri dosyası bütünüyle okunur: yığının yaklaşık beşte biri güvenli üst sınır
+if (!umax) fail('Dockerfile UYELIK_MAX_MB içermiyor'); else if (heap && +umax[1] > +heap[1] / 5) fail(`UYELIK_MAX_MB (${umax[1]}) yığına (${heap[1]} MB) göre çok büyük`);
 if (/RUN\s+npm\s+(i|install|ci)\b/.test(df)) fail('Dockerfile npm install içeriyor; proje bağımlılıksız olmalı');
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 if (pkg.dependencies && Object.keys(pkg.dependencies).length) fail('package.json bağımlılık içeriyor: ' + Object.keys(pkg.dependencies).join(', '));
@@ -49,6 +52,8 @@ if (!process.argv.includes('--testsiz')) {
   const p = spawn(process.execPath, [`--max-old-space-size=${heap ? heap[1] : HEAP_MB}`, 'server.js'], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
   let errOut = ''; p.stderr.on('data', d => { errOut += d; });
   const base = 'http://127.0.0.1:' + port, wait = ms => new Promise(r => setTimeout(r, ms));
+  const realFetch = global.fetch; global.fetch = (u, o = {}) => realFetch(u, { ...o, signal: AbortSignal.timeout(15000) });
+  const closed = new Promise(r => p.on('exit', r));
   try {
     let up = false; for (let i = 0; i < 50 && !up; i++) { await wait(200); try { up = (await fetch(base + '/healthz')).ok; } catch (e) { /* açılıyor */ } }
     if (!up) throw new Error('sunucu açılmadı: ' + errOut.slice(0, 500));
@@ -68,7 +73,27 @@ if (!process.argv.includes('--testsiz')) {
     else ok(`sunucu açıldı, adresler yanıt veriyor, bellek ${h.bellekMB} MB (sınır ${LIMIT_MB} MB)`);
     if (/Error|hata/i.test(errOut)) fail('sunucu hata yazdı: ' + errOut.slice(0, 400));
   } catch (e) { fail(e.message); }
-  finally { p.kill(); fs.rmSync(dir, { recursive: true, force: true }); }
+  finally { p.kill(); await Promise.race([closed, wait(5000)]); fs.rmSync(dir, { recursive: true, force: true }); }
+  // büyük veriyle açılış ve yazım: 1024 MB sınırının altında kalmalı
+  if (!process.argv.includes('--hizli')) await bigData(heap ? +heap[1] : HEAP_MB, umax ? +umax[1] : 100);
   console.log(bad ? `\n${bad} sorun var: dağıtmadan önce düzelt.` : '\nDağıtıma hazır.');
   process.exitCode = bad ? 1 : 0;
 })();
+
+async function bigData(heapMB, maxMB) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'advbuyuk-'));
+  try {
+    const target = Math.round(maxMB * 0.95) * 1048576;
+    const img = 'data:image/jpeg;base64,' + Buffer.alloc(600000, 7).toString('base64');
+    const parts = ['{"v":1,"users":{},"emails":{},"sessions":{},"codes":{},"data":{"fa":{'];
+    let n = 0, len = parts[0].length;
+    while (len < target) { const p = (n ? ',' : '') + JSON.stringify('u' + n) + ':' + JSON.stringify({ data: { items: [{ id: 'f' + n, r: 'b01', c: 'Şöğüç açıklama', img, t: 1 }] }, t: 1 }); parts.push(p); len += p.length; n++; }
+    parts.push('}}}'); fs.writeFileSync(path.join(dir, 'uyelik.json'), parts.join(''));
+    const code = `const {createStore}=require(${JSON.stringify(path.join(ROOT, 'api/store.js'))});const st=createStore(${JSON.stringify(dir)});for(let i=0;i<3;i++){st.S.users['x'+i]={name:'Ali'};st.save();st.flushNow()}console.log(Math.round(+require('fs').readFileSync('/proc/self/status','utf8').match(/VmHWM:\\s+(\\d+)/)[1]/1024))`;
+    const r = spawnSync(process.execPath, [`--max-old-space-size=${heapMB}`, '-e', code], { encoding: 'utf8', timeout: 120000 });
+    const hwm = +String(r.stdout).trim();
+    if (r.status !== 0 || !hwm) fail(`${maxMB} MB veriyle açılış/yazım başarısız: ${String(r.stderr).slice(0, 300)}`);
+    else if (hwm > LIMIT_MB * 0.75) fail(`${maxMB} MB veriyle en yüksek bellek ${hwm} MB: 1024 MB sınırına çok yakın`);
+    else ok(`${Math.round(len / 1048576)} MB üyelik verisiyle açılış ve yazım: en yüksek bellek ${hwm} MB`);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}

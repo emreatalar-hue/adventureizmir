@@ -1,8 +1,8 @@
 # Adventure İzmir – Easypanel için tek konteyner (bağımlılık yok)
 FROM node:22-alpine
 # Bellek: konteyner Easypanel'de 1024 MB ile sınırlıdır. Node yığını 640 MB'ta tutulur (kalan pay tamponlar,
-# sıkıştırma ve güncelleyici için); üyelik verisi 150 MB'ı geçerse yeni yazımlar reddedilir (sunucu çökmesin).
-ENV NODE_ENV=production PORT=3000 DATA_DIR=/app/var TZ=Europe/Istanbul NODE_OPTIONS=--max-old-space-size=640 UYELIK_MAX_MB=150
+# sıkıştırma ve güncelleyici için); üyelik verisi 100 MB'ı geçerse yeni yazımlar reddedilir (sunucu çökmesin).
+ENV NODE_ENV=production PORT=3000 DATA_DIR=/app/var TZ=Europe/Istanbul NODE_OPTIONS=--max-old-space-size=640 UYELIK_MAX_MB=100
 RUN apk add --no-cache tzdata
 WORKDIR /app
 COPY package.json server.js ./

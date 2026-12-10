@@ -4,6 +4,26 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+// S'yi JSON.stringify(S) ile aynı metin olarak dosyaya yazar; data koleksiyonları belge belge dizgiye çevrilir
+function writeJson(fd, S) {
+  let buf = [], len = 0, total = 0;
+  const out = () => { if (!buf.length) return; const b = Buffer.from(buf.join(''), 'utf8'); fs.writeSync(fd, b); total += b.length; buf = []; len = 0; };
+  const w = s => { buf.push(s); len += s.length; if (len > 1 << 20) out(); };
+  const ents = o => Object.keys(o).filter(k => o[k] !== undefined && typeof o[k] !== 'function');
+  w('{'); ents(S).forEach((k, i) => {
+    w((i ? ',' : '') + JSON.stringify(k) + ':');
+    const v = S[k];
+    if (k === 'data' && v && typeof v === 'object' && !Array.isArray(v)) {
+      w('{'); ents(v).forEach((c, j) => {
+        const C = v[c]; w((j ? ',' : '') + JSON.stringify(c) + ':');
+        if (C && typeof C === 'object' && !Array.isArray(C)) { w('{'); ents(C).forEach((id, m) => w((m ? ',' : '') + JSON.stringify(id) + ':' + JSON.stringify(C[id]))); w('}'); }
+        else w(JSON.stringify(C));
+      }); w('}');
+    } else w(JSON.stringify(v));
+  }); w('}'); out();
+  return total;
+}
+
 function createStore(dir) {
   const file = path.join(dir, 'uyelik.json');
   let S = { v: 1, users: {}, emails: {}, sessions: {}, codes: {}, data: {} };
@@ -17,14 +37,16 @@ function createStore(dir) {
     }
   }
   let timer = null, lastError = null, size = 0;
-  const MAX_TOTAL = +process.env.UYELIK_MAX_MB > 0 ? +process.env.UYELIK_MAX_MB * 1048576 : 150 * 1048576;   // 1024 MB'lık konteyner için güvenli üst sınır
+  try { size = fs.statSync(file).size; } catch (e) { /* henüz yok */ }
+  // 1024 MB'lık konteyner için güvenli üst sınır: açılışta dosyanın tamamı okunur (JSON.parse), bu yüzden 100 MB
+  const MAX_TOTAL = +process.env.UYELIK_MAX_MB > 0 ? +process.env.UYELIK_MAX_MB * 1048576 : 100 * 1048576;
   function flush() {
     timer = null;
     try {
       fs.mkdirSync(dir, { recursive: true });
       const tmp = file + '.tmp-' + process.pid;
-      const text = JSON.stringify(S); size = Buffer.byteLength(text);
-      const fd = fs.openSync(tmp, 'w'); try { fs.writeSync(fd, text); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+      // parça parça yazılır: bütün veri tek dizgiye çevrilmez, bellekte en çok bir belge kadar yer tutar
+      const fd = fs.openSync(tmp, 'w'); try { size = writeJson(fd, S); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
       try { fs.copyFileSync(file, file + '.bak'); } catch (e) { /* ilk yazım */ }
       fs.renameSync(tmp, file);
       // günlük yedek (son 14 gün)
@@ -41,8 +63,9 @@ function createStore(dir) {
     save() { if (!timer) timer = setTimeout(flush, 300); },
     flushNow() { if (timer) { clearTimeout(timer); flush(); } },
     get lastError() { return lastError; },
-    tooBig() { return size > MAX_TOTAL; }
+    tooBig() { return size > MAX_TOTAL; },
+    get sizeMB() { return Math.round(size / 104857.6) / 10; }
   };
 }
 
-module.exports = { createStore };
+module.exports = { createStore, writeJson };

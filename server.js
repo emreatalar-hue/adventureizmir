@@ -80,7 +80,7 @@ async function handle(req, res) {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     const se = API && API.store.lastError;
     const mem = process.memoryUsage();
-    return res.end(JSON.stringify({ ok: !se, guncelleme: live, bellekMB: Math.round(mem.rss / 1048576), ...(se ? { uyelikHata: se } : {}) }));
+    return res.end(JSON.stringify({ ok: !se, guncelleme: live, bellekMB: Math.round(mem.rss / 1048576), ...(API ? { uyelikMB: API.store.sizeMB } : {}), ...(se ? { uyelikHata: se } : {}) }));
   }
   if (p.startsWith('/api/')) { if (API) return API.handle(req, res, p); res.writeHead(404); return res.end(); }
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }); return res.end(); }
