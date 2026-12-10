@@ -1616,7 +1616,7 @@ async function pwRender(open){const el=$('#acPw');if(!el||!window.advAuth)return
   :open==='del'?`<form class="pwf" id="pwF" data-m="del" novalidate onsubmit="return false"><input type="email" autocomplete="username" value="${esc(me.email||'')}" hidden>${cur}<div><button class="btn sm pri" type="submit">Şifreyi kaldır</button> <button class="btn sm" type="button" data-pwcancel>Vazgeç</button></div><p class="note" id="pwM" role="status" style="margin:0;grid-column:1/-1">Kaldırınca yalnızca e-postana gelen kodla girersin; diğer cihazlardaki oturumların kapanır.</p></form>`:'');
  el.querySelectorAll('#pwF input[id]').forEach(i=>{if(PWV[i.id]!=null)i.value=PWV[i.id]});if(open&&user)($('#pwC')||$('#pwN')||el.querySelector('#pwF button,#acPw .linkb')).focus()}
 document.addEventListener('click',async e=>{const o=e.target.closest('[data-pwopen]');if(o){pwRender(o.dataset.pwopen);return}if(e.target.closest('[data-pwcancel]')){pwRender(false);return}
- if(e.target.closest('[data-outall]')){if(!confirm('Bütün cihazlardaki oturumların kapatılsın mı? Bu cihazdan da çıkış yapılır.'))return;try{await advAuth.logoutAll()}catch(x){}location.hash='hesap';location.reload()}});
+ if(e.target.closest('[data-outall]')){if(!confirm('Bütün cihazlardaki oturumların kapatılsın mı? Bu cihazdan da çıkış yapılır.'))return;await pshDrop();try{await advAuth.logoutAll()}catch(x){}location.hash='hesap';location.reload()}});
 document.addEventListener('submit',async e=>{if(e.target.id!=='pwF')return;e.preventDefault();const M=$('#pwM'),C=$('#pwC'),cur=C?C.value:undefined;
  if(C&&!cur){M.textContent='Mevcut şifreni yaz.';C.focus();return}
  if(e.target.dataset.m==='del'){try{await advAuth.setPassword(null,cur);PWHAS=false;PWV={};pwRender(false);toast('Şifre kaldırıldı; diğer cihazlardaki oturumların kapatıldı.')}catch(x){M.textContent=x.message}return}
@@ -1647,7 +1647,7 @@ document.addEventListener('submit',async e=>{if(e.target.id!=='lgF'||!window.adv
  catch(x){M.textContent=x.message}finally{G.disabled=false}});
 document.addEventListener('click',async e=>{if(!window.advAuth)return;
  if(e.target.id==='lgRe'){lgDrop();const E=$('#lgE');E.readOnly=false;$('#lgS2').hidden=true;$('#lgGo').textContent='Kod gönder';e.target.hidden=true;$('#lgM').textContent='';E.focus();return}
- if(e.target.closest('[data-cikis]')){try{await advAuth.logout()}catch(x){}location.hash='anasayfa';location.reload();return}
+ if(e.target.closest('[data-cikis]')){await pshDrop();try{await advAuth.logout()}catch(x){}location.hash='anasayfa';location.reload();return}
  if(e.target.closest('[data-adim]')){const cur=e.target.closest('[data-adim]').dataset.adim||'';const n=prompt('Diğer üyelerin göreceği adın:',cur);if(n==null)return;try{await advAuth.rename(n.trim());toast('Adın güncellendi.');setTimeout(()=>location.reload(),600)}catch(x){toast(x.message)}}});
 const BUL={yer:'288 Pub & Kitchen',adr:'Mansuroğlu Mah., 288/10. Sk. 1A, Bayraklı',id:'ChIJYyibiUpjuRQRs0yTdUzBk1U',lat:38.4525,lon:27.1826,base:'2026-12-03'};
 function bulNext(){const t=new Date(new Date().toLocaleDateString('sv',{timeZone:'Europe/Istanbul'})+'T12:00:00'),b=new Date(BUL.base+'T12:00:00');let d=Math.round((t-b)/864e5);const k=d<=0?0:Math.ceil(d/14)*14;const n=new Date(b);n.setDate(b.getDate()+k);return {date:n,today:Math.round((n-t)/864e5)===0,txt:n.toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'})}}
@@ -1800,8 +1800,13 @@ const pshApp=()=>matchMedia('(display-mode: standalone)').matches||navigator.sta
 async function pshApi(m,u,b){const r=await fetch(u,{method:m,headers:{'Content-Type':'application/json','X-Adv':'1'},credentials:'same-origin',cache:'no-store',body:b===undefined?undefined:JSON.stringify(b)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j}
 const pshKey=k=>{const s=atob(k.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((k.length+3)%4));return Uint8Array.from(s,c=>c.charCodeAt(0))};
 async function pshReg(){return pshOk()?await navigator.serviceWorker.getRegistration('/'):null}
-async function pshLoad(force){if(!SRV||!meOk()||(PSH.ld&&!force&&Date.now()-PSH.ld<60000))return;PSH.ld=Date.now();
- try{PSH.st=await pshApi('GET','/api/push/durum');const reg=await pshReg(),s=reg&&await reg.pushManager.getSubscription();PSH.sub=s?s.toJSON():null;
+const pshSame=(s,key)=>{const o=s&&s.options&&s.options.applicationServerKey;if(!o)return true;const a=new Uint8Array(o);return a.length===key.length&&a.every((v,i)=>v===key[i])};
+async function pshDrop(){try{const reg=await pshReg(),s=reg&&await reg.pushManager.getSubscription();if(s){await pshApi('POST','/api/push/sil',{endpoint:s.endpoint}).catch(()=>{});await s.unsubscribe()}}catch(e){}PSH.sub=null}
+async function pshLoad(force){if(!SRV||!meOk())return;if(PSH.uid!==CL.uid){Object.assign(PSH,{uid:CL.uid,st:null,sub:null,sync:0,ld:0,msg:''})}if(PSH.ld&&!force&&Date.now()-PSH.ld<60000)return;PSH.ld=Date.now();
+ try{PSH.st=await pshApi('GET','/api/push/durum');const reg=await pshReg();let s=reg&&await reg.pushManager.getSubscription();
+  /* sunucu anahtarı değiştiyse eski abonelik çalışmaz: izin varsa sessizce yenilenir */
+  if(s&&!pshSame(s,pshKey(PSH.st.key))){const old=s.endpoint;await s.unsubscribe();s=null;if(Notification.permission==='granted'){try{s=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pshKey(PSH.st.key)});await pshApi('POST','/api/push/abone',{sub:s.toJSON(),eski:old});PSH.sync=1}catch(x){s=null}}}
+  PSH.sub=s?s.toJSON():null;
   if(s&&!PSH.sync){PSH.sync=1;pshApi('POST','/api/push/abone',{sub:PSH.sub}).catch(()=>{})}}catch(e){}pshPaint()}
 function pshHTML(){
  if(!SRV)return '<p class="note">Telefon bildirimleri <a href="https://adventureizmir.com/#anasayfa" target="_blank" rel="noopener">adventureizmir.com</a>\'da çalışır.</p>';
@@ -1820,7 +1825,7 @@ async function pshOn(){PSH.busy=1;PSH.msg='';pshPaint();
   if(!PSH.st)PSH.st=await pshApi('GET','/api/push/durum');
   const reg=await navigator.serviceWorker.register('/sw.js',{scope:'/'});await navigator.serviceWorker.ready;const key=pshKey(PSH.st.key);
   let s=await reg.pushManager.getSubscription();
-  if(s&&s.options&&s.options.applicationServerKey){const a=new Uint8Array(s.options.applicationServerKey);if(a.length!==key.length||a.some((v,i)=>v!==key[i])){await s.unsubscribe();s=null}}
+  if(s&&!pshSame(s,key)){await s.unsubscribe();s=null}
   if(!s)s=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
   PSH.sub=s.toJSON();const j=await pshApi('POST','/api/push/abone',{sub:PSH.sub});PSH.st.n=j.n;PSH.sync=1;PSH.msg='Telefon bildirimleri bu cihazda açıldı. Denemek için "Deneme gönder"e bas.'}
  catch(e){PSH.msg='Açılamadı: '+(e&&e.message||'bilinmeyen hata')}PSH.busy=0;pshPaint()}
@@ -1828,8 +1833,8 @@ async function pshOff(){PSH.busy=1;PSH.msg='';pshPaint();try{const reg=await psh
 async function pshTest(){PSH.busy=1;pshPaint();try{await pshApi('POST','/api/push/dene',{endpoint:PSH.sub&&PSH.sub.endpoint});PSH.msg='Deneme bildirimi gönderildi; birkaç saniye içinde gelmeli.'}catch(e){PSH.msg='Gönderilemedi: '+e.message}PSH.busy=0;pshPaint()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-psh]');if(b){const a=b.dataset.psh;if(a==='on')pshOn();else if(a==='off')pshOff();else if(a==='dene')pshTest();return}
  if(e.target.closest('[data-nbpsh]')){e.preventDefault();e.stopPropagation();PSH.open=true;nbOpen();pshLoad(true);const d=$('#nbPushD');if(d)setTimeout(()=>d.scrollIntoView({block:'nearest'}),50)}},true);
-document.addEventListener('change',async e=>{const c=e.target.closest('input[data-pshc]');if(!c||!PSH.st)return;const pr={...PSH.st.pr,[c.dataset.pshc]:c.checked?1:0};c.disabled=true;
- try{const j=await pshApi('POST','/api/push/tercih',{pr});PSH.st.pr=j.pr;PSH.msg='Seçimin kaydedildi.'}catch(x){c.checked=!c.checked;PSH.msg='Kaydedilemedi: '+x.message}c.disabled=false;pshPaint()});
+document.addEventListener('change',async e=>{const c=e.target.closest('input[data-pshc]');if(!c||!PSH.st)return;const all=[...document.querySelectorAll('input[data-pshc]')],pr={};all.forEach(x=>{pr[x.dataset.pshc]=x.checked?1:0;x.disabled=true});
+ try{const j=await pshApi('POST','/api/push/tercih',{pr});PSH.st.pr=j.pr;PSH.msg='Seçimin kaydedildi.'}catch(x){PSH.msg='Kaydedilemedi: '+x.message}pshPaint()});
 function nbClose(){const p=$('#nbPanel'),b=$('#nbBtn');if(!p||p.hidden)return;p.hidden=true;NBOP=new Set();if(b)b.setAttribute('aria-expanded','false');nbPaint()}
 document.addEventListener('click',e=>{const t=e.target;
  if(t.closest('#nbBtn')){const p=$('#nbPanel');if(p.hidden)nbOpen();else nbClose();return}

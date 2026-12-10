@@ -10,7 +10,7 @@ const CATS = ['uye', 'tur', 'foto', 'kgm', 'hava'];
 const b64u = b => Buffer.from(b).toString('base64url');
 const unb64u = s => Buffer.from(String(s || ''), 'base64url');
 // yalnız bilinen tarayıcı bildirim servislerine gönderilir (sunucu başka adreslere istek atmasın)
-const PUSH_HOST = /(^|\.)(googleapis\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)$/;
+const PUSH_HOST = /^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com)$/;
 
 // ---------- İzmir uyarıları (index.html'deki nbIn / nbIzKgm / nbWxDays ile aynı; test ikisini karşılaştırır) ----------
 function nbIn(x,y){const P=[[26.8,39.17],[27.0,39.28],[27.15,39.4],[27.5,39.22],[27.5,38.95],[27.25,38.75],[27.35,38.55],[27.5,38.42],[27.75,38.4],[28.0,38.42],[28.2,38.44],[28.45,38.3],[28.4,38.05],[28,38.02],[27.6,37.98],[27.35,37.88],[27,37.95],[26.6,38.05],[26.2,38.25],[26.25,38.75],[26.6,38.85],[26.75,39.1]];let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const [a,b]=P[i],[p,q]=P[j];if((b>y)!==(q>y)&&x<(p-a)*(y-b)/(q-b)+a)c=!c}return c}
@@ -67,19 +67,20 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
     const sig = crypto.sign('sha256', Buffer.from(data), { key: vKey, dsaEncoding: 'ieee-p1363' });
     const h = `vapid t=${data}.${b64u(sig)}, k=${V.pub}`; jwtC.set(aud, { h, exp }); return h;
   }
-  const okSub = s => { try { const u = new URL(s.endpoint); return u.protocol === 'https:' && PUSH_HOST.test(u.hostname) && s.keys && unb64u(s.keys.p256dh).length === 65 && unb64u(s.keys.auth).length >= 16; } catch (e) { return false; } };
+  const okSub = s => { try { const u = new URL(s.endpoint); return u.protocol === 'https:' && u.port === '' && !u.username && !u.password && PUSH_HOST.test(u.hostname) && s.keys && unb64u(s.keys.p256dh).length === 65 && unb64u(s.keys.auth).length >= 16; } catch (e) { return false; } };
 
   let sending = 0; const queue = [];
   async function sendOne(uid, sub, msg) {
     const u = new URL(sub.endpoint);
     try {
-      const r = await fetch(sub.endpoint, { method: 'POST', signal: AbortSignal.timeout(15000), body: encrypt(JSON.stringify(msg), sub),
+      const r = await fetch(sub.endpoint, { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(15000), body: encrypt(JSON.stringify(msg), sub),
         headers: { Authorization: vapidAuth(u.origin), TTL: '86400', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', Urgency: msg.u || 'normal' } });
-      if (r.status === 404 || r.status === 410 || r.status === 403) { const x = S.push[uid]; if (x) { x.subs = x.subs.filter(s => s.endpoint !== sub.endpoint); save(); } }
-      else if (!r.ok) log.warn('[push] gönderilemedi', u.hostname, r.status);
+      if (r.status === 404 || r.status === 410) { const x = S.push[uid]; if (x) { x.subs = x.subs.filter(s => s.endpoint !== sub.endpoint); save(); } }
+      else if (!r.ok) log.warn('[push] gönderilemedi', u.hostname, r.status, r.status === 403 ? '(VAPID anahtarı ya da imza reddedildi)' : '');
       return r.status;
     } catch (e) { log.warn('[push] hata', u.hostname, e && e.message); return 0; }
   }
+  function enq(j) { if (queue.length < 5000) queue.push(j); }
   function pump() { while (sending < 4 && queue.length) { const j = queue.shift(); sending++; sendOne(...j).finally(() => { sending--; pump(); }); } }
   const member = uid => !!(S.users[uid] && levelOf({ id: uid, ...S.users[uid] }) >= 2);
   const quiet = () => { if (process.env.PUSH_QUIET === 'off') return false; const hm = istHM(); return hm >= '22:30' || hm < '07:00'; };
@@ -91,7 +92,7 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
     for (const [uid, x] of Object.entries(S.push)) {
       if (uid === except || !x || !Array.isArray(x.subs) || !x.subs.length || !member(uid)) continue;
       if (x.pr && x.pr[msg.cat] === 0) continue;
-      for (const s of x.subs) { queue.push([uid, s, { title: msg.title, body: msg.body, url: msg.url || '/', tag: msg.tag || msg.cat }]); n++; }
+      for (const s of x.subs) { enq([uid, s, { title: msg.title, body: msg.body, url: msg.url || '/', tag: msg.tag || msg.cat }]); n++; }
     }
     pump(); return n;
   }
@@ -102,9 +103,13 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
     const by = {}; Q.forEach(j => (by[j.msg.cat] = by[j.msg.cat] || []).push(j));
     for (const L of Object.values(by)) {
       if (L.length <= 3) L.forEach(j => broadcast({ ...j.msg, now: 1 }, j.except));
-      else broadcast({ ...L[L.length - 1].msg, body: L[L.length - 1].msg.body + ` (gece ${L.length} bildirim daha birikti; ayrıntılar sitede)`, now: 1 });
+      else { const ex = new Set(L.map(j => j.except)); broadcast({ ...L[L.length - 1].msg, body: L[L.length - 1].msg.body + ` (gece ${L.length - 1} bildirim daha birikti; ayrıntılar sitede)`, now: 1 }, ex.size === 1 ? L[0].except : undefined); }
     }
   }
+  // olayı yapan üye başına günlük üst sınır (istenmeyen bildirim seline karşı)
+  if (!S.pushLim) S.pushLim = {};
+  const QUOTA = { tur: 3, foto: 5 };
+  function quota(uid, cat) { const k = cat + '|' + uid, d = istDay(); let c = S.pushLim[k]; if (!c || c.d !== d) c = S.pushLim[k] = { d, n: 0 }; if (c.n >= (QUOTA[cat] || 1e9)) return false; c.n++; save(); return true; }
   const seen = k => Object.hasOwn(S.pushSeen, k);
   const mark = k => { S.pushSeen[k] = Date.now(); save(); };
   const once = (k, msg, except) => { if (seen(k)) return 0; mark(k); return broadcast(msg, except); };
@@ -128,9 +133,9 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
   // yeni kulüp turu ve yeni rota önerisi: ilk açılışta yalnız taban kaydı alınır, sonraki sürümlerde yeniler duyurulur
   function checkSite() {
     readSite(); const base = !S.pushSiteBase; const today = istDay();
-    for (const p of SITE.pz) { const k = 'pz|' + p.id + '|' + p.date; if (base || p.date < today) { if (!seen(k)) S.pushSeen[k] = Date.now(); continue; } once(k, { cat: 'tur', title: '🏍️ Kulüp turu', body: `${p.name} · ${p.txt}`, url: '/#turlar', tag: 'pz-' + p.id }); }
-    for (const r of SITE.routes) { const k = 'rt|' + r.id; if (base) { S.pushSeen[k] = Date.now(); continue; } once(k, { cat: 'tur', title: '🧭 Yeni rota önerisi', body: r.name + (r.km ? ` · ${r.km} km` : ''), url: '/#rota-' + r.id, tag: 'rt-' + r.id }); }
-    if (base) { S.pushSiteBase = Date.now(); save(); }
+    for (const p of SITE.pz) { const k = 'pz|' + p.id + '|' + p.date; if (base || p.date < today || seen(k)) { S.pushSeen[k] = Date.now(); continue; } once(k, { cat: 'tur', title: '🏍️ Kulüp turu', body: `${p.name} · ${p.txt}`, url: '/#turlar', tag: 'pz-' + p.id }); }
+    for (const r of SITE.routes) { const k = 'rt|' + r.id; if (base || seen(k)) { S.pushSeen[k] = Date.now(); continue; } once(k, { cat: 'tur', title: '🧭 Yeni rota önerisi', body: r.name + (r.km ? ` · ${r.km} km` : ''), url: '/#rota-' + r.id, tag: 'rt-' + r.id }); }
+    S.pushSiteBase = S.pushSiteBase || Date.now(); save();
   }
 
   // KGM (İzmir) ve İzmir hava uyarıları: live.json değiştikçe
@@ -143,15 +148,15 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
     if (Array.isArray(L.kgm)) {
       const recs = L.kgm.filter(nbIzKgm), lastT = Math.max(0, ...L.kgm.map(k => Date.parse(k && k[8]) || 0));
       const base = !S.pushKgmBase;
-      if (now - lastT < 48 * 3600e3) for (const k of recs.slice(0, 10)) { const key = 'kgm|' + k[0] + '|' + k[7]; if (base) { S.pushSeen[key] = now; continue; } once(key, { cat: 'kgm', title: '⚠️ KGM uyarısı · İzmir', body: `${String(k[0] || '').trim()}: ${k[1]}${k[6] ? ' – ' + String(k[6]).trim().slice(0, 120) : ''}`, url: 'https://yol.kgm.gov.tr/kapaliyollar', tag: 'kgm' }); }
-      if (base) { S.pushKgmBase = now; save(); }
+      if (now - lastT < 48 * 3600e3) for (const k of recs.slice(0, 10)) { const key = 'kgm|' + k[0] + '|' + k[7]; if (base || seen(key)) { S.pushSeen[key] = now; continue; } once(key, { cat: 'kgm', title: '⚠️ KGM uyarısı · İzmir', body: `${String(k[0] || '').trim()}: ${k[1]}${k[6] ? ' – ' + String(k[6]).trim().slice(0, 120) : ''}`, url: 'https://yol.kgm.gov.tr/kapaliyollar', tag: 'kgm' }); }
+      if (base && now - lastT < 48 * 3600e3) S.pushKgmBase = now; save();
     }
     const age = L.d0 ? (Date.parse(today) - Date.parse(L.d0)) / 864e5 : 99;
     if (Array.isArray(L.tw) && age <= 2) {
       // telefona yalnız bugün, yarın ve tur günü (en çok 3 gün önceden) gönderilir
       for (const x of nbWxDays(L.tw[34], L.d0, today, SITE.pz.map(p => p.date))) {
         if (!(x.rel <= 1 || (x.tour && x.rel <= 3))) continue;
-        const lb = x.rel === 0 ? 'Bugün' : x.rel === 1 ? 'Yarın' : trDate(x.ds) + ' (tur günü)';
+        const lb = (x.rel === 0 ? 'Bugün' : x.rel === 1 ? 'Yarın' : 'Tur günü') + ' (' + trDate(x.ds) + ')';
         once('hv|' + x.ds + '|' + (+x.kar) + (+x.buz) + (+x.yag), { cat: 'hava', title: (x.kar ? '❄️' : x.buz ? '🧊' : '🌧️') + ' İzmir hava uyarısı', body: `${lb}: ${wxText(x)}`, url: '/#turlar', tag: 'hava-' + x.ds });
       }
     }
@@ -160,9 +165,12 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
   // fotoğraflar: aynı üyenin aynı yere eklediği fotoğraflar 10 dakika toplanıp tek bildirimde gider
   const FP = new Map();
   function photos(uid, r, n, kind) {
-    const k = kind + '|' + uid + '|' + r; let g = FP.get(k);
-    if (!g) { g = { n: 0 }; FP.set(k, g); g.to = setTimeout(() => { FP.delete(k); const [lb, url] = yer(r); broadcast({ cat: 'foto', title: kind === 'ig' ? '📸 Yeni paylaşım' : '📷 Yeni fotoğraf', body: kind === 'ig' ? `${nameOf(uid)}, ${lb} için Instagram paylaşımı ekledi` : `${nameOf(uid)}, ${lb} için ${g.n > 1 ? g.n + ' fotoğraf' : 'fotoğraf'} ekledi`, url, tag: 'foto-' + uid }, uid); }, +process.env.PUSH_FOTO_MS || 600000); if (g.to.unref) g.to.unref(); }
-    g.n += n;
+    let g = FP.get(uid);
+    if (!g) { g = { ft: 0, ig: 0, rs: new Set() }; FP.set(uid, g); g.to = setTimeout(() => { FP.delete(uid); if (!quota(uid, 'foto')) return;
+      const one = g.rs.size === 1 ? yer([...g.rs][0]) : null, lb = one ? one[0] + ' için' : 'birkaç yere', url = one ? one[1] : '/#rotalar';
+      const what = [g.ft ? (g.ft > 1 ? g.ft + ' fotoğraf' : 'fotoğraf') : '', g.ig ? (g.ig > 1 ? g.ig + ' Instagram paylaşımı' : 'Instagram paylaşımı') : ''].filter(Boolean).join(' ve ');
+      broadcast({ cat: 'foto', title: g.ft ? '📷 Yeni fotoğraf' : '📸 Yeni paylaşım', body: `${nameOf(uid)}, ${lb} ${what} ekledi`, url, tag: 'foto-' + uid }, uid); }, +process.env.PUSH_FOTO_MS || 600000); if (g.to.unref) g.to.unref(); }
+    if (g.rs.size < 20) g.rs.add(String(r).slice(0, 64)); g[kind] += n;
   }
 
   // veritabanı yazımlarından sonra (api/index.js afterWrite)
@@ -174,25 +182,41 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
       }
       if (/^f[a-d]$/.test(c) && u && id === u.id && member(id)) {
         const old = new Set(((pd && Array.isArray(pd.items)) ? pd.items : []).map(x => x && x.id));
-        const by = {}; (Array.isArray(data.items) ? data.items : []).forEach(x => { if (x && x.id && !old.has(x.id) && Date.now() - (+x.t || 0) < 3600e3) by[x.r] = (by[x.r] || 0) + 1; });
+        const by = {}; (Array.isArray(data.items) ? data.items : []).forEach(x => { if (x && x.id && !old.has(x.id) && Math.abs(Date.now() - (+x.t || 0)) < 3600e3) by[x.r] = (by[x.r] || 0) + 1; });
         for (const [r, n] of Object.entries(by)) photos(id, r, n, 'ft');
       }
       if (c === 'gal' && u && id === u.id && member(id)) {
         const old = new Set(((pd && Array.isArray(pd.items)) ? pd.items : []).map(x => x && x.u));
-        (Array.isArray(data.items) ? data.items : []).forEach(x => { if (x && typeof x.r === 'string' && !old.has(x.u) && Date.now() - (+x.t || 0) < 3600e3) photos(id, x.r, 1, 'ig'); });
+        (Array.isArray(data.items) ? data.items : []).forEach(x => { if (x && typeof x.r === 'string' && !old.has(x.u) && Math.abs(Date.now() - (+x.t || 0)) < 3600e3) photos(id, x.r, 1, 'ig'); });
       }
     } catch (e) { log.warn('[push] olay hatası', e && e.message); }
   }
   // grup turu açıldı
   function groupCreated(uid, g) {
-    if (!g) return; const when = new Date(g.start).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'long', weekday: 'long', hour: '2-digit', minute: '2-digit' });
+    if (!g || seen('gr|' + g.id) || !quota(uid, 'tur')) return; const when = new Date(g.start).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'long', weekday: 'long', hour: '2-digit', minute: '2-digit' });
     once('gr|' + g.id, { cat: 'tur', title: '👥 Grup turu', body: `${nameOf(uid)} grup turu açtı: ${g.name} · ${when}`, url: '/#turlar', tag: 'gr-' + g.id }, uid);
+  }
+  // Google Maps bağlantısındaki koordinatlar (kısa bağlantılar /api/gmcoz önbelleğinden, S.gmc)
+  function linkPts(u0) {
+    let u = String(u0 || ''); if (S.gmc && Object.hasOwn(S.gmc, u)) u = S.gmc[u]; else { try { const h = new URL(u).href; if (S.gmc && Object.hasOwn(S.gmc, h)) u = S.gmc[h]; } catch (e) { /* */ } }
+    let d = u; try { d = decodeURIComponent(u); } catch (e) { /* */ }
+    const out = [];
+    for (const m of d.matchAll(/(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/g)) out.push([+m[1], +m[2]]);
+    for (const m of d.matchAll(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/g)) out.push([+m[1], +m[2]]);
+    for (const m of d.matchAll(/!1d(-?\d+\.\d+)!2d(-?\d+\.\d+)/g)) out.push([+m[2], +m[1]]);
+    return out.slice(0, 200);
   }
   // üye turu: Türkiye denetimini site yapar (pxDis); sunucu turun gerçekten yeni eklendiğini doğrular
   function memberTour(uid, t) {
     const d = S.data.ppx && S.data.ppx[uid] && S.data.ppx[uid].data; const it = d && Array.isArray(d.items) && d.items.find(x => x && +x.t === +t);
-    if (!it || typeof it.ad !== 'string' || Date.now() - +it.t > 3600e3 || !member(uid)) return false;
-    once('px|' + uid + '|' + it.t, { cat: 'tur', title: '🗺️ Yeni tur', body: `${nameOf(uid)} yeni tur ekledi: ${it.ad.slice(0, 60)}${+it.k ? ' · ' + Math.round(+it.k) + ' km' : ''}`, url: '/#pasaport', tag: 'px-' + uid + '-' + it.t }, uid);
+    if (!it || typeof it.ad !== 'string' || !member(uid)) return false;
+    const age = Date.now() - +it.t; if (!(age >= -60000 && age < 3600e3)) return false;
+    if (seen('px|' + uid + '|' + it.t)) return true;
+    if (!quota(uid, 'tur')) return false;
+    // Türkiye denetimi sitede (pxDis); sunucu da bağlantıdaki koordinatlara bakar: Türkiye kutusu dışında nokta varsa ya da
+    // koordinat okunamıyorsa tur adı ve km yazılmaz (onay bekleyen yurt dışı turun adı duyurulmasın)
+    const pts = linkPts(it.u), inBox = pts.length > 0 && pts.every(([la, lo]) => la >= 35.8 && la <= 42.2 && lo >= 25.6 && lo <= 44.9);
+    once('px|' + uid + '|' + it.t, { cat: 'tur', title: '🗺️ Yeni tur', body: inBox ? `${nameOf(uid)} yeni tur ekledi: ${it.ad.slice(0, 60)}${+it.k ? ' · ' + Math.round(+it.k) + ' km' : ''}` : `${nameOf(uid)} Yol Pasaportu'na yeni bir tur ekledi`, url: '/#pasaport', tag: 'px-' + uid + '-' + it.t }, uid);
     return true;
   }
 
@@ -203,6 +227,7 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
     if (p === 'durum') return { code: 200, key: V.pub, pr: me.pr, n: me.subs.length, cats: CATS };
     if (p === 'abone') {
       const s = b && b.sub; if (!s || typeof s.endpoint !== 'string' || s.endpoint.length > 800 || !okSub(s)) return { code: 400, error: 'Bu tarayıcının bildirim aboneliği kabul edilmedi.' };
+      const eski = b && typeof b.eski === 'string' ? b.eski : ''; if (eski && eski !== s.endpoint) me.subs = me.subs.filter(x => x.endpoint !== eski);
       me.subs = [{ endpoint: s.endpoint, keys: { p256dh: String(s.keys.p256dh), auth: String(s.keys.auth) }, t: Date.now() }, ...me.subs.filter(x => x.endpoint !== s.endpoint)].slice(0, 6);
       // aynı cihaz başka üyeyle kayıtlıysa oradan kaldırılır (ortak telefon / hesap değişimi)
       for (const [k, x] of Object.entries(S.push)) if (k !== u.id && x && Array.isArray(x.subs)) x.subs = x.subs.filter(y => y.endpoint !== s.endpoint);
@@ -210,16 +235,17 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
     }
     if (p === 'sil') { const e = b && String(b.endpoint || ''); me.subs = e ? me.subs.filter(x => x.endpoint !== e) : []; save(); return { code: 200, ok: true, n: me.subs.length }; }
     if (p === 'tercih') { me.pr = cleanPr(b && b.pr); save(); return { code: 200, ok: true, pr: me.pr }; }
-    if (p === 'dene') { const e = b && String(b.endpoint || ''); const L = me.subs.filter(x => !e || x.endpoint === e); if (!L.length) return { code: 404, error: 'Bu cihaz kayıtlı değil.' }; L.forEach(s => queue.push([u.id, s, { title: 'Adventure İzmir', body: 'Deneme bildirimi: telefon bildirimleri çalışıyor 🏍️', url: '/#anasayfa', tag: 'dene' }])); pump(); return { code: 200, ok: true }; }
+    if (p === 'dene') { const e = b && String(b.endpoint || ''); const L = me.subs.filter(x => !e || x.endpoint === e); if (!L.length) return { code: 404, error: 'Bu cihaz kayıtlı değil.' }; L.forEach(s => enq([u.id, s, { title: 'Adventure İzmir', body: 'Deneme bildirimi: telefon bildirimleri çalışıyor 🏍️', url: '/#anasayfa', tag: 'dene' }])); pump(); return { code: 200, ok: true }; }
     if (p === 'olay') { if (b && b.tip === 'tur') return { code: 200, ok: memberTour(u.id, b.t) }; return { code: 400, error: 'bilinmeyen olay' }; }
     return { code: 404, error: 'bulunamadı' };
   }
 
   // açılış ve dönemsel denetimler
   setTimeout(() => { try { checkSite(); checkLive(); } catch (e) { log.warn('[push]', e.message); } }, +process.env.PUSH_START_MS || 20000).unref();
-  setInterval(() => { try { checkLive(); flushQuiet(); const t = Date.now(); let ch = false; for (const [k, v] of Object.entries(S.pushSeen)) if (t - v > 40 * 864e5) { delete S.pushSeen[k]; ch = true; } if (ch) save(); } catch (e) { log.warn('[push]', e.message); } }, 5 * 60000).unref();
+  setInterval(() => { try { checkLive(); flushQuiet(); const t = Date.now(); let ch = false; for (const [k, v] of Object.entries(S.pushSeen)) if (t - v > 40 * 864e5 && !/^(rt|pz)\|/.test(k)) { delete S.pushSeen[k]; ch = true; } if (ch) save(); } catch (e) { log.warn('[push]', e.message); } }, 5 * 60000).unref();
 
-  return { api, afterWrite, groupCreated, broadcast, checkSite, checkLive, flushQuiet, publicKey: V.pub, _site: () => SITE };
+  function dropAll(uid) { if (S.push[uid]) { S.push[uid].subs = []; save(); } }
+  return { api, afterWrite, dropAll, groupCreated, broadcast, checkSite, checkLive, flushQuiet, publicKey: V.pub, _site: () => SITE };
 }
 
 module.exports = { createPush, encrypt, CATS, nbIn, nbIzKgm, nbWxDays };

@@ -22,3 +22,12 @@ self.addEventListener('notificationclick', e => {
     return self.clients.openWindow(target.href);
   })());
 });
+// tarayıcı aboneliği yenilerse yeni adres sunucuya bildirilir (oturum çerezi aynı sitede gider)
+self.addEventListener('pushsubscriptionchange', e => {
+  const old = e.oldSubscription;
+  e.waitUntil((async () => {
+    const s = e.newSubscription || (old && old.options ? await self.registration.pushManager.subscribe(old.options) : null);
+    if (!s) return;
+    await fetch('/api/push/abone', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Adv': '1' }, body: JSON.stringify({ sub: s.toJSON(), eski: old ? old.endpoint : undefined }) });
+  })().catch(() => {}));
+});

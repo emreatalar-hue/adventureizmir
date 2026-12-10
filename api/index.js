@@ -335,7 +335,7 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
       if (levelOf(u) < 2) return json(res, u ? 403 : 401, { error: u ? 'Onaylı üyelere açık.' : 'Giriş gerekli.' });
       const act = p.slice(10);
       if (act === 'durum' ? m !== 'GET' : m !== 'POST') return json(res, 405, { error: 'yöntem desteklenmiyor' });
-      if (limited('push:' + u.id, act === 'dene' ? 6 : 60, 3600e3)) return json(res, 429, { error: 'Çok fazla istek; biraz sonra tekrar dene.' });
+      if (act === 'dene' ? limited('pushd:' + u.id, 6, 3600e3) : limited('push:' + u.id, 60, 3600e3)) return json(res, 429, { error: 'Çok fazla istek; biraz sonra tekrar dene.' });
       const r = PUSH.api(u, act, m === 'POST' ? await readBody(req) : {}); const { code, ...rest } = r; return json(res, code, rest);
     }
     if (p === '/api/profiles' && m === 'POST') {
@@ -450,7 +450,8 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
         if (!fresh && !(typeof b.cur === 'string' && await pwOk(b.cur, rec))) return json(res, 403, { error: 'Mevcut şifren hatalı. Unuttuysan çıkış yapıp e-postana gelen kodla gir; 15 dakika içinde mevcut şifre sormadan değiştirebilirsin.', needCur: true });
       } else if (!fresh) return json(res, 403, { error: 'Güvenlik için şifreyi, e-postana gelen kodla giriş yaptıktan sonraki 15 dakika içinde belirleyebilirsin. Çıkış yapıp kodla yeniden gir.', needFresh: true });
       const pwMail = what => { if (dayLimited('all:d', DAY_ALL)) return; notifyMail(u.email, `Adventure İzmir: şifren ${what}`, `Adventure İzmir hesabının şifresi ${what}. Bunu sen yapmadıysan hemen e-posta koduyla girip Hesabım'dan şifreni değiştir ve "Tüm cihazlardan çık"a bas; yöneticiye de haber ver.`, mailHtml(`Şifren ${what}`, `<p>Adventure İzmir hesabının şifresi ${what}.</p><p>Bunu sen yapmadıysan hemen e-posta koduyla girip Hesabım'dan şifreni değiştir ve "Tüm cihazlardan çık"a bas; yöneticiye de haber ver.</p>`)); };
-      const closeOthers = () => { for (const [h, ss] of Object.entries(S.sessions)) if (ss.uid === u.id && h !== curH) delete S.sessions[h]; if (S.ot) delete S.ot[u.id]; };
+      // diğer cihazların telefon bildirimleri de kapanır; bu cihaz açılışta aboneliğini yeniden kaydeder
+      const closeOthers = () => { for (const [h, ss] of Object.entries(S.sessions)) if (ss.uid === u.id && h !== curH) delete S.sessions[h]; if (S.ot) delete S.ot[u.id]; if (PUSH) PUSH.dropAll(u.id); };
       if (b.pw === null) { delete S.users[u.id].pw; closeOthers(); store.save(); pwMail('kaldırıldı'); return json(res, 200, { ok: true, hasPw: false }); }
       const pw = String(b.pw || '');
       if (pw.length < 8) return json(res, 400, { error: 'Şifre en az 8 karakter olmalı.' });
@@ -465,7 +466,7 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
     }
     if (p === '/api/auth/logout' && m === 'POST') {
       const tok = cookies(req)[COOKIE]; const b = await readBody(req).catch(() => ({}));
-      if (b.all && u) { for (const [h, ss] of Object.entries(S.sessions)) if (ss.uid === u.id) delete S.sessions[h]; store.save(); }
+      if (b.all && u) { for (const [h, ss] of Object.entries(S.sessions)) if (ss.uid === u.id) delete S.sessions[h]; if (PUSH) PUSH.dropAll(u.id); store.save(); }
       else if (tok) { delete S.sessions[hash('s', tok)]; store.save(); }
       return json(res, 200, { ok: true }, { 'Set-Cookie': `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${isHttps(req) ? '; Secure' : ''}` });
     }

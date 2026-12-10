@@ -29,10 +29,10 @@ function decrypt(rc, body) {
 }
 
 const realFetch = global.fetch;
-const sent = []; let gone = new Set();
+const sent = []; let gone = new Set(), forbid = new Set();
 global.fetch = async (u, o) => {
   const s = String(u);
-  if (s.startsWith('https://fcm.googleapis.com/') || s.startsWith('https://web.push.apple.com/')) { sent.push({ u: s, o }); return new Response('', { status: gone.has(s) ? 410 : 201 }); }
+  if (s.startsWith('https://fcm.googleapis.com/') || s.startsWith('https://web.push.apple.com/')) { sent.push({ u: s, o }); return new Response('', { status: gone.has(s) ? 410 : forbid.has(s) ? 403 : 201 }); }
   return realFetch(u, o);
 };
 const { server } = require('../server');
@@ -103,12 +103,28 @@ test('abonelik, tercihler ve olay bildirimleri', async () => {
     assert.deepStrictEqual(got(eA, A).map(x => x.body), ['Veli Dış yeni tur ekledi: Bozdağ turu · 240 km']);
     sent.length = 0; await call('POST', '/api/push/olay', 'tok3', { tip: 'tur', t }); await wait(50); assert.strictEqual(sent.length, 0, 'bir kez');
 
-    // grup turu açılınca
+    // gelecek zamanlı tur reddedilir; yurt dışı noktalı turun adı yazılmaz; günlük sınır (3)
+    const tf = Date.now() + 864e5, t2 = Date.now() - 1000, t3 = Date.now() - 2000, t4 = Date.now() - 3000;
+    await call('PUT', '/api/db/ppx/u3', 'tok3', { items: [{ ad: 'Bozdağ turu', u: 'https://www.google.com/maps/dir/38.42,27.14/38.36,28.1/', k: 240, t }, { ad: 'Gelecek', u: 'https://www.google.com/maps/dir/38.42,27.14/38.36,28.1/', t: tf }, { ad: 'Selanik turu', u: 'https://www.google.com/maps/dir/38.42,27.14/40.64,22.94/', k: 900, t: t2 }, { ad: 'Üçüncü', u: 'https://www.google.com/maps/dir/38.42,27.14/38.36,28.1/', t: t3 }, { ad: 'Dördüncü', u: 'https://www.google.com/maps/dir/38.42,27.14/38.36,28.1/', t: t4 }] });
+    sent.length = 0;
+    assert.strictEqual((await (await call('POST', '/api/push/olay', 'tok3', { tip: 'tur', t: tf })).json()).ok, false, 'gelecek zaman');
+    await call('POST', '/api/push/olay', 'tok3', { tip: 'tur', t: t2 }); await wait(50);
+    assert.deepStrictEqual(got(eA, A).map(x => x.body), ["Veli Dış Yol Pasaportu'na yeni bir tur ekledi"], 'yurt dışı turun adı yok');
+    assert.strictEqual((await (await call('POST', '/api/push/olay', 'tok3', { tip: 'tur', t: t3 })).json()).ok, true, '3. tur');
+    assert.strictEqual((await (await call('POST', '/api/push/olay', 'tok3', { tip: 'tur', t: t4 })).json()).ok, false, 'günde en çok 3');
+
+    // grup turu açılınca (Veli'nin günlük tur sınırı doldu; Ali açar)
     sent.length = 0;
     assert.strictEqual((await call('POST', '/api/grup', 'tok2', { name: 'Pazar sabahı Kemalpaşa', start: Date.now() + 864e5 })).status, 200); await wait(50);
     assert.strictEqual(got(eA, A).length, 0); assert.match(got(eB, B)[0].body, /^Ali Kaya grup turu açtı: Pazar sabahı Kemalpaşa · /);
 
     // servis 410 dönerse abonelik silinir; üyelik kaldırılınca bildirim gitmez
+    // 403 (VAPID reddi) aboneliği silmez
+    forbid.add(eA); sent.length = 0; await call('POST', '/api/push/dene', 'tok2'); await wait(50); forbid.delete(eA);
+    assert.strictEqual((await (await call('GET', '/api/push/durum', 'tok2')).json()).n, 1, '403 sonrası abonelik duruyor');
+    assert.strictEqual(sent[0].o.redirect, 'manual', 'yönlendirme izlenmez');
+    assert.strictEqual((await call('POST', '/api/push/abone', 'tok2', { sub: { endpoint: 'https://fcm.googleapis.com:8443/x', keys: receiver().keys } })).status, 400, 'port kabul edilmez');
+    assert.strictEqual((await call('POST', '/api/push/abone', 'tok2', { sub: { endpoint: 'https://storage.googleapis.com/x', keys: receiver().keys } })).status, 400, 'başka Google servisi kabul edilmez');
     gone.add(eB); sent.length = 0; await call('POST', '/api/push/dene', 'tok3'); await wait(50);
     assert.strictEqual((await (await call('GET', '/api/push/durum', 'tok3')).json()).n, 0, 'geçersiz abonelik silindi');
     await call('PUT', '/api/db/onay/u2', 'tok1', { ok: false }); sent.length = 0;
