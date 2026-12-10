@@ -1759,8 +1759,8 @@ let NBSEQ=0;const nbRM=()=>matchMedia('(prefers-reduced-motion: reduce)').matche
 function nbHL(el){el.scrollIntoView({behavior:nbRM()?'auto':'smooth',block:el.offsetHeight>innerHeight*0.6?'start':'center'});el.classList.remove('nbhl');void el.offsetWidth;el.classList.add('nbhl');clearTimeout(el.__nbh);el.__nbh=setTimeout(()=>el.classList.remove('nbhl'),4200);return true}
 function nbWait(find,ms){const my=NBSEQ,t0=Date.now(),get=()=>{let el=null;try{el=find()}catch(e){}return el&&el.offsetParent!==null?el:null};
  /* sayfa veri geldikçe yeniden çizilebilir: bulunduktan sonra 6 sn boyunca öğe yenilenirse vurgu yeni öğeye taşınır */
- const keep=(el,t1)=>{if(my!==NBSEQ||Date.now()-t1>6000)return;if(!el.isConnected){const n=get();if(n){nbHL(n);el=n}}setTimeout(()=>keep(el,t1),300)};
- const f=()=>{if(my!==NBSEQ)return;const el=get();if(el){nbHL(el);keep(el,Date.now());return}if(Date.now()-t0<(ms||15000))setTimeout(f,250)};setTimeout(f,150)}
+ const keep=(el,t1,h0)=>{if(my!==NBSEQ||Date.now()-t1>6000||location.hash!==h0)return;if(!el.isConnected){const n=get();if(n){nbHL(n);el=n}}setTimeout(()=>keep(el,t1,h0),300)};
+ const f=()=>{if(my!==NBSEQ)return;const el=get();if(el){nbHL(el);keep(el,Date.now(),location.hash);return}if(Date.now()-t0<(ms||15000))setTimeout(f,250)};setTimeout(f,150)}
 function nbDeep(spec){const my=++NBSEQ,P=spec.split('/').slice(1).map(x=>{try{return decodeURIComponent(x)}catch(e){return x}}),[k,a,b]=P,q=v=>CSS.escape(String(v||''));
  const go=h=>{history.replaceState(null,'','#'+h);route()};
  if(k==='uye'&&a){go('kulup-uyeler');nbWait(()=>document.querySelector(`#uyBox [data-uid="${q(a)}"]`))}
@@ -1768,7 +1768,7 @@ function nbDeep(spec){const my=++NBSEQ,P=spec.split('/').slice(1).map(x=>{try{re
  else if(k==='grup'&&a){go('turlar');nbWait(()=>document.querySelector(`#grupBox [data-gid="${q(a)}"]`))}
  else if(k==='pz'||k==='hava'){go('turlar');nbWait(()=>document.getElementById('upcoming'))}
  else if(k==='foto'&&a&&b){/* fotoğraf verisi gelene dek ana sayfa gösterilir; kullanıcı başka yere geçerse bekleme biter */
-  const find=()=>fotoAll().find(x=>x.uid===a&&x.id===b),open=ph=>{go(nbYer(ph.r)[1].slice(1));setTimeout(()=>{if(my===NBSEQ)fotoCard(ph.sh,ph.uid,ph.id)},600)};
+  const find=()=>fotoAll().find(x=>x.uid===a&&x.id===b),open=ph=>{const h=nbYer(ph.r)[1];go(h.slice(1));setTimeout(()=>{if(my===NBSEQ&&location.hash===h)fotoCard(ph.sh,ph.uid,ph.id)},600)};
   const ph0=find();if(ph0){open(ph0);return}go('anasayfa');const t0=Date.now(),f=()=>{if(my!==NBSEQ||location.hash!=='#anasayfa')return;const ph=find();if(ph)return open(ph);if(Date.now()-t0<15000)setTimeout(f,300);else toast('Fotoğraf bulunamadı; silinmiş olabilir.')};setTimeout(f,300)}
  else go('anasayfa')}
 /* telefon bildirimine dokununca açık sayfa hizmet çalışanından adresi alır */
