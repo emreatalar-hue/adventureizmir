@@ -35,7 +35,7 @@ function createGrup({ S, save, now = () => Date.now(), crypto = require('node:cr
   setInterval(sweep, 60000).unref();
 
   const pub = (g, uid) => ({ id: g.id, name: g.name, by: g.by, start: g.start, end: g.end || null, rid: g.rid || null, km: g.km || null, geo: g.geo || null,
-    n: g.people.length, joined: !!uid && g.people.includes(uid), ot: !!uid && (g.ot || []).includes(uid), live: !ended(g) && now() >= g.start - 3600e3 });
+    n: g.people.length, t: g.t || null, joined: !!uid && g.people.includes(uid), ot: !!uid && (g.ot || []).includes(uid), live: !ended(g) && now() >= g.start - 3600e3 });
 
   function list(uid) { sweep(); return Object.values(S.grup).filter(g => !g.end || now() - g.end < 6 * 3600e3).sort((a, b) => a.start - b.start).map(g => pub(g, uid)); }
 
