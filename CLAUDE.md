@@ -17,7 +17,7 @@ Site Türkçedir; tüm metin, commit mesajı ve rapor Türkçe yazılır. Yer ad
 ## Değişiklik yaparken
 - Gönderimden önce `npm test` geçmelidir. Ayrıca her `<script>` bloğu `new Function` ile sözdizimi açısından denetlenir (test bunu yapar).
 - Konsepti ve tasarımı bozmayan, küçük ve hedefli değişiklikler yapılır. Büyük kararlar Emre'ye sorulur.
-- Commit mesajları Türkçe ve açıklayıcı olur. `main`'e gönderim Easypanel'de yayına çıkar (Auto Deploy açıksa).
+- Commit mesajları Türkçe ve açıklayıcı olur. `main`'e her gönderim Easypanel'de kendiliğinden yayına çıkar: GitHub deposundaki webhook (yalnız push, JSON) Easypanel'in "Dağıtım Tetikleyicisi" adresini çağırır (2026-12-10'da kuruldu). Easypanel dağıtımları sıraya alır; başka servisler dağıtılıyorsa birkaç dakika sürebilir.
 
 ## Tur kuralları (Emre'nin kalıcı kuralları)
 - Ortalama hız 100 km/sa. Google Maps rotalarının kendi başlangıç ve bitişi kullanılır, çıkış 09:00. Her böyle haritada konvoy gösterilir.
