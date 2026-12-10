@@ -83,7 +83,7 @@ def il_of(adr):
 
 def rks_limit(out):
     """Yalnız RKS kaynaklı servislerde her il için en çok RKS_MAX kayıt bırakır. Önce Google puanı (puan, yorum sayısı);
-    puan yoksa ilin içine en iyi yayılan kayıtlar seçilir (il ortasına en yakın kayıttan başlayıp birbirinden en uzak olanlar)."""
+    puan yoksa servisin en çok olduğu ilçelerden birer tane (kesin konumlu kayıt önce)."""
     only = lambda o: o[10] == 'RKS Motor' and set(o[1]) <= {'qj', 'zontes', 'rks'}
     groups = {}
     for o in out:
@@ -95,10 +95,18 @@ def rks_limit(out):
         pick = rated[:RKS_MAX]
         rest = sorted([o for o in L if o not in pick], key=lambda o: o[0])
         if len(pick) < RKS_MAX and rest:
-            cy = sum(o[2] for o in L) / len(L); cx = sum(o[3] for o in L) / len(L)
-            if not pick: pick.append(min(rest, key=lambda o: km((cy, cx), (o[2], o[3])))); rest.remove(pick[0])
-            while len(pick) < RKS_MAX and rest:
-                nx = max(rest, key=lambda o: min(km((o[2], o[3]), (p[2], p[3])) for p in pick)); pick.append(nx); rest.remove(nx)
+            # puan yoksa: servisin en çok olduğu ilçelerden (genellikle merkez) birer tane; kesin konumlu kayıt önce
+            ilce = lambda o: ((o[6] or '').split('/')[-2].strip().split()[-1:] or [''])[0] if (o[6] or '').count('/') >= 1 else ''
+            cnt = {}
+            for o in L: cnt[ilce(o)] = cnt.get(ilce(o), 0) + 1
+            used = {ilce(o) for o in pick}
+            for o in sorted(rest, key=lambda o: (-cnt[ilce(o)], ilce(o), o[9], o[0])):
+                if len(pick) >= RKS_MAX: break
+                if ilce(o) in used: continue
+                pick.append(o); used.add(ilce(o))
+            for o in sorted(rest, key=lambda o: (o[9], o[0])):
+                if len(pick) >= RKS_MAX: break
+                if o not in pick: pick.append(o)
         drop.update(id(o) for o in L if o not in pick)
     kept = [o for o in out if id(o) not in drop]
     print('RKS: il başına en çok', RKS_MAX, '→', sum(1 for o in kept if only(o)), 'kayıt kaldı,', len(drop), 'çıkarıldı', file=sys.stderr)
