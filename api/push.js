@@ -128,7 +128,14 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
       SITE = { pz, routes, arch };
     } catch (e) { log.warn('[push] site verisi okunamadı', e.message); }
   }
-  const yer = r => { r = String(r || ''); const rt = SITE.routes.find(x => x.id === r); if (rt) return [rt.name + ' rotası', '/#rota-' + r]; for (const p of SITE.pz) if (r === (p.v === 'PZ' ? 'pz-' : 'pz2-') + p.date) return [p.name, '/#turlar']; if (r.startsWith('a-')) return [SITE.arch[r.slice(2)] || 'geçmiş bir tur', '/#turlar']; return ['bir rota', '/#rotalar']; };
+  const yer = r => { r = String(r || ''); const rt = SITE.routes.find(x => x.id === r); if (rt) return [rt.name + ' rotası', '/#rota-' + r]; for (const p of SITE.pz) if (r === (p.v === 'PZ' ? 'pz-' : 'pz2-') + p.date) return [p.name, '/#turlar']; if (r.startsWith('a-')) return [SITE.arch[r.slice(2)] || 'geçmiş bir tur', '/#turlar'];
+    const m = /^(px|pr)\|([^|]+)\|(.+)$/.exec(r);
+    if (m) { const d = S.data[m[1] === 'px' ? 'ppx' : 'rota'] && S.data[m[1] === 'px' ? 'ppx' : 'rota'][m[2]], L = d && d.data && Array.isArray(d.data.items) ? d.data.items : [];
+      const it = L.find(x => x && (m[1] === 'px' ? String(+x.t || 0) === m[3] : x.id === m[3]));
+      // Google Maps turunda koordinatlar Türkiye kutusu dışındaysa ya da okunamıyorsa ad yazılmaz (onay bekleyen yurt dışı tur)
+      const pts = m[1] === 'px' && it ? linkPts(it.u) : [], ok = m[1] === 'pr' || (pts.length > 0 && pts.every(([la, lo]) => la >= 35.8 && la <= 42.2 && lo >= 25.6 && lo <= 44.9));
+      return [it && typeof it.ad === 'string' && ok ? '“' + it.ad.slice(0, 50) + '” turu' : 'bir üye turu', m[1] === 'px' ? '/#git/tur/' + encodeURIComponent(m[2]) + '/' + m[3] : '/#pasaport']; }
+    return ['bir rota', '/#rotalar']; };
 
   // yeni kulüp turu ve yeni rota önerisi: ilk açılışta yalnız taban kaydı alınır, sonraki sürümlerde yeniler duyurulur
   function checkSite() {
