@@ -95,7 +95,6 @@ button,input,select{font:inherit;font-size:16px}
 .nbpush{border-top:1px solid var(--line);padding:0 16px}.nbpush>summary{cursor:pointer;padding:12px 0;font-weight:600}.nbpush .note{margin:0 0 10px}.nbps{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}.nbok{background:#2e7d32;color:#fff;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:700}.nbpr{border:1px solid var(--line);border-radius:12px;margin:0 0 6px;padding:8px 12px 10px;display:grid;gap:8px}.nbpr legend{font-weight:600;font-size:14px;padding:0 4px}.nbpr label{display:flex;gap:8px;align-items:baseline;font-size:14px;cursor:pointer;flex-wrap:wrap}.nbpr input{width:18px;height:18px;flex:none;transform:translateY(3px)}.nbpr small{color:var(--mute);font-size:12px}
 .nbhl{animation:nbhl 4s ease}@keyframes nbhl{0%,60%{box-shadow:0 0 0 3px var(--sun),0 0 0 9px color-mix(in srgb,var(--sun) 30%,transparent)}100%{box-shadow:none}}@media (prefers-reduced-motion:reduce){.nbhl{animation:none;outline:3px solid var(--sun)}}
 .nbf{margin:0;padding:10px 16px 14px;font-size:12px;color:var(--mute);border-top:1px solid var(--line)}
-.nbhome{margin-top:clamp(14px,2vw,22px);margin-bottom:6px}.nbhome .nbl{background:var(--bg2);border:1px solid var(--line);border-radius:14px;overflow:hidden;padding:0}.nbhh{display:flex;align-items:center;gap:10px;margin-bottom:8px}.nbhh h2{font-size:20px;margin:0}.nbhh .btn{margin-left:auto}.nbnew{background:#c62828;color:#fff;border-radius:10px;padding:1px 8px;font-size:12.5px;font-weight:700}
 @media (max-width:860px){.nbb::after{content:'';position:absolute;inset:-6px;border-radius:50%}.nbb{width:32px;height:32px;font-size:15px;border-width:1px}.nbc{min-width:16px;height:16px;line-height:16px;font-size:10px;padding:0 3px;top:-5px;right:-6px;border-width:1.5px}.top .in{gap:8px}}
 @media (max-width:860px){#nbPanel{position:fixed;left:8px;right:8px;width:auto;top:70px;max-height:calc(100vh - 120px)}}
 .phead{padding:clamp(28px,4vw,56px) max(5vw,16px) 8px}
@@ -592,7 +591,7 @@ g.cv .cvbk,g.cv .cvbk *{pointer-events:auto;cursor:pointer}
     <a href="#kulup" data-v="kulup">Kulüp</a>
     <a href="#hesap" data-v="hesap">Hesabım</a>
   </nav>
-  <button type="button" class="nbb" id="nbBtn" hidden aria-label="Bildirimler" aria-haspopup="dialog" aria-expanded="false" aria-controls="nbPanel" title="Bildirimler"><span aria-hidden="true">🔔</span><span class="nbc" hidden></span></button>
+  <button type="button" class="nbb" id="nbBtn" aria-label="Bildirimler" aria-haspopup="dialog" aria-expanded="false" aria-controls="nbPanel" title="Bildirimler"><span aria-hidden="true">🔔</span><span class="nbc" hidden></span></button>
   <div id="nbPanel" role="dialog" aria-label="Bildirimler" hidden></div>
   <a class="btn pri sm cta" id="acctCta" href="#hesap">Üye ol · Giriş</a>
   <button class="btn sm menu" id="menu" aria-expanded="false" aria-controls="nav">Menü</button>
@@ -609,8 +608,7 @@ g.cv .cvbk,g.cv .cvbk *{pointer-events:auto;cursor:pointer}
     </div>
     <div><div class="fig" id="heroMap"><svg role="img" aria-label="Ege rota haritası"></svg><div class="maptag"><b>6 Aralık Pazar turu</b> · saatli duraklar<br><span class="mute" style="font-size:13px">Gri çizgiler: <span class="rn">64</span> rota önerisi</span></div></div><div id="heroCv"></div></div>
   </div></div>
-  <div id="nbHome"></div>
-  <div class="figs" id="figs"></div>
+    <div class="figs" id="figs"></div>
   <div class="band"><div class="wrap">
     <h2>Sıradaki tur</h2>
     <div class="next" id="nextCard"></div>
@@ -1780,7 +1778,10 @@ function nbDeep(spec){const my=++NBSEQ,P=spec.split('/').slice(1).map(x=>{try{re
  else go('anasayfa')}
 /* telefon bildirimine dokununca açık sayfa hizmet çalışanından adresi alır */
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{const u=e.data&&e.data.nbgo;if(typeof u!=='string')return;try{if(e.ports&&e.ports[0])e.ports[0].postMessage({nbok:1})}catch(_){}try{const x=new URL(u,location.href);if(x.origin!==location.origin)return;if(location.hash===x.hash)route();else location.hash=x.hash}catch(_){}});
-function nbItems(){const now=Date.now(),lim=now-30*864e5,lim2=now-14*864e5,out=[],me=CL.uid,today=nbDay();
+function nbItems(){const today=nbDay(),now=Date.now(),lim=Date.parse(today+'T00:00:00+03:00')-1,lim2=lim,out=[],me=CL.uid;
+ /* herkes: kulüp turu, rota önerisi, KGM ve hava. Üye haberleri (yeni üye, üye turu, grup turu, fotoğraf) yalnız onaylı üyelere.
+    Olay bildirimleri yalnız olduğu gün görünür; hava ve kulüp turu o gün geçince kalkar. */
+ const mem=!!(CL.db&&CL.uid&&meOk());
  /* İzmir hava uyarıları */
  const lvAge=LV&&LV.d0?(Date.parse(today)-Date.parse(LV.d0))/864e5:99,kgmT=LV&&Array.isArray(LV.kgm)?Math.max(0,...LV.kgm.map(k=>Date.parse(k&&k[8])||0)):0;
  if(LV&&Array.isArray(LV.tw)&&lvAge<=2)nbWxDays(LV.tw[34],LV.d0,today,[PZ,PZ2].map(p=>p.date)).forEach(x=>{const lb=x.rel===0?'Bugün':x.rel===1?'Yarın':nbTxD(x.ds),p=[];
@@ -1792,6 +1793,7 @@ function nbItems(){const now=Date.now(),lim=now-30*864e5,lim2=now-14*864e5,out=[
  [PZ,PZ2].forEach(p=>{if(!p.date||p.date<today)return;const k='pz|'+p.id+'|'+p.date;out.push({k,ic:'🏍️',t:nbFirst(k),tx:'Kulüp turu: '+p.name,sub:p.d+' '+p.m+' '+p.dow,go:'#git/pz/'+encodeURIComponent(p.id)})});
  R.forEach(r=>{const t=r.t?Date.parse(r.t+'T09:00:00+03:00'):0;if(t>lim&&t<=now)out.push({k:'rt|'+r.id,ic:'🧭',t,tx:'Yeni rota önerisi: '+r.name,sub:r.km?r.km+' km':'',go:'#rota-'+r.id})});
  /* yeni üyeler (onay zamanı pub/onayli.at'ta; yoksa başvuru zamanı) */
+ if(!mem){const A=out.filter(x=>x.a).sort((a,b)=>b.t-a.t),B=out.filter(x=>!x.a).sort((a,b)=>b.t-a.t);return [...A,...B].slice(0,40)}
  const at=(CL.pub&&CL.pub.onayli&&CL.pub.onayli.at&&typeof CL.pub.onayli.at==='object')?CL.pub.onayli.at:{};
  new Set([...(CL.onayli||[]),...Object.keys(CL.onay||{})]).forEach(id=>{if(id===me||!isOk(id)||!CL.uye[id])return;const t=+at[id]||+CL.uye[id].t||0;if(t>lim&&t<=now+6e4)out.push({k:'uy|'+id,ic:'🆕',t,uid:id,tx:n=>n+' kulübe katıldı',sub:String(bikesAll(id)||''),go:'#git/uye/'+encodeURIComponent(id)})});
  /* üye turları (Yol Pasaportu): Türkiye dışı ve onay bekleyenler gösterilmez */
@@ -1806,20 +1808,19 @@ function nbItems(){const now=Date.now(),lim=now-30*864e5,lim2=now-14*864e5,out=[
  G.forEach((g,key)=>{const [lb,go0]=nbYer(g.r),go=g.kind==='ft'&&g.id?'#git/foto/'+encodeURIComponent(g.uid)+'/'+encodeURIComponent(g.id):go0;out.push({k:key+'|'+g.t,ic:g.kind==='ft'?'📷':'📸',t:g.t,uid:g.uid,tx:n=>g.kind==='ft'?n+', '+lb+' için '+(g.n>1?g.n+' fotoğraf':'fotoğraf')+' ekledi':n+', '+lb+' için Instagram paylaşımı ekledi',go})});
  const A=out.filter(x=>x.a).sort((a,b)=>b.t-a.t),B=out.filter(x=>!x.a).sort((a,b)=>b.t-a.t);return [...A,...B].slice(0,40)}
 async function nbGr(){if(!SRV||!meOk()||Date.now()-NBG.t<5*60000)return;NBG.t=Date.now();try{const a=await grApi('GET','/api/grup');NBG.l=Array.isArray(a.tours)?a.tours:[];nbSoon()}catch(e){}}
-async function nbBuild(){const btn=$('#nbBtn'),home=$('#nbHome');
- if(!CL.db||!CL.uid||!meOk()){NBL=[];if(btn)btn.hidden=true;if(home)home.innerHTML='';nbClose();return}
+async function nbBuild(){
  if(!store.nbT0){store.nbT0=Date.now()-3*864e5;save()}
- nbGr();if(SRV&&!PSH.ld)pshLoad();NBL=nbItems();const ids=[...new Set(NBL.map(x=>x.uid).filter(Boolean))];if(ids.length){try{NBN=await namesC(ids)}catch(e){}}
+ const mem=!!(CL.db&&CL.uid&&meOk());if(mem){nbGr();if(SRV&&!PSH.ld)pshLoad()}else NBN={};NBL=nbItems();const ids=[...new Set(NBL.map(x=>x.uid).filter(Boolean))];if(ids.length){try{NBN=await namesC(ids)}catch(e){}}
  nbPaint()}
 const nbUn=x=>!store.nbK.includes(x.k)&&(x.a||x.t>store.nbT0);
 const nbNm=id=>(NBN[id]&&NBN[id].name)||'Bir üye';
 let NBOP=new Set();function nbLi(x){const ext=/^https:/.test(x.go);return `<li class="${nbUn(x)||NBOP.has(x.k)?'nbu':''}"><a href="${esc(x.go)}" data-nbk="${esc(x.k)}"${x.el?` data-nbel="${esc(x.el)}"`:''}${ext?' target="_blank" rel="noopener"':''}><span class="nbi" aria-hidden="true">${x.ic}</span><span class="nbx"><b>${esc(typeof x.tx==='function'?x.tx(nbNm(x.uid)):x.tx)}</b>${x.sub?`<small>${esc(x.sub)}</small>`:''}<small class="nbt">${x.a?'Güncel uyarı':nbAgo(x.t)}${ext?' · yol.kgm.gov.tr':''}</small></span></a></li>`}
-let NBSIG='';function nbPaint(){const btn=$('#nbBtn'),home=$('#nbHome');if(!CL.uid||!meOk()){if(btn)btn.hidden=true;if(home)home.innerHTML='';NBSIG='';return}const n=NBL.filter(nbUn).length,sig=NBL.map(x=>x.k+(nbUn(x)?'*':'')+'|'+(x.uid?nbNm(x.uid):'')+'|'+(x.a?'':nbAgo(x.t))).join('~');
+let NBSIG='';function nbPaint(){const btn=$('#nbBtn');const n=NBL.filter(nbUn).length,sig=NBL.map(x=>x.k+(nbUn(x)?'*':'')+'|'+(x.uid?nbNm(x.uid):'')+'|'+(x.a?'':nbAgo(x.t))).join('~');
  if(btn){btn.hidden=false;const c=btn.querySelector('.nbc');c.textContent=n>9?'9+':n;c.hidden=!n;btn.setAttribute('aria-label','Bildirimler'+(n?' · '+n+' yeni':''));btn.classList.toggle('on',!!n)}
- if(sig===NBSIG&&(!home||home.firstChild||!NBL.length))return;NBSIG=sig;
+ if(sig===NBSIG)return;NBSIG=sig;
  const p=$('#nbPanel');if(p&&!p.hidden)nbPanelHTML(p);
- if(home){const L=NBL.slice(0,4);home.innerHTML=L.length?`<div class="wrap nbhome"><div class="nbhh"><h2><span aria-hidden="true">🔔</span> Bildirimler</h2>${n?`<span class="nbnew">${n} yeni</span>`:''}${SRV?'<button type="button" class="btn sm" data-nbpsh>📲 Telefona bildirim</button>':''}<button type="button" class="btn sm" data-nbopen>Tümü (${NBL.length})</button></div><ul class="nbl">${L.map(nbLi).join('')}</ul></div>`:''}}
-function nbPanelHTML(p){p.innerHTML=`<div class="nbph"><b>Bildirimler</b><button type="button" class="btn sm" data-nbread>Tümünü okundu say</button><button type="button" class="x" data-nbx aria-label="Kapat">×</button></div>${NBL.length?`<ul class="nbl">${NBL.map(nbLi).join('')}</ul>`:'<p class="note" style="margin:12px">Şu an yeni bir şey yok.</p>'}<details class="nbpush" id="nbPushD"${PSH.open?' open':''}><summary><span aria-hidden="true">📲</span> Telefona bildirim${PSH.sub?' <span class="nbok">açık</span>':''}</summary><div id="nbPush">${pshHTML()}</div></details><p class="nbf">Yeni üye, yeni tur, eklenen fotoğraf, İzmir'deki KGM kayıtları ve İzmir için kar, buzlanma ve yağmur uyarıları. Yalnız onaylı üyeler görür.</p>`;const d=p.querySelector('#nbPushD');if(d)d.addEventListener('toggle',()=>{PSH.open=d.open;if(d.open)pshLoad(true)})}
+}
+function nbPanelHTML(p){p.innerHTML=`<div class="nbph"><b>Bildirimler</b><button type="button" class="btn sm" data-nbread>Tümünü okundu say</button><button type="button" class="x" data-nbx aria-label="Kapat">×</button></div>${NBL.length?`<ul class="nbl">${NBL.map(nbLi).join('')}</ul>`:'<p class="note" style="margin:12px">Şu an yeni bir şey yok.</p>'}<details class="nbpush" id="nbPushD"${PSH.open?' open':''}><summary><span aria-hidden="true">📲</span> Telefona bildirim${PSH.sub?' <span class="nbok">açık</span>':''}</summary><div id="nbPush">${pshHTML()}</div></details><p class="nbf">Kulüp turu, rota önerisi, İzmir'deki KGM kayıtları ve İzmir için kar, buzlanma ve yağmur uyarıları herkese; yeni üye, üye turu, grup turu ve fotoğraf bildirimleri onaylı üyelere görünür. Bildirimler günü geçince kalkar.</p>`;const d=p.querySelector('#nbPushD');if(d)d.addEventListener('toggle',()=>{PSH.open=d.open;if(d.open)pshLoad(true)})}
 function nbRead(keys){store.nbK=[...new Set([...store.nbK,...keys])].slice(-400);save()}
 function nbOpen(){const p=$('#nbPanel'),b=$('#nbBtn');if(!p||!b)return;{const m=$('#menu');if(m&&m.getAttribute('aria-expanded')==='true')m.click()}p.hidden=false;if(matchMedia('(max-width:860px)').matches){const h=document.querySelector('header.top');p.style.top=Math.round(h?h.getBoundingClientRect().bottom+6:70)+'px'}else p.style.top='';b.setAttribute('aria-expanded','true');NBOP=new Set(NBL.filter(nbUn).map(x=>x.k));nbPanelHTML(p);const f=p.querySelector('a,button');if(f)f.focus();nbRead(NBL.map(x=>x.k));const c=b.querySelector('.nbc');c.hidden=true;b.classList.remove('on');b.setAttribute('aria-label','Bildirimler')}
 /* ---------- telefona anlık bildirim (Web Push; yalnız adventureizmir.com) ---------- */
@@ -1842,6 +1843,7 @@ async function pshLoad(force){if(!SRV||!meOk())return;if(PSH.uid!==CL.uid){Objec
   if(s&&(force||!PSH.sync)){PSH.sync=1;pshApi('POST','/api/push/abone',{sub:PSH.sub}).catch(()=>{})}}catch(e){}pshPaint()}
 function pshHTML(){
  if(!SRV)return '<p class="note">Telefon bildirimleri <a href="https://adventureizmir.com/#anasayfa" target="_blank" rel="noopener">adventureizmir.com</a>\'da çalışır.</p>';
+ if(!(CL.db&&CL.uid&&meOk()))return '<p class="note">Telefona bildirim onaylı üyelere açıktır. Üye olup giriş yapınca buradan açabilirsin.</p>';
  let h='';const st=PSH.st;
  if(pshIOS()&&!pshApp())h+='<p class="note"><b>iPhone / iPad:</b> Safari\'de <b>Paylaş → Ana Ekrana Ekle</b> ile siteyi ana ekrana ekle, sonra ana ekrandaki Adventure İzmir simgesinden açıp buradan bildirimleri aç (iOS 16.4 ve üstü).</p>';
  else if(!pshOk())h+='<p class="note">Bu tarayıcı telefon bildirimlerini desteklemiyor. Android\'de Chrome, bilgisayarda Chrome, Edge ya da Firefox kullan.</p>';
