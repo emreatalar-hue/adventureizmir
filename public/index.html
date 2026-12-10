@@ -1740,7 +1740,7 @@ function ctaRefresh(){const a=document.getElementById('acctCta');if(!a)return;a.
   if(CL.owner){const n=Object.keys(CL.uye).filter(id=>id!==CL.uid&&(!CL.onay[id]||CL.onay[id].silindi)).length;if(n)t=`Hesabım · ${n} başvuru`}}if(t==='Hesabım')a.hidden=true;
  a.textContent=t;nbSoon()}
 
-/* ---------- bildirimler: yeni üye, yeni tur, eklenen fotoğraf, KGM ve İzmir hava uyarıları (yalnız onaylı üyeler görür) ----------
+/* ---------- bildirimler (sağ üstteki zil): hava, KGM, kulüp turu ve rota önerisi herkese; yeni üye, üye turu, grup turu ve fotoğraf onaylı üyelere ----------
    Liste sitedeki verilerden üretilir; okundu bilgisi tarayıcıda (store.nbK) tutulur. Hava ve KGM uyarıları İzmir ili içindir. */
 function nbIn(x,y){const P=[[26.8,39.17],[27.0,39.28],[27.15,39.4],[27.5,39.22],[27.5,38.95],[27.25,38.75],[27.35,38.55],[27.5,38.42],[27.75,38.4],[28.0,38.42],[28.2,38.44],[28.45,38.3],[28.4,38.05],[28,38.02],[27.6,37.98],[27.35,37.88],[27,37.95],[26.6,38.05],[26.2,38.25],[26.25,38.75],[26.6,38.85],[26.75,39.1]];let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const [a,b]=P[i],[p,q]=P[j];if((b>y)!==(q>y)&&x<(p-a)*(y-b)/(q-b)+a)c=!c}return c}
 function nbIzKgm(k){const b=Array.isArray(k)&&k[10];if(!Array.isArray(b)||b.length<4||!b.slice(0,4).every(v=>typeof v==='number'&&isFinite(v)))return false;return [[b[0],b[1]],[b[2],b[3]],[b[0],b[3]],[b[2],b[1]],[(b[0]+b[2])/2,(b[1]+b[3])/2]].some(p=>nbIn(p[0],p[1]))}
@@ -1791,7 +1791,7 @@ function nbItems(){const today=nbDay(),now=Date.now(),lim=Date.parse(today+'T00:
  if(LV&&Array.isArray(LV.kgm)&&now-kgmT<48*36e5)LV.kgm.filter(nbIzKgm).slice(0,10).forEach(k=>out.push({k:'kgm|'+k[0]+'|'+k[7],ic:'⚠️',a:1,t:Date.parse(k[7])||now,tx:'KGM uyarısı · '+String(k[0]||'').trim()+': '+String(k[1]||''),sub:String(k[6]||'').trim().slice(0,140)+(LV.kt?' · '+LV.kt:''),go:'https://yol.kgm.gov.tr/kapaliyollar'}));
  /* kulüp turu ve yeni rota önerileri */
  [PZ,PZ2].forEach(p=>{if(!p.date||p.date<today)return;const k='pz|'+p.id+'|'+p.date;out.push({k,ic:'🏍️',t:nbFirst(k),tx:'Kulüp turu: '+p.name,sub:p.d+' '+p.m+' '+p.dow,go:'#git/pz/'+encodeURIComponent(p.id)})});
- R.forEach(r=>{const t=r.t?Date.parse(r.t+'T09:00:00+03:00'):0;if(t>lim&&t<=now)out.push({k:'rt|'+r.id,ic:'🧭',t,tx:'Yeni rota önerisi: '+r.name,sub:r.km?r.km+' km':'',go:'#rota-'+r.id})});
+ R.forEach(r=>{const t=r.t?Date.parse(r.t+'T00:00:00+03:00')+1:0;if(t>lim&&t<=now)out.push({k:'rt|'+r.id,ic:'🧭',t,tx:'Yeni rota önerisi: '+r.name,sub:r.km?r.km+' km':'',go:'#rota-'+r.id})});
  /* yeni üyeler (onay zamanı pub/onayli.at'ta; yoksa başvuru zamanı) */
  if(!mem){const A=out.filter(x=>x.a).sort((a,b)=>b.t-a.t),B=out.filter(x=>!x.a).sort((a,b)=>b.t-a.t);return [...A,...B].slice(0,40)}
  const at=(CL.pub&&CL.pub.onayli&&CL.pub.onayli.at&&typeof CL.pub.onayli.at==='object')?CL.pub.onayli.at:{};
@@ -1872,7 +1872,6 @@ document.addEventListener('change',async e=>{const c=e.target.closest('input[dat
 function nbClose(){const p=$('#nbPanel'),b=$('#nbBtn');if(!p||p.hidden)return;p.hidden=true;NBOP=new Set();if(b)b.setAttribute('aria-expanded','false');nbPaint()}
 document.addEventListener('click',e=>{const t=e.target;
  if(t.closest('#nbBtn')){const p=$('#nbPanel');if(p.hidden)nbOpen();else nbClose();return}
- if(t.closest('[data-nbopen]')){e.preventDefault();nbOpen();return}
  if(t.closest('[data-nbx]')){nbClose();$('#nbBtn').focus();return}
  if(t.closest('[data-nbread]')){nbRead(NBL.map(x=>x.k));nbPaint();return}
  const a=t.closest('a[data-nbk]');if(a){nbRead([a.dataset.nbk]);if(a.getAttribute('href')===location.hash){e.preventDefault();try{route()}catch(x){}}const el=a.dataset.nbel,wo=!$('#nbPanel').hidden;nbClose();if(!wo)nbPaint();if(el)setTimeout(()=>{const x=document.getElementById(el);if(x)x.scrollIntoView({behavior:'smooth',block:'start'})},450);return}
