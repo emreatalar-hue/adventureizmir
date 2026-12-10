@@ -981,13 +981,20 @@ async function fotoPrep(file){if(!FADD)return;const ctx={...FADD};if(!/^image\//
   try{await ownOk();const cur=(FOTO[sh]&&FOTO[sh][CL.uid])||{items:[]};await CL.db.doc(sh+'/'+CL.uid).set({items:[...(cur.items||[]),it]});c.remove();if(FADD){FADD.pin=null;drawMap(FADD.el,FADD.o)}toast('Fotoğraf haritaya eklendi.')}
   catch(e){msg.textContent='Kaydedilemedi: bu sayfada yazma yetkin yok ya da bağlantı koptu.';bt.disabled=false}}}
 function fotoSeq(r){return fotoList(r).map(q=>({sh:q.sh,uid:q.uid,id:q.id,k:+q.k||0,t:+q.t||0})).sort((a,b)=>a.k-b.k||a.t-b.t)}
+/* kartta gezinme sırası: önce aynı rotanın fotoğrafları (km sırasıyla), sonra öteki bütün fotoğraflar (en yeniden eskiye) */
+function fotoSeqAll(r){const A=fotoSeq(r),k=new Set(A.map(q=>q.sh+'|'+q.uid+'|'+q.id));return A.concat(fotoAll().filter(q=>!k.has(q.sh+'|'+q.uid+'|'+q.id)).sort((a,b)=>(+b.t||0)-(+a.t||0)).map(q=>({sh:q.sh,uid:q.uid,id:q.id,k:+q.k||0,t:+q.t||0})))}
 async function fotoCard(sh,uid,id,seq){const d=FOTO[sh]&&FOTO[sh][uid];const f=d&&(d.items||[]).find(x=>x.id===id);if(!f||!fOK(f.img))return;
- const SQ=(seq&&seq.length?seq:fotoSeq(f.r)).filter(q=>{const u=FOTO[q.sh]&&FOTO[q.sh][q.uid];return u&&(u.items||[]).some(x=>x&&x.id===q.id&&fOK(x.img))});const si=SQ.findIndex(q=>q.sh===sh&&q.uid===uid&&q.id===id);const nav=SQ.length>1&&si>=0;
+ const SQ=(seq&&seq.length?seq:fotoSeqAll(f.r)).filter(q=>{const u=FOTO[q.sh]&&FOTO[q.sh][q.uid];return u&&(u.items||[]).some(x=>x&&x.id===q.id&&fOK(x.img))});const si=SQ.findIndex(q=>q.sh===sh&&q.uid===uid&&q.id===id);const nav=SQ.length>1&&si>=0;
  let c=document.getElementById('mcard');if(!c){c=document.createElement('div');c.id='mcard';c.setAttribute('role','dialog');document.body.appendChild(c)}
  const can=CL.uid&&(uid===CL.uid||CL.owner);c.hidden=false;c.style.display='';const tok=c.__tok=(c.__tok||0)+1;const fk=document.activeElement&&c.contains(document.activeElement)?(document.activeElement.classList.contains('fprv')?'.fprv':document.activeElement.classList.contains('fnx')?'.fnx':''):'';
  c.innerHTML=`<button class="x" aria-label="Kapat">×</button><div class="fwrap"><img class="fprev" alt="">${nav?`<button type="button" class="fnav fprv" aria-label="Önceki fotoğraf">‹</button><button type="button" class="fnav fnx" aria-label="Sonraki fotoğraf">›</button><span class="fcnt">${si+1} / ${SQ.length}</span>`:''}</div><b class="fc"></b><small class="mute fby"></small><div class="mcb"><a class="btn sm" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${+f.p[1]},${+f.p[0]}">Haritada aç</a>${can?'<button class="btn sm" data-fdel>Fotoğrafı sil</button>':''}</div>`;
  c.querySelector('.fprev').src=f.img;c.querySelector('.fprev').alt=f.c||'Rota fotoğrafı';c.querySelector('.fc').textContent=f.c||'Rota fotoğrafı';
  c.querySelector('.x').onclick=()=>c.remove();
+ /* fotoğrafın kenarındaki boş alana dokununca kart kapanır */
+ c.querySelector('.fwrap').addEventListener('click',e=>{const t=e.target;if(t.classList.contains('fwrap'))return c.remove();if(!t.classList.contains('fprev'))return;
+  /* resim kutuya sığdırıldığı için yanlarında gri boşluk kalır: oraya dokunulduysa kapat */
+  const r=t.getBoundingClientRect(),nw=t.naturalWidth,nh=t.naturalHeight;if(!nw||!nh)return;const k=Math.min(r.width/nw,r.height/nh),w=nw*k,h=nh*k,x0=r.left+(r.width-w)/2,y0=r.top+(r.height-h)/2;
+  if(e.clientX<x0||e.clientX>x0+w||e.clientY<y0||e.clientY>y0+h)c.remove()});
  if(nav){const go=dlt=>{const q=SQ[(si+dlt+SQ.length)%SQ.length];fotoCard(q.sh,q.uid,q.id,SQ)};c.querySelector('.fprv').onclick=e=>{e.stopPropagation();go(-1)};c.querySelector('.fnx').onclick=e=>{e.stopPropagation();go(1)};
   const w=c.querySelector('.fwrap');let x0=null;w.addEventListener('touchstart',e=>{x0=e.touches[0].clientX},{passive:true});w.addEventListener('touchend',e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)>40)go(dx<0?1:-1)})}
  const del=c.querySelector('[data-fdel]');if(del)del.onclick=async()=>{if(del.dataset.ok!=='1'){del.dataset.ok='1';del.textContent='Silmeyi onayla';return}del.disabled=true;try{const d2=FOTO[sh]&&FOTO[sh][uid];await CL.db.doc(sh+'/'+uid).set({items:((d2&&d2.items)||[]).filter(x=>x&&x.id!==id)});c.remove();toast('Fotoğraf silindi.')}catch(e){del.disabled=false;del.textContent='Silinemedi'}}
