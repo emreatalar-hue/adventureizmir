@@ -491,9 +491,10 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
         if (m === 'DELETE') { delete coll(c)[id]; store.save(); notify(c, id); return json(res, 200, { ok: true }); }
         const b = await readBody(req);
         if (!b || typeof b !== 'object' || Array.isArray(b)) return json(res, 400, { error: 'belge bir nesne olmalı' });
-        if (store.tooBig()) return json(res, 507, { error: 'sunucu depolama sınırı doldu; yöneticiye haber ver' });
         const prev = Object.hasOwn(coll(c), id) ? coll(c)[id] : null;
         const data = m === 'PATCH' ? { ...(prev ? prev.data : {}), ...b } : b;
+        // sınır dolduysa yalnız belgeyi büyütmeyen yazımlar kabul edilir (ör. fotoğraf silerek yer açmak)
+        if (store.tooBig() && JSON.stringify(data).length > (prev ? JSON.stringify(prev.data).length : 0)) return json(res, 507, { error: 'sunucu depolama sınırı doldu; yöneticiye haber ver' });
         if (JSON.stringify(data).length > (LIMIT[c] || MAX_DOC)) return json(res, 413, { error: 'belge çok büyük' });
         coll(c)[id] = { data, t: now(), by: u.id };
         store.save(); notify(c, id);

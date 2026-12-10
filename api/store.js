@@ -9,14 +9,15 @@ function writeJson(fd, S) {
   let buf = [], len = 0, total = 0;
   const out = () => { if (!buf.length) return; const b = Buffer.from(buf.join(''), 'utf8'); fs.writeSync(fd, b); total += b.length; buf = []; len = 0; };
   const w = s => { buf.push(s); len += s.length; if (len > 1 << 20) out(); };
-  const ents = o => Object.keys(o).filter(k => o[k] !== undefined && typeof o[k] !== 'function');
+  const ents = o => Object.keys(o).filter(k => o[k] !== undefined && typeof o[k] !== 'function' && typeof o[k] !== 'symbol');
+  const plain = o => o && typeof o === 'object' && !Array.isArray(o) && Object.getPrototypeOf(o) === Object.prototype && typeof o.toJSON !== 'function';
   w('{'); ents(S).forEach((k, i) => {
     w((i ? ',' : '') + JSON.stringify(k) + ':');
     const v = S[k];
-    if (k === 'data' && v && typeof v === 'object' && !Array.isArray(v)) {
+    if (k === 'data' && plain(v)) {
       w('{'); ents(v).forEach((c, j) => {
         const C = v[c]; w((j ? ',' : '') + JSON.stringify(c) + ':');
-        if (C && typeof C === 'object' && !Array.isArray(C)) { w('{'); ents(C).forEach((id, m) => w((m ? ',' : '') + JSON.stringify(id) + ':' + JSON.stringify(C[id]))); w('}'); }
+        if (plain(C)) { w('{'); let m = 0; ents(C).forEach(id => { const x = JSON.stringify(C[id]); if (x === undefined) return; w((m++ ? ',' : '') + JSON.stringify(id) + ':' + x); }); w('}'); }
         else w(JSON.stringify(C));
       }); w('}');
     } else w(JSON.stringify(v));
@@ -42,11 +43,11 @@ function createStore(dir) {
   const MAX_TOTAL = +process.env.UYELIK_MAX_MB > 0 ? +process.env.UYELIK_MAX_MB * 1048576 : 100 * 1048576;
   function flush() {
     timer = null;
+    const tmp = file + '.tmp-' + process.pid;
     try {
       fs.mkdirSync(dir, { recursive: true });
-      const tmp = file + '.tmp-' + process.pid;
       // parça parça yazılır: bütün veri tek dizgiye çevrilmez, bellekte en çok bir belge kadar yer tutar
-      const fd = fs.openSync(tmp, 'w'); try { size = writeJson(fd, S); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+      const fd = fs.openSync(tmp, 'w'); try { const n = writeJson(fd, S); fs.fsyncSync(fd); if (fs.fstatSync(fd).size !== n) throw new Error('dosya eksik yazıldı (disk dolu olabilir)'); size = n; } finally { fs.closeSync(fd); }
       try { fs.copyFileSync(file, file + '.bak'); } catch (e) { /* ilk yazım */ }
       fs.renameSync(tmp, file);
       // günlük yedek (son 14 gün)
@@ -56,7 +57,7 @@ function createStore(dir) {
         fs.readdirSync(dir).filter(f => /^uyelik-\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort().slice(0, -14).forEach(f => { try { fs.unlinkSync(path.join(dir, f)); } catch (e) { /* */ } });
       }
       lastError = null;
-    } catch (e) { lastError = String(e && e.message || e); console.error('[üyelik] kaydedilemedi', e); }
+    } catch (e) { lastError = String(e && e.message || e); console.error('[üyelik] kaydedilemedi', e); try { fs.unlinkSync(tmp); } catch (x) { /* yok */ } }
   }
   return {
     get S() { return S; },
