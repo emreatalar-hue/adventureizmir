@@ -15,6 +15,8 @@ Site Türkçedir; tüm metin, commit mesajı ve rapor Türkçe yazılır. Yer ad
 - `updater/live-update.js`, artifact'teki `data/update.js` ile aynı dosyadır; biri değişirse diğeri de güncellenir.
 
 ## Değişiklik yaparken
+- Gönderimden önce `npm run kontrol` çalıştırılır (sözdizimi, Dockerfile, testler, sunucu açılışı, 95 MB veriyle bellek); `npm test` de geçmelidir.
+- Bellek (Emre'nin kararı, 2026-12-10): Easypanel'de servis bellek limiti 1024 MB. Dockerfile'da Node yığını 640 MB (`NODE_OPTIONS`), üyelik verisi en çok 100 MB (`UYELIK_MAX_MB`); sınır dolunca yalnız belgeyi büyütmeyen yazımlar kabul edilir. Veri parça parça yazılır (`writeJson`). Durum: /healthz `bellekMB`, `uyelikMB`.
 - Gönderimden önce `npm test` geçmelidir. Ayrıca her `<script>` bloğu `new Function` ile sözdizimi açısından denetlenir (test bunu yapar).
 - Konsepti ve tasarımı bozmayan, küçük ve hedefli değişiklikler yapılır. Büyük kararlar Emre'ye sorulur.
 - Commit mesajları Türkçe ve açıklayıcı olur. `main`'e her gönderim Easypanel'de kendiliğinden yayına çıkar: GitHub deposundaki webhook (yalnız push, JSON) Easypanel'in "Dağıtım Tetikleyicisi" adresini çağırır (2026-12-10'da kuruldu). Easypanel dağıtımları sıraya alır; başka servisler dağıtılıyorsa birkaç dakika sürebilir.
