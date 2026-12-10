@@ -108,7 +108,7 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
   }
   // olayı yapan üye başına günlük üst sınır (istenmeyen bildirim seline karşı)
   if (!S.pushLim) S.pushLim = {};
-  const QUOTA = { tur: 3, foto: 5 };
+  const QUOTA = { tur: 3, grup: 3, foto: 5 };
   function quota(uid, cat) { const k = cat + '|' + uid, d = istDay(); let c = S.pushLim[k]; if (!c || c.d !== d) c = S.pushLim[k] = { d, n: 0 }; if (c.n >= (QUOTA[cat] || 1e9)) return false; c.n++; save(); return true; }
   const seen = k => Object.hasOwn(S.pushSeen, k);
   const mark = k => { S.pushSeen[k] = Date.now(); save(); };
@@ -193,7 +193,7 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
   }
   // grup turu açıldı
   function groupCreated(uid, g) {
-    if (!g || seen('gr|' + g.id) || !quota(uid, 'tur')) return; const when = new Date(g.start).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'long', weekday: 'long', hour: '2-digit', minute: '2-digit' });
+    if (!g || seen('gr|' + g.id) || !quota(uid, 'grup')) return; const when = new Date(g.start).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'long', weekday: 'long', hour: '2-digit', minute: '2-digit' });
     once('gr|' + g.id, { cat: 'tur', title: '👥 Grup turu', body: `${nameOf(uid)} grup turu açtı: ${g.name} · ${when}`, url: '/#turlar', tag: 'gr-' + g.id }, uid);
   }
   // Google Maps bağlantısındaki koordinatlar (kısa bağlantılar /api/gmcoz önbelleğinden, S.gmc)
