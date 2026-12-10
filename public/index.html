@@ -955,7 +955,7 @@ function fotoBar(el,o){let b=el.__fbar;if(!b){b=document.createElement('div');b.
 /* turun üye fotoğrafları: küçük resimler; birine dokununca büyük hali açılır */
 function fotoGal(k){const L=fotoList(k).filter(f=>fOK(f.img));if(!L.length)return;let c=document.getElementById('mcard');if(!c){c=document.createElement('div');c.id='mcard';c.setAttribute('role','dialog');document.body.appendChild(c)}c.hidden=false;c.style.display='';
  c.innerHTML=`<button class="x" aria-label="Kapat">×</button><b>📷 Üye fotoğrafları · ${L.length}</b><div class="fgal">${L.map((f,i)=>`<button type="button" data-fi="${i}"><img alt="" loading="lazy"></button>`).join('')}</div>`;
- c.querySelectorAll('[data-fi]').forEach(bt=>{const f=L[+bt.dataset.fi];const im=bt.querySelector('img');im.src=f.th||f.img;im.alt=f.c||'Rota fotoğrafı';bt.onclick=()=>fotoCard(f.sh,f.uid,f.id,fotoSeq(k))});c.querySelector('.x').onclick=()=>c.remove()}
+ c.querySelectorAll('[data-fi]').forEach(bt=>{const f=L[+bt.dataset.fi];const im=bt.querySelector('img');im.src=f.th||f.img;im.alt=f.c||'Rota fotoğrafı';bt.onclick=()=>fotoCard(f.sh,f.uid,f.id,fotoSeqAll(k))});c.querySelector('.x').onclick=()=>c.remove()}
 function fotoStart(el){fotoStop();const o=maps.get(el);if(!o||!o.foto||!o.foto.key)return;FADD={el,o,pin:null};
  let bd=document.getElementById('fbd');if(!bd){bd=document.createElement('div');bd.id='fbd';bd.onclick=fotoStop;document.body.appendChild(bd)}bd.classList.add('on');
  el.classList.add('fx');const hn=document.createElement('div');hn.className='fhint';hn.innerHTML='<span>📍 Fotoğrafın çekildiği yere dokun<small>Rotaya en fazla 2,5 km uzaklıkta</small></span><button class="btn sm" type="button">Bitti</button>';hn.querySelector('button').onclick=e=>{e.stopPropagation();fotoStop()};hn.addEventListener('pointerdown',e=>e.stopPropagation());el.appendChild(hn);
@@ -991,7 +991,7 @@ async function fotoCard(sh,uid,id,seq){const d=FOTO[sh]&&FOTO[sh][uid];const f=d
  c.querySelector('.fprev').src=f.img;c.querySelector('.fprev').alt=f.c||'Rota fotoğrafı';c.querySelector('.fc').textContent=f.c||'Rota fotoğrafı';
  c.querySelector('.x').onclick=()=>c.remove();
  /* fotoğrafın kenarındaki boş alana dokununca kart kapanır */
- c.querySelector('.fwrap').addEventListener('click',e=>{const t=e.target;if(t.classList.contains('fwrap'))return c.remove();if(!t.classList.contains('fprev'))return;
+ c.querySelector('.fwrap').addEventListener('click',e=>{const t=e.target;/* oku az ıskalayan dokunuş kartı kapatmasın */if([...c.querySelectorAll('.fnav')].some(n=>{const b=n.getBoundingClientRect();return e.clientX>b.left-16&&e.clientX<b.right+16&&e.clientY>b.top-16&&e.clientY<b.bottom+16}))return;if(t.classList.contains('fwrap'))return c.remove();if(!t.classList.contains('fprev'))return;
   /* resim kutuya sığdırıldığı için yanlarında gri boşluk kalır: oraya dokunulduysa kapat */
   const r=t.getBoundingClientRect(),nw=t.naturalWidth,nh=t.naturalHeight;if(!nw||!nh)return;const k=Math.min(r.width/nw,r.height/nh),w=nw*k,h=nh*k,x0=r.left+(r.width-w)/2,y0=r.top+(r.height-h)/2;
   if(e.clientX<x0||e.clientX>x0+w||e.clientY<y0||e.clientY>y0+h)c.remove()});
