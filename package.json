@@ -9,7 +9,8 @@
     "start": "node server.js",
     "veri": "node updater/run.js",
     "veri:osm": "node updater/run.js --osm",
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/*.test.js",
+    "kontrol": "node tools/deploy-kontrol.js"
   },
   "license": "UNLICENSED"
 }

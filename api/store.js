@@ -17,7 +17,7 @@ function createStore(dir) {
     }
   }
   let timer = null, lastError = null, size = 0;
-  const MAX_TOTAL = +process.env.UYELIK_MAX_MB > 0 ? +process.env.UYELIK_MAX_MB * 1048576 : 300 * 1048576;
+  const MAX_TOTAL = +process.env.UYELIK_MAX_MB > 0 ? +process.env.UYELIK_MAX_MB * 1048576 : 150 * 1048576;   // 1024 MB'lık konteyner için güvenli üst sınır
   function flush() {
     timer = null;
     try {

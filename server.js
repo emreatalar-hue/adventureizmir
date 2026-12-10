@@ -79,7 +79,8 @@ async function handle(req, res) {
     let live = null; try { live = JSON.parse(await fsp.readFile(path.join(DATA_DIR, 'status.json'), 'utf8')); } catch (e) { /* henüz yok */ }
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     const se = API && API.store.lastError;
-    return res.end(JSON.stringify({ ok: !se, guncelleme: live, ...(se ? { uyelikHata: se } : {}) }));
+    const mem = process.memoryUsage();
+    return res.end(JSON.stringify({ ok: !se, guncelleme: live, bellekMB: Math.round(mem.rss / 1048576), ...(se ? { uyelikHata: se } : {}) }));
   }
   if (p.startsWith('/api/')) { if (API) return API.handle(req, res, p); res.writeHead(404); return res.end(); }
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }); return res.end(); }
@@ -119,6 +120,8 @@ if (require.main === module) {
   if (process.env.UPDATER !== 'off') require('./updater/scheduler').start({ dataDir: DATA_DIR, publicDir: PUBLIC });
   const stop = () => { if (API) { API.store.flushNow(); API.closeStreams(); } server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 3000).unref(); };
   process.on('SIGTERM', stop); process.on('SIGINT', stop);
+  // bellek gözcüsü: 1024 MB'lık konteyner sınırına yaklaşılırsa günlüğe uyarı yazılır
+  setInterval(() => { const mb = process.memoryUsage().rss / 1048576; if (mb > 850) console.warn(`[bellek] yüksek kullanım: ${Math.round(mb)} MB (sınır 1024 MB)`); }, 60000).unref();
 }
 
 module.exports = { server, handle, API };
