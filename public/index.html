@@ -132,7 +132,7 @@ button,input,select{font:inherit;font-size:16px}
 .maptag b{color:var(--sun2)}
 .zctl{position:absolute;right:12px;bottom:12px;display:grid;gap:4px;z-index:3}
 .zctl button{width:36px;height:36px;border-radius:8px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);font-size:18px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.12)}
-.fig{touch-action:pan-y}.fig.pz{touch-action:none;cursor:grab}.whint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(22,24,26,.78);color:#fff;padding:8px 14px;border-radius:10px;font-size:14px;font-weight:600;pointer-events:none;opacity:0;transition:opacity .2s;z-index:5;white-space:nowrap}.whint.on{opacity:1}.fig.drag{cursor:grabbing}#heroMap{touch-action:pan-y}
+.fig{touch-action:pan-y}.fig.pz{touch-action:none;cursor:grab}.fig.fx{touch-action:none}.whint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(22,24,26,.78);color:#fff;padding:8px 14px;border-radius:10px;font-size:14px;font-weight:600;pointer-events:none;opacity:0;transition:opacity .2s;z-index:5;white-space:nowrap}.whint.on{opacity:1}.fig.drag{cursor:grabbing}#heroMap{touch-action:pan-y}
 .bklg{position:absolute;left:12px;bottom:40px;max-width:min(330px,62%);background:color-mix(in srgb,var(--bg2) 92%,transparent);border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:11.5px;line-height:1.5;display:flex;flex-wrap:wrap;gap:1px 10px;z-index:2;pointer-events:none}
 .bklg b{width:100%;font-size:12px}.bklg span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.bklg i{width:10px;height:10px;border-radius:3px;border:2px solid}
 .bklg small{width:100%;color:var(--mute);font-size:11px}
@@ -1124,7 +1124,7 @@ const grRname=g=>{if(!g.rid)return 'Serbest sürüş';const r=D.routes.find(x=>x
 function grNextSun(){const d=new Date();d.setDate(d.getDate()+((7-d.getDay())%7||7));d.setHours(9,0,0,0);return d}
 const grLocal=d=>{const z=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`};
 async function grLoad(){if(!window.__ADVSRV||!CL.uid||!meOk())return grRender();try{const [a,o]=await Promise.all([grApi('GET','/api/grup'),grApi('GET','/api/ot/durum').catch(()=>null)]);GR.list=a.tours||[];GR.ot=o;GR.err=''}catch(e){GR.err=e.message}grRender()}
-function grRender(){const box=$('#grupBox');if(!box)return;{const m=$('#grMap')&&maps.get($('#grMap'));if(GR.open&&m&&m.view)GR.view={id:GR.open,fit:m.fit,v:{...m.view,c:m.view.c.slice()}}}
+function grRender(){const box=$('#grupBox');if(!box)return;{const m=$('#grMap')&&maps.get($('#grMap'));if(m&&m.__tid){if(m.view&&m.view.u)GR.view={id:m.__tid,fit:m.fit,v:{...m.view,c:m.view.c.slice()}};else if(GR.view&&GR.view.id===m.__tid)GR.view=null}}
  const head=`<div class="sec-t"><h2>👥 Birlikte sür</h2><span class="mute">grup turu · canlı konum</span></div>`;
  if(!window.__ADVSRV){box.innerHTML=head+`<div class="grc"><p>Üyeler kendi aralarında tur açıp birlikte sürebilir, turdakiler birbirinin konumunu canlı görür. Bu bölüm <a href="https://adventureizmir.com/#turlar" target="_blank" rel="noopener">adventureizmir.com</a> adresinde çalışır.</p></div>`;return}
  if(!CL.uid||!meOk()){box.innerHTML=head+`<div class="grc"><p>Onaylı üyeler tur açıp katılabilir; turdakiler birbirinin konumunu canlı görür. <a href="#hesap">Giriş yap</a>.</p></div>`;return}
@@ -1198,7 +1198,7 @@ function wheelHint(el){let h=el.querySelector('.whint');if(!h){h=document.create
 function enablePanZoom(el){if(el.__pz)return;el.__pz=1;el.classList.add('pz');
  const ctl=document.createElement('div');ctl.className='zctl';ctl.innerHTML='<button aria-label="Yakınlaştır">+</button><button aria-label="Uzaklaştır">−</button><button aria-label="Haritayı sıfırla">⟲</button>';el.appendChild(ctl);
  const [bi,bo,br]=ctl.querySelectorAll('button');const O=()=>maps.get(el);
- bi.onclick=e=>{e.stopPropagation();const o=O();if(o&&o._m)zoomAt(el,o,1.5,o._m.cx,o._m.cy)};bo.onclick=e=>{e.stopPropagation();const o=O();if(o&&o._m)zoomAt(el,o,1/1.5,o._m.cx,o._m.cy)};br.onclick=e=>{e.stopPropagation();const o=O();if(!o)return;o.view=null;drawMap(el,o)};
+ bi.onclick=e=>{e.stopPropagation();const o=O();if(o&&o._m)zoomAt(el,o,1.5,o._m.cx,o._m.cy)};bo.onclick=e=>{e.stopPropagation();const o=O();if(o&&o._m)zoomAt(el,o,1/1.5,o._m.cx,o._m.cy)};br.onclick=e=>{e.stopPropagation();const o=O();if(!o)return;o.view=null;if(el.id==='grMap'&&typeof GR!=='undefined'&&GR.view&&GR.view.id===o.__tid)GR.view=null;drawMap(el,o)};
  /* tekerlek: tam ekran haritada doğrudan, sayfadaki haritalarda Ctrl/⌘ ile (sayfa kaydırması engellenmez); adım büyüklüğüne göre, kare başına bir çizim */
  let wz=null;el.addEventListener('wheel',e=>{const o=O();if(!o||!o.view||!o._m)return;const full=!!el.closest('#pxfo')||el.classList.contains('fx');if(!full&&!(e.ctrlKey||e.metaKey)){wheelHint(el);return}
   e.preventDefault();let d=e.deltaY;if(!d)return;if(e.deltaMode===1)d*=16;else if(e.deltaMode===2)d*=400;const f=Math.max(1/1.25,Math.min(1.25,Math.exp(-d*.002)));const r=el.getBoundingClientRect();
@@ -3006,7 +3006,7 @@ function plInitMap(){addLay($('.plmap'),true);const s=$('#plSvg');let drag=null,
  /* ekran → harita: SVG'nin gerçek dönüşümüyle (telefonda kutu oranı farklı, harita ortalanıyor) */
  const pt=e=>{const m=s.getScreenCTM();if(m){const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse());return [p.x,p.y]}const b=s.getBoundingClientRect();return [PV.x+(e.clientX-b.left)/b.width*PV.w,PV.y+(e.clientY-b.top)/b.height*PV.h]};
  const kpx=()=>{const m=s.getScreenCTM();return m&&m.a?1/m.a:PV.w/(s.getBoundingClientRect().width||932)};
- let wz=null;s.addEventListener('wheel',e=>{e.preventDefault();let d=e.deltaY;if(!d)return;if(e.deltaMode===1)d*=16;else if(e.deltaMode===2)d*=400;const f=Math.max(1/1.2,Math.min(1.2,Math.exp(d*.002)));const [x,y]=pt(e);
+ let wz=null;s.addEventListener('wheel',e=>{if(!(e.ctrlKey||e.metaKey)){wheelHint($('.plmap'));return}e.preventDefault();let d=e.deltaY;if(!d)return;if(e.deltaMode===1)d*=16;else if(e.deltaMode===2)d*=400;const f=Math.max(1/1.2,Math.min(1.2,Math.exp(d*.002)));const [x,y]=pt(e);
   if(!wz){wz={f:1};requestAnimationFrame(()=>{const z=wz;wz=null;plZoom(z.f,z.x,z.y)})}wz.f*=f;wz.x=x;wz.y=y},{passive:false});
  const PP=new Map();let pd=0;
  s.addEventListener('pointerdown',e=>{PP.set(e.pointerId,[e.clientX,e.clientY]);try{s.setPointerCapture(e.pointerId)}catch(er){}
