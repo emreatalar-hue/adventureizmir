@@ -104,19 +104,32 @@ test('abonelik, tercihler ve olay bildirimleri', async () => {
     sent.length = 0; await call('POST', '/api/push/olay', 'tok3', { tip: 'tur', t }); await wait(50); assert.strictEqual(sent.length, 0, 'bir kez');
 
     // gelecek zamanlı tur reddedilir; yurt dışı noktalı turun adı yazılmaz; günlük sınır (3)
-    const tf = Date.now() + 864e5, t2 = Date.now() - 1000, t3 = Date.now() - 2000, t4 = Date.now() - 3000;
-    await call('PUT', '/api/db/ppx/u3', 'tok3', { items: [{ ad: 'Bozdağ turu', u: 'https://www.google.com/maps/dir/38.42,27.14/38.36,28.1/', k: 240, t }, { ad: 'Gelecek', u: 'https://www.google.com/maps/dir/38.42,27.14/38.36,28.1/', t: tf }, { ad: 'Selanik turu', u: 'https://www.google.com/maps/dir/38.42,27.14/40.64,22.94/', k: 900, t: t2 }, { ad: 'Üçüncü', u: 'https://www.google.com/maps/dir/38.42,27.14/38.36,28.1/', t: t3 }, { ad: 'Dördüncü', u: 'https://www.google.com/maps/dir/38.42,27.14/38.36,28.1/', t: t4 }] });
+    const tf = Date.now() + 864e5, t2 = Date.now() - 1000, t3 = Date.now() - 2000, t4 = Date.now() - 3000, t5 = Date.now() - 4000;
+    await call('PUT', '/api/db/ppx/u3', 'tok3', { items: [{ ad: 'Bozdağ turu', u: 'https://www.google.com/maps/dir/38.42,27.14/38.36,28.1/', k: 240, t }, { ad: 'Gelecek', u: 'https://www.google.com/maps/dir/38.42,27.14/38.36,28.1/', t: tf }, { ad: 'Selanik turu', u: 'https://www.google.com/maps/dir/38.42,27.14/40.64,22.94/', k: 900, t: t2 }, { ad: 'Üçüncü', u: 'https://www.google.com/maps/dir/38.42,27.14/38.36,28.1/', t: t3 }, { ad: 'Dördüncü', u: 'https://www.google.com/maps/dir/38.42,27.14/38.36,28.1/', t: t4 }, { ad: 'Beşinci', u: 'https://www.google.com/maps/dir/38.42,27.14/38.36,28.1/', t: t5 }] });
     sent.length = 0;
     assert.strictEqual((await (await call('POST', '/api/push/olay', 'tok3', { tip: 'tur', t: tf })).json()).ok, false, 'gelecek zaman');
-    await call('POST', '/api/push/olay', 'tok3', { tip: 'tur', t: t2 }); await wait(50);
-    assert.deepStrictEqual(got(eA, A).map(x => x.body), ["Veli Dış Yol Pasaportu'na yeni bir tur ekledi"], 'yurt dışı turun adı yok');
-    assert.strictEqual((await (await call('POST', '/api/push/olay', 'tok3', { tip: 'tur', t: t3 })).json()).ok, true, '3. tur');
-    assert.strictEqual((await (await call('POST', '/api/push/olay', 'tok3', { tip: 'tur', t: t4 })).json()).ok, false, 'günde en çok 3');
+    assert.strictEqual((await (await call('POST', '/api/push/olay', 'tok3', { tip: 'tur', t: t2 })).json()).ok, false, 'onaysız yurt dışı tur duyurulmaz'); await wait(50);
+    assert.strictEqual(sent.length, 0, 'yurt dışı tur için hiç bildirim yok');
+    assert.strictEqual((await (await call('POST', '/api/push/olay', 'tok3', { tip: 'tur', t: t3 })).json()).ok, true, '2. tur');
+    assert.strictEqual((await (await call('POST', '/api/push/olay', 'tok3', { tip: 'tur', t: t4 })).json()).ok, true, '3. tur');
+    assert.strictEqual((await (await call('POST', '/api/push/olay', 'tok3', { tip: 'tur', t: t5 })).json()).ok, false, 'günde en çok 3');
 
     // grup turu açılınca (Veli'nin günlük tur sınırı doldu; Ali açar)
     sent.length = 0;
-    assert.strictEqual((await call('POST', '/api/grup', 'tok2', { name: 'Pazar sabahı Kemalpaşa', start: Date.now() + 864e5 })).status, 200); await wait(50);
+    const gr = await call('POST', '/api/grup', 'tok2', { name: 'Pazar sabahı Kemalpaşa', start: Date.now() + 864e5 }); assert.strictEqual(gr.status, 200); await wait(50);
     assert.strictEqual(got(eA, A).length, 0); assert.match(got(eB, B)[0].body, /^Ali Kaya grup turu açtı: Pazar sabahı Kemalpaşa · /);
+    // grup turuna katılım (Emre'nin kararı, 2026-12-11): katılan hemen listede, turu açana bildirim
+    const gid = (await gr.json()).tour.id; sent.length = 0;
+    assert.strictEqual((await call('POST', '/api/grup/' + gid + '/katil', 'tok3')).status, 200); await wait(50);
+    assert.deepStrictEqual(got(eA, A).map(x => [x.body, x.url]), [['Veli Dış grup turuna katıldı: Pazar sabahı Kemalpaşa', '/#git/grup/' + gid]], 'turu açana gider');
+    assert.strictEqual(got(eB, B).length, 0, 'katılan kendine almaz'); assert.strictEqual(got(eC, C).length, 0, 'başkalarına gitmez');
+    const gv = await (await call('GET', '/api/grup/' + gid, 'tok3')).json();
+    const kv = gv.people.find(x => x.uid === 'u3'); assert.ok(kv && kv.katildi === true && kv.jt > 0 && !kv.p, 'konumu yokken "katıldı" olarak listede');
+    const gl = (await (await call('GET', '/api/grup', 'tok2')).json()).tours.find(x => x.id === gid);
+    assert.deepStrictEqual(gl.kat.map(x => x.uid), ['u3'], 'zil için turu açana katılanlar');
+    assert.ok(!('kat' in (await (await call('GET', '/api/grup', 'tok3')).json()).tours.find(x => x.id === gid)), 'başkasına katılan listesi verilmez');
+    sent.length = 0; await call('POST', '/api/grup/' + gid + '/ayril', 'tok3'); await call('POST', '/api/grup/' + gid + '/katil', 'tok3'); await call('POST', '/api/grup/' + gid + '/katil', 'tok2'); await wait(50);
+    assert.strictEqual(sent.length, 0, 'yeniden katılımda ve kendi turuna tekrar bildirim yok');
 
     // servis 410 dönerse abonelik silinir; üyelik kaldırılınca bildirim gitmez
     // 403 (VAPID reddi) aboneliği silmez

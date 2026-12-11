@@ -67,7 +67,15 @@ const SEC = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'X-Frame-Options': 'SAMEORIGIN',
-  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(self)'
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(self)',
+  // Yalnız rapor modu (engellemez; ihlaller tarayıcı konsolunda görünür). Haritalar SVG ile çizilir (döşeme yok);
+  // fontlar Google Fonts; Instagram küçük resimleri sunucudan (img/igl), haber/üye görselleri başka sitelerden ve data: olarak gelebilir;
+  // OSRM yalnız claude.ai kopyasında doğrudan çağrılır; telefon bildirimleri sw.js ile aynı kökenden. Satır içi betik ve olay öznitelikleri var.
+  'Content-Security-Policy-Report-Only': [
+    "default-src 'self'", "script-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com data:", "img-src 'self' data: blob: https:", "connect-src 'self' https://router.project-osrm.org",
+    "worker-src 'self'", "manifest-src 'self'", "frame-src 'none'", "form-action 'self'", "object-src 'none'", "base-uri 'self'", "frame-ancestors 'self'"
+  ].join('; ')
 };
 
 async function handle(req, res) {
@@ -80,7 +88,7 @@ async function handle(req, res) {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     const se = API && API.store.lastError;
     const mem = process.memoryUsage();
-    return res.end(JSON.stringify({ ok: !se, guncelleme: live, bellekMB: Math.round(mem.rss / 1048576), ...(API ? { uyelikMB: API.store.sizeMB } : {}), ...(se ? { uyelikHata: se } : {}) }));
+    return res.end(JSON.stringify({ ok: !se, guncelleme: live, bellekMB: Math.round(mem.rss / 1048576), ...(API ? { uyelikMB: API.store.sizeMB } : {}), ...(se ? { uyelikHata: true } : {}) }));   // hata ayrıntısı (dosya yolu vb.) yalnız günlükte (api/store.js)
   }
   if (p.startsWith('/api/')) { if (API) return API.handle(req, res, p); res.writeHead(404); return res.end(); }
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }); return res.end(); }

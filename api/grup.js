@@ -35,7 +35,9 @@ function createGrup({ S, save, now = () => Date.now(), crypto = require('node:cr
   setInterval(sweep, 60000).unref();
 
   const pub = (g, uid) => ({ id: g.id, name: g.name, by: g.by, start: g.start, end: g.end || null, rid: g.rid || null, km: g.km || null, geo: g.geo || null,
-    n: g.people.length, t: g.t || null, joined: !!uid && g.people.includes(uid), ot: !!uid && (g.ot || []).includes(uid), live: !ended(g) && now() >= g.start - 3600e3 });
+    n: g.people.length, t: g.t || null, joined: !!uid && g.people.includes(uid), ot: !!uid && (g.ot || []).includes(uid), live: !ended(g) && now() >= g.start - 3600e3,
+    // turu açana: son katılanlar (🔔 zil için; Emre'nin kararı, 2026-12-11)
+    ...(uid && uid === g.by ? { kat: g.people.filter(x => x !== uid && g.jt && g.jt[x]).map(x => ({ uid: x, t: g.jt[x] })).slice(-20) } : {}) });
 
   function list(uid) { sweep(); return Object.values(S.grup).filter(g => !g.end || now() - g.end < 6 * 3600e3).sort((a, b) => a.start - b.start).map(g => pub(g, uid)); }
 
@@ -49,7 +51,7 @@ function createGrup({ S, save, now = () => Date.now(), crypto = require('node:cr
     const rid = b.rid ? txt(b.rid, 40).replace(/[^A-Za-z0-9_-]/g, '') : '';
     const km = num(b.km, 1, 3000);
     const id = 'g' + crypto.randomBytes(6).toString('hex');
-    S.grup[id] = { id, name, by: uid, start, rid: rid || null, geo: null, km: km ? Math.round(km) : null, people: [uid], t: now() };
+    S.grup[id] = { id, name, by: uid, start, rid: rid || null, geo: null, km: km ? Math.round(km) : null, people: [uid], jt: { [uid]: now() }, t: now() };
     save();
     return { code: 200, tour: pub(S.grup[id], uid) };
   }
@@ -58,12 +60,13 @@ function createGrup({ S, save, now = () => Date.now(), crypto = require('node:cr
 
   function join(uid, id) {
     const g = get(id); if (!g || ended(g)) return { code: 404, error: 'Tur bulunamadı ya da bitti.' };
-    if (!g.people.includes(uid)) { if (g.people.length >= MAX_PEOPLE) return { code: 429, error: 'Tur dolu.' }; g.people.push(uid); save(); }
-    return { code: 200, tour: pub(g, uid) };
+    let yeni = false;
+    if (!g.people.includes(uid)) { if (g.people.length >= MAX_PEOPLE) return { code: 429, error: 'Tur dolu.' }; g.people.push(uid); if (!g.jt || typeof g.jt !== 'object') g.jt = {}; g.jt[uid] = now(); yeni = true; save(); }
+    return { code: 200, tour: pub(g, uid), yeni };
   }
   function leave(uid, id) {
     const g = get(id); if (!g) return { code: 404, error: 'Tur bulunamadı.' };
-    g.people = g.people.filter(x => x !== uid); g.ot = (g.ot || []).filter(x => x !== uid); const L = live.get(id); if (L) L.delete(uid);
+    g.people = g.people.filter(x => x !== uid); if (g.jt) delete g.jt[uid]; g.ot = (g.ot || []).filter(x => x !== uid); const L = live.get(id); if (L) L.delete(uid);
     if (!g.people.length && !g.end) { g.end = now(); live.delete(id); }
     else if (g.by === uid) g.by = g.people[0];   // turu açan ayrılırsa yönetim kalan ilk katılımcıya geçer
     save(); return { code: 200, ok: true };
@@ -108,11 +111,12 @@ function createGrup({ S, save, now = () => Date.now(), crypto = require('node:cr
     if (!g.people.includes(uid)) return { code: 403, error: 'Canlı konumları yalnız turun katılımcıları görür.' };
     const L = live.get(id) || new Map(), t = now();
     const people = g.people.map(u => {
-      const r = L.get(u);
-      if (!r) return { uid: u };
+      const r = L.get(u), jt = (g.jt && g.jt[u]) || null;
+      // katılan herkes listede: konumu henüz yoksa adıyla "katıldı" (Emre'nin kararı, 2026-12-11)
+      if (!r) return { uid: u, jt, katildi: true };
       // durma, son gelen konuma göre hesaplanır: konumu gelmeyen (ekranı kilitli) sürücü "duruyor" görünmez
       const stopNow = r.g - r.a.t >= STOP_MS ? { p: r.a.p, from: r.a.t, to: r.g } : null;
-      return { uid: u, p: r.p, acc: r.acc, t: r.t, stale: t - r.t > STALE_MS, stop: stopNow, stops: r.stops };
+      return { uid: u, jt, p: r.p, acc: r.acc, t: r.t, stale: t - r.t > STALE_MS, stop: stopNow, stops: r.stops };
     });
     return { code: 200, tour: pub(g, uid), people, now: t };
   }

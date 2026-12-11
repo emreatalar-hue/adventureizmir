@@ -5,6 +5,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { createTr } = require('./trsinir');
 
 const CATS = ['uye', 'tur', 'foto', 'kgm', 'hava'];
 const b64u = b => Buffer.from(b).toString('base64url');
@@ -57,6 +58,9 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
     if (!S.vapid) { const k = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' }); const j = k.privateKey.export({ format: 'jwk' }); S.vapid = { pub: b64u(Buffer.concat([Buffer.from([4]), unb64u(j.x), unb64u(j.y)])), d: j.d }; save(); }
     V = S.vapid;
   }
+  // Türkiye sınırı (public/data/tr.json; sayfadaki inTR ile aynı mantık)
+  const TRB = createTr(path.join(path.dirname(indexFile), 'data', 'tr.json'), log);
+  const pxOkd = (uid, t) => { const d = S.data.pub && Object.hasOwn(S.data.pub, 'pxok') && S.data.pub.pxok.data; return !!(d && Array.isArray(d.k) && d.k.includes(uid + '|' + (+t || 0))); };
   const P = unb64u(V.pub);
   const vKey = crypto.createPrivateKey({ key: { kty: 'EC', crv: 'P-256', d: V.d, x: b64u(P.subarray(1, 33)), y: b64u(P.subarray(33, 65)) }, format: 'jwk' });
   const jwtC = new Map();
@@ -90,7 +94,7 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
     if (quiet() && !msg.now) { S.pushQ.push({ msg, except: except || null, t: Date.now() }); S.pushQ = S.pushQ.slice(-60); save(); return 0; }
     let n = 0;
     for (const [uid, x] of Object.entries(S.push)) {
-      if (uid === except || !x || !Array.isArray(x.subs) || !x.subs.length || !member(uid)) continue;
+      if (uid === except || (msg.to && uid !== msg.to) || !x || !Array.isArray(x.subs) || !x.subs.length || !member(uid)) continue;
       if (x.pr && x.pr[msg.cat] === 0) continue;
       for (const s of x.subs) { enq([uid, s, { title: msg.title, body: msg.body, url: msg.url || '/', tag: msg.tag || msg.cat }]); n++; }
     }
@@ -100,7 +104,7 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
     if (quiet() || !S.pushQ.length) return;
     const Q = S.pushQ.filter(j => Date.now() - j.t < 18 * 3600e3); S.pushQ = []; save();
     // aynı türden çok bekleyen varsa tek özet bildirimde toplanır
-    const by = {}; Q.forEach(j => (by[j.msg.cat] = by[j.msg.cat] || []).push(j));
+    const by = {}; Q.forEach(j => { const k = j.msg.cat + '|' + (j.msg.to || ''); (by[k] = by[k] || []).push(j); });   // yalnız bir üyeye gidenler (msg.to) ayrı toplanır
     for (const L of Object.values(by)) {
       if (L.length <= 3) L.forEach(j => broadcast({ ...j.msg, now: 1 }, j.except));
       else { const ex = new Set(L.map(j => j.except)); broadcast({ ...L[L.length - 1].msg, body: L[L.length - 1].msg.body + ` (gece ${L.length - 1} bildirim daha birikti; ayrıntılar sitede)`, now: 1 }, ex.size === 1 ? L[0].except : undefined); }
@@ -108,7 +112,7 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
   }
   // olayı yapan üye başına günlük üst sınır (istenmeyen bildirim seline karşı)
   if (!S.pushLim) S.pushLim = {};
-  const QUOTA = { tur: 3, grup: 3, foto: 5 };
+  const QUOTA = { tur: 3, grup: 3, katil: 3, foto: 5 };
   function quota(uid, cat) { const k = cat + '|' + uid, d = istDay(); let c = S.pushLim[k]; if (!c || c.d !== d) c = S.pushLim[k] = { d, n: 0 }; if (c.n >= (QUOTA[cat] || 1e9)) return false; c.n++; save(); return true; }
   const seen = k => Object.hasOwn(S.pushSeen, k);
   const mark = k => { S.pushSeen[k] = Date.now(); save(); };
@@ -134,8 +138,7 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
     const m = /^(px|pr)\|([^|]+)\|(.+)$/.exec(String(r || '')); if (!m) return { it: null, ok: true, member: false };
     const col = S.data[m[1] === 'px' ? 'ppx' : 'rota'], d = col && col[m[2]], L = d && d.data && Array.isArray(d.data.items) ? d.data.items : [];
     const it = L.find(x => x && (m[1] === 'px' ? String(+x.t || 0) === m[3] : x.id === m[3])) || null;
-    const pts = m[1] === 'px' && it ? linkPts(it.u) : [];
-    const ok = !!it && (m[1] === 'pr' || (pts.length > 0 && pts.every(([la, lo]) => la >= 35.8 && la <= 42.2 && lo >= 25.6 && lo <= 44.9)));
+    const ok = !!it && (m[1] === 'pr' || pxOkd(m[2], it.t) || !TRB.disOrUnknown(S, it.u));
     return { it, ok, member: true };
   }
   const yer = r => { r = String(r || ''); const rt = SITE.routes.find(x => x.id === r); if (rt) return [rt.name + ' rotası', '/#rota-' + r]; for (const p of SITE.pz) if (r === (p.v === 'PZ' ? 'pz-' : 'pz2-') + p.date) return [p.name, '/#turlar']; if (r.startsWith('a-')) return [SITE.arch[r.slice(2)] || 'geçmiş bir tur', '/#turlar'];
@@ -210,15 +213,11 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
     if (!g || seen('gr|' + g.id) || !quota(uid, 'grup')) return; const when = new Date(g.start).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'long', weekday: 'long', hour: '2-digit', minute: '2-digit' });
     once('gr|' + g.id, { cat: 'tur', title: '👥 Grup turu', body: `${nameOf(uid)} grup turu açtı: ${g.name} · ${when}`, url: '/#git/grup/' + encodeURIComponent(g.id), tag: 'gr-' + g.id }, uid);
   }
-  // Google Maps bağlantısındaki koordinatlar (kısa bağlantılar /api/gmcoz önbelleğinden, S.gmc)
-  function linkPts(u0) {
-    let u = String(u0 || ''); if (S.gmc && Object.hasOwn(S.gmc, u)) u = S.gmc[u]; else { try { const h = new URL(u).href; if (S.gmc && Object.hasOwn(S.gmc, h)) u = S.gmc[h]; } catch (e) { /* */ } }
-    let d = u; try { d = decodeURIComponent(u); } catch (e) { /* */ }
-    const out = [];
-    for (const m of d.matchAll(/(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/g)) out.push([+m[1], +m[2]]);
-    for (const m of d.matchAll(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/g)) out.push([+m[1], +m[2]]);
-    for (const m of d.matchAll(/!1d(-?\d+\.\d+)!2d(-?\d+\.\d+)/g)) out.push([+m[2], +m[1]]);
-    return out.slice(0, 200);
+  // grup turuna katılım: yalnız turu açana (kendi katılımı hariç); bir kez, katılan başına günde en çok 3
+  function groupJoined(uid, g) {
+    if (!g || !g.by || g.by === uid) return; const k = 'grk|' + g.id + '|' + uid;
+    if (seen(k) || !quota(uid, 'katil')) return;
+    once(k, { cat: 'tur', title: '👥 Grup turuna katılım', body: `${nameOf(uid)} grup turuna katıldı: ${String(g.name || '').slice(0, 60)}`, url: '/#git/grup/' + encodeURIComponent(g.id), tag: 'grk-' + g.id, to: g.by }, uid);
   }
   // üye turu: Türkiye denetimini site yapar (pxDis); sunucu turun gerçekten yeni eklendiğini doğrular
   function memberTour(uid, t) {
@@ -226,11 +225,10 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
     if (!it || typeof it.ad !== 'string' || !member(uid)) return false;
     const age = Date.now() - +it.t; if (!(age >= -60000 && age < 3600e3)) return false;
     if (seen('px|' + uid + '|' + it.t)) return true;
+    // Türkiye denetimi sitede (pxDis); sunucu da tr.json sınırına bakar: onaysız yurt dışı ya da bağlantısı okunamayan tur hiç duyurulmaz
+    if (!pxOkd(uid, it.t) && TRB.disOrUnknown(S, it.u)) return false;
     if (!quota(uid, 'tur')) return false;
-    // Türkiye denetimi sitede (pxDis); sunucu da bağlantıdaki koordinatlara bakar: Türkiye kutusu dışında nokta varsa ya da
-    // koordinat okunamıyorsa tur adı ve km yazılmaz (onay bekleyen yurt dışı turun adı duyurulmasın)
-    const pts = linkPts(it.u), inBox = pts.length > 0 && pts.every(([la, lo]) => la >= 35.8 && la <= 42.2 && lo >= 25.6 && lo <= 44.9);
-    once('px|' + uid + '|' + it.t, { cat: 'tur', title: '🗺️ Yeni tur', body: inBox ? `${nameOf(uid)} yeni tur ekledi: ${it.ad.slice(0, 60)}${+it.k ? ' · ' + Math.round(+it.k) + ' km' : ''}` : `${nameOf(uid)} Yol Pasaportu'na yeni bir tur ekledi`, url: '/#git/tur/' + encodeURIComponent(uid) + '/' + it.t, tag: 'px-' + uid + '-' + it.t }, uid);
+    once('px|' + uid + '|' + it.t, { cat: 'tur', title: '🗺️ Yeni tur', body: `${nameOf(uid)} yeni tur ekledi: ${it.ad.slice(0, 60)}${+it.k ? ' · ' + Math.round(+it.k) + ' km' : ''}`, url: '/#git/tur/' + encodeURIComponent(uid) + '/' + it.t, tag: 'px-' + uid + '-' + it.t }, uid);
     return true;
   }
 
@@ -259,7 +257,7 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
   setInterval(() => { try { checkLive(); flushQuiet(); const t = Date.now(); let ch = false; for (const [k, v] of Object.entries(S.pushSeen)) if (t - v > 40 * 864e5 && !/^(rt|pz)\|/.test(k)) { delete S.pushSeen[k]; ch = true; } if (ch) save(); } catch (e) { log.warn('[push]', e.message); } }, 5 * 60000).unref();
 
   function dropAll(uid) { if (S.push[uid]) { S.push[uid].subs = []; save(); } }
-  return { api, afterWrite, dropAll, groupCreated, broadcast, checkSite, checkLive, flushQuiet, publicKey: V.pub, _site: () => SITE };
+  return { api, afterWrite, dropAll, groupCreated, groupJoined, broadcast, checkSite, checkLive, flushQuiet, publicKey: V.pub, _site: () => SITE };
 }
 
 module.exports = { createPush, encrypt, CATS, nbIn, nbIzKgm, nbWxDays };

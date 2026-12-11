@@ -77,7 +77,7 @@ npm run veri:osm     # OSM noktalarını da yenile (uzun sürer)
 
 ## Üyelik nasıl çalışır
 
-1. **Giriş:** Ziyaretçi Hesabım sayfasında e-posta adresini yazar ve gelen 6 haneli kodu girer. Kod 10 dakika geçerlidir, tek kullanımlıktır ve 5 hatalı denemeden sonra geçersiz olur. İlk girişte ad soyad istenir; oturum 60 gün açık kalır.
+1. **Giriş:** Ziyaretçi Hesabım sayfasında e-posta adresini yazar ve gelen 6 haneli kodu girer. Kod 10 dakika geçerlidir, tek kullanımlıktır; her ağ (IPv4 /24, IPv6 /64) bir kod için en çok 3 hatalı deneme yapabilir, sonra kod o ağdan geçersiz olur (başka ağdan yapılan yanlış denemeler üyenin kendi ağındaki hakkını yakmaz). Ağlardan bağımsız olarak bir koda toplam 10 yanlış girilince kod yalnız onu isteyen ağdan kullanılabilir. İlk girişte ad soyad istenir; oturum 60 gün açık kalır.
 2. **Başvuru:** Üye motor bilgisini ve isteğe bağlı acil durum bilgilerini doldurup başvurur. Yöneticiye "Yeni üyelik başvurusu" e-postası gider.
 3. **Onay:** Yönetici, Hesabım sayfasındaki yönetici panelinden onaylar. Üyeye "Üyeliğin onaylandı" e-postası gider ve şunlar açılır: tura katılım, haritaya fotoğraf, yorum, galeri, yol pasaportu ve kendi turları.
 4. **Erişim kuralları sunucuda uygulanır:**
@@ -85,6 +85,7 @@ npm run veri:osm     # OSM noktalarını da yenile (uzun sürer)
    - Kişisel ve acil durum bilgilerini yalnızca kişinin kendisi ve yönetici görür.
    - E-posta adreslerini yalnızca yönetici görür.
    - Diğer kurallar `api/index.js` dosyasının başındaki `RULES` tablosundadır.
+   - Onay bekleyen yurt dışı üye turları (Yol Pasaportu) ve bunlara eklenen fotoğraflar okuma yanıtlarından sunucuda da çıkarılır (`suz`, api/index.js): Türkiye sınırı `public/data/tr.json`'dan (`api/trsinir.js`, sayfadaki `inTR` ile aynı mantık); bağlantısı okunamayan (ör. sunucuda henüz çözülmemiş kısa bağlantı ya da tanınmayan adlı durak; adlar yalnız tam il/ilçe/yer adıyla eşleşir) onaysız tur da gizlenir. Turlarda kullanılan kısa bağlantıların çözümü `S.gmt`'de noktalar olarak kalıcı tutulur (500 kayıtlık `S.gmc` önbelleğinden silinse de); tur silinince kaydı da silinir. Tur sahibi, yönetici ve fotoğrafı ekleyen her şeyi görür; telefon bildirimleri de aynı denetimi kullanır.
 5. **Yedek:** `/app/var/uyelik.json` tüm üyelik verisidir; her kayıtta bir önceki sürüm `uyelik.json.bak` olarak saklanır. Easypanel'in volume yedeği ya da bu dosyanın düzenli kopyası yeterlidir.
 
 Aynı `index.html` claude.ai'de de çalışır: orada üyelik claude.ai hesabıyla, burada e-posta koduyla yapılır. İki sürümün üye verileri ayrıdır.
@@ -95,7 +96,7 @@ Aynı `index.html` claude.ai'de de çalışır: orada üyelik claude.ai hesabıy
 - **Güvenilir ağlar:** üyenin daha önce başarıyla girdiği son 10 ağ bloğu (IPv4 /24, IPv6 /64) hesabına yazılır. Bu ağlardan gelen istekler adres başına tavanlara ve hatalı deneme kilitlerine takılmaz; böylece adresi bilen biri üyeyi dışarıda bırakamaz.
 - Sınırlar: aynı adrese aynı ağdan 1 dk ara ve günde 3 kod; yabancı ağlardan adres başına günde 10; IP başına saatte 60, /64 (ya da /24) başına 120, IPv6 /48 başına 240; yeni (kayıtsız) adreslere IP başına saatte 10 (`AUTH_NEW_IP`), site geneli saatte 30 (`AUTH_NEW_H`), günde 200; toplam günde 400 e-posta (`AUTH_DAY_CAP`). Günlük sayaçlar dosyada tutulur; e-posta gönderilemezse sayaçlar geri alınır.
 - Yeni istek, üyenin elindeki geçerli kodu geçersiz kılmaz (adres başına en çok 6 bekleyen kod, her biri 10 dk).
-- Hatalı kod: aynı ağdan adres başına günde 20, adres başına toplam 60 (güvenilir ağlar hariç); kod doğrulamada IP ve ağ sınırı vardır.
+- Hatalı kod: aynı ağdan adres başına günde 20, adres başına günde 60 (güvenilir ağlar hariç); bu sayaçlar dosyada tutulur, yeniden başlatmada sıfırlanmaz. Kod doğrulamada IP ve ağ sınırı vardır. Bellekteki saatlik sayaç tablosu 200.000 anahtarı geçerse en uzun süredir kullanılmayanlar atılır.
 - Kayıtsız adresler için yeni adres sınırı dolarsa yanıt kayıtlı adresle aynıdır (hangi adresin kayıtlı olduğu anlaşılmaz); günde 10 kez olursa yöneticiye uyarı gider.
 - Kısa sürede çok sayıda kayıtsız adrese kod istenirse koruma moduna geçilir. Yönetici uyarı e-postaları günde en fazla 6.
 - `TRUST_PROXY_HOPS`: önündeki güvenilen vekil sayısı (Easypanel/Traefik için 1, önüne Cloudflare eklenirse 2; geçersiz değerde 1). Konteyner portu dışarı açık olmamalı.
