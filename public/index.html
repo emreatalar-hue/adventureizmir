@@ -1766,7 +1766,7 @@ function nbWxDays(w,d0s,today,tourD){const out=[];if(!Array.isArray(w)||!Array.i
   const c=N(w[0][i]),tn=N(w[1]&&w[1][i]),pp=N(w[3]&&w[3][i])||0,mm=N(w[4]&&w[4][i])||0,sn=N(w[5]&&w[5][i])||0;if(c===null)continue;
   const kar=sn>0||(c>=71&&c<=77)||c===85||c===86,buz=tn!==null&&tn<=1,gg=c>=95,yag=!kar&&(mm>=3||(((c>=51&&c<=67)||(c>=80&&c<=82)||gg)&&pp>=50));
   if(kar||buz||yag)out.push({ds,rel:i-ti,tour:isT,kar,buz,yag,gg,tn,mm,pp,sn})}return out}
-if(!Array.isArray(store.nbK))store.nbK=[];store.nbK=store.nbK.filter(x=>typeof x==='string').slice(-400);if(!store.nbF||typeof store.nbF!=='object')store.nbF={};
+if(!Array.isArray(store.nbK))store.nbK=[];store.nbK=store.nbK.filter(x=>typeof x==='string').slice(-400);if(!store.nbF||typeof store.nbF!=='object')store.nbF={};if(!Array.isArray(store.nbH))store.nbH=[];store.nbH=store.nbH.filter(x=>typeof x==='string').slice(-200);
 let NBL=[],NBN={},NBG={t:0,l:[]},NBTR=0;
 function nbSoon(){clearTimeout(window.__nbT);window.__nbT=setTimeout(()=>{nbBuild().catch(()=>{})},400)}
 const nbDay=()=>new Date().toLocaleDateString('sv',{timeZone:'Europe/Istanbul'});
@@ -1837,7 +1837,8 @@ let NBSIG='';function nbPaint(){const btn=$('#nbBtn');const n=NBL.filter(nbUn).l
  if(sig===NBSIG)return;NBSIG=sig;
  const p=$('#nbPanel');if(p&&!p.hidden)nbPanelHTML(p);
 }
-function nbPanelHTML(p){p.innerHTML=`<div class="nbph"><b>Bildirimler</b><button type="button" class="btn sm" data-nbread>Tümünü okundu say</button><button type="button" class="x" data-nbx aria-label="Kapat">×</button></div>${NBL.length?`<ul class="nbl">${NBL.map(nbLi).join('')}</ul>`:'<p class="note" style="margin:12px">Şu an yeni bir şey yok.</p>'}<details class="nbpush" id="nbPushD"${PSH.open?' open':''}><summary><span aria-hidden="true">📲</span> Telefona bildirim${PSH.sub?' <span class="nbok">açık</span>':''}</summary><div id="nbPush">${pshHTML()}</div></details><p class="nbf">Kulüp turu, rota önerisi, İzmir'deki KGM kayıtları ve İzmir için kar, buzlanma ve yağmur uyarıları herkese; yeni üye, üye turu, grup turu ve fotoğraf bildirimleri onaylı üyelere görünür. Bildirimler günü geçince kalkar.</p>`;const d=p.querySelector('#nbPushD');if(d)d.addEventListener('toggle',()=>{PSH.open=d.open;if(d.open)pshLoad(true)})}
+/* "Tümünü okundu say"dan sonra hava, KGM, kulüp turu ve rota önerisi listeden kalkar; yalnız üyelerin hareketleri tarih sırasıyla kalır (yeni bir genel bildirim gelirse yine en üstte görünür) */
+function nbPanelHTML(p){const L=NBL.filter(x=>x.uid||!store.nbH.includes(x.k));p.innerHTML=`<div class="nbph"><b>Bildirimler</b><button type="button" class="btn sm" data-nbread>Tümünü okundu say</button><button type="button" class="x" data-nbx aria-label="Kapat">×</button></div>${L.length?`<ul class="nbl">${L.map(nbLi).join('')}</ul>`:`<p class="note" style="margin:12px">${NBL.length?'Yeni bir şey yok. Üyelerin hareketleri burada tarih sırasıyla görünür.':'Şu an yeni bir şey yok.'}</p>`}<details class="nbpush" id="nbPushD"${PSH.open?' open':''}><summary><span aria-hidden="true">📲</span> Telefona bildirim${PSH.sub?' <span class="nbok">açık</span>':''}</summary><div id="nbPush">${pshHTML()}</div></details><p class="nbf">Kulüp turu, rota önerisi, İzmir'deki KGM kayıtları ve İzmir için kar, buzlanma ve yağmur uyarıları herkese; yeni üye, üye turu, grup turu ve fotoğraf bildirimleri onaylı üyelere görünür. Bildirimler günü geçince kalkar.</p>`;const d=p.querySelector('#nbPushD');if(d)d.addEventListener('toggle',()=>{PSH.open=d.open;if(d.open)pshLoad(true)})}
 function nbRead(keys){store.nbK=[...new Set([...store.nbK,...keys])].slice(-400);save()}
 function nbOpen(){const p=$('#nbPanel'),b=$('#nbBtn');if(!p||!b)return;{const m=$('#menu');if(m&&m.getAttribute('aria-expanded')==='true')m.click()}p.hidden=false;if(matchMedia('(max-width:860px)').matches){const h=document.querySelector('header.top');p.style.top=Math.round(h?h.getBoundingClientRect().bottom+6:70)+'px'}else p.style.top='';b.setAttribute('aria-expanded','true');NBOP=new Set(NBL.filter(nbUn).map(x=>x.k));nbPanelHTML(p);const f=p.querySelector('a,button');if(f)f.focus();nbRead(NBL.map(x=>x.k));const c=b.querySelector('.nbc');c.hidden=true;b.classList.remove('on');b.setAttribute('aria-label','Bildirimler')}
 /* ---------- telefona anlık bildirim (Web Push; yalnız adventureizmir.com) ---------- */
@@ -1890,7 +1891,7 @@ function nbClose(){const p=$('#nbPanel'),b=$('#nbBtn');if(!p||p.hidden)return;p.
 document.addEventListener('click',e=>{const t=e.target;
  if(t.closest('#nbBtn')){const p=$('#nbPanel');if(p.hidden)nbOpen();else nbClose();return}
  if(t.closest('[data-nbx]')){nbClose();$('#nbBtn').focus();return}
- if(t.closest('[data-nbread]')){nbRead(NBL.map(x=>x.k));nbPaint();return}
+ if(t.closest('[data-nbread]')){nbRead(NBL.map(x=>x.k));store.nbH=[...new Set([...store.nbH,...NBL.filter(x=>!x.uid).map(x=>x.k)])].slice(-200);save();NBOP=new Set();NBSIG='';nbPaint();const p=$('#nbPanel');if(p&&!p.hidden){nbPanelHTML(p);p.querySelector('[data-nbread]')?.focus()}return}
  const a=t.closest('a[data-nbk]');if(a){nbRead([a.dataset.nbk]);if(a.getAttribute('href')===location.hash){e.preventDefault();try{route()}catch(x){}}const el=a.dataset.nbel,wo=!$('#nbPanel').hidden;nbClose();if(!wo)nbPaint();if(el)setTimeout(()=>{const x=document.getElementById(el);if(x)x.scrollIntoView({behavior:'smooth',block:'start'})},450);return}
  const p=$('#nbPanel');if(p&&!p.hidden&&!t.closest('#nbPanel'))nbClose()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){const p=$('#nbPanel');if(p&&!p.hidden){nbClose();$('#nbBtn').focus()}}});
