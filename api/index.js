@@ -162,8 +162,15 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
   const TRB = createTr(path.join(process.env.PUBLIC_DIR || path.join(__dirname, '..', 'public'), 'data', 'tr.json'));
   const pxGizli = (uid, it, ok) => !!it && typeof it === 'object' && !ok.has(uid + '|' + (+it.t || 0)) && TRB.disOrUnknown(S, it.u);
   function suz(c, id, data, u, ok) {
-    if (!data || typeof data !== 'object' || !Array.isArray(data.items) || isOwner(u) || (u && id === u.id)) return data;
+    if (!data || typeof data !== 'object' || !Array.isArray(data.items)) return data;
     let items = data.items;
+    if (isOwner(u) || (u && id === u.id)) {
+      // sahibine ve yöneticiye onay bekleyen turlar işaretlenir (_ob): sayfa "Yönetici onayı bekliyor" ve "✓ Onayla" gösterir
+      if (c !== 'ppx') return data;
+      let ch = false;
+      items = items.map(it => { if (it && typeof it === 'object' && pxGizli(id, it, ok())) { ch = true; return { ...it, _ob: 1 }; } return it; });
+      return ch ? { ...data, items } : data;
+    }
     if (c === 'ppx') items = items.filter(it => !pxGizli(id, it, ok()));
     else if (/^f[a-d]$/.test(c)) items = items.filter(f => {
       const m = /^px\|([^|]+)\|(.+)$/.exec(f && typeof f.r === 'string' ? f.r : ''); if (!m || (u && m[1] === u.id)) return true;
@@ -181,8 +188,15 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
     for (const d of Object.values(S.data.ppx || {})) for (const it of (d && d.data && Array.isArray(d.data.items) ? d.data.items : [])) if (it && typeof it.u === 'string' && /^https:\/\/(maps\.app\.)?goo\.gl\//.test(it.u)) used.add(TRB.gk(it.u));
     let ch = false;
     for (const k of Object.keys(S.gmt)) if (!used.has(k)) { delete S.gmt[k]; ch = true; }
-    for (const k of used) if ((!Object.hasOwn(S.gmt, k) || !S.gmt[k] || !Array.isArray(S.gmt[k].p)) && S.gmc && Object.hasOwn(S.gmc, k)) {   // okunamayan (p:null) kayıt yeniden çözümde güncellenir
-      const P = TRB.tourPts({ gmc: S.gmc }, k); S.gmt[k] = { p: P ? P.slice(0, 60).map(q => [+(+q[0]).toFixed(4), +(+q[1]).toFixed(4)]) : null }; ch = true; }
+    const has = k => S.gmc && Object.hasOwn(S.gmc, k);
+    const calc = k => { const P = TRB.tourPts({ gmc: S.gmc }, k); return { p: P ? P.slice(0, 60).map(q => [+(+q[0]).toFixed(4), +(+q[1]).toFixed(4)]) : null, v: TRB.V }; };
+    for (const k of used) {
+      const g = Object.hasOwn(S.gmt, k) ? S.gmt[k] : null;
+      // ayrıştırıcı sürümü eski kayıt: S.gmc çözümü varsa yeni kurallarla yeniden hesaplanır, yoksa okunamayan (p:null)
+      if (g && g.v !== TRB.V) { S.gmt[k] = has(k) ? calc(k) : { p: null, v: TRB.V }; ch = true; }
+      // yeni ya da okunamayan (p:null) kayıt yeniden çözümde güncellenir
+      else if ((!g || !Array.isArray(g.p)) && has(k)) { S.gmt[k] = calc(k); ch = true; }
+    }
     if (ch) store.save();
   }
   gmtSync();
@@ -536,6 +550,8 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
         if (!b || typeof b !== 'object' || Array.isArray(b)) return json(res, 400, { error: 'belge bir nesne olmalı' });
         const prev = Object.hasOwn(coll(c), id) ? coll(c)[id] : null;
         const data = m === 'PATCH' ? { ...(prev ? prev.data : {}), ...b } : b;
+        // okuma yanıtına konan _ob işareti geri yazılırsa saklanmaz
+        if (c === 'ppx' && Array.isArray(data.items)) data.items = data.items.map(it => it && typeof it === 'object' && Object.hasOwn(it, '_ob') ? (({ _ob, ...r }) => r)(it) : it);
         // sınır dolduysa yalnız belgeyi büyütmeyen yazımlar kabul edilir (ör. fotoğraf silerek yer açmak)
         if (store.tooBig() && JSON.stringify(data).length > (prev ? JSON.stringify(prev.data).length : 0)) return json(res, 507, { error: 'sunucu depolama sınırı doldu; yöneticiye haber ver' });
         if (JSON.stringify(data).length > (LIMIT[c] || MAX_DOC)) return json(res, 413, { error: 'belge çok büyük' });

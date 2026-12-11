@@ -12,6 +12,8 @@ const nk = x => String(x).toLocaleLowerCase('tr').normalize('NFD').replace(/[̀-
 const dec = s => { try { return decodeURIComponent(s); } catch (e) { return s; } };
 
 const cache = new Map();
+// ayrıştırıcı sürümü: kurallar değişince artırılır; S.gmt'deki eski sürüm kayıtları açılışta yeniden hesaplanır (api/index.js gmtSync)
+const PARSER_V = 4;
 function createTr(file, log = console) {
   if (cache.has(file)) return cache.get(file);
   let R = null, FOR = [], N = new Map(), ILLER = new Set();
@@ -45,8 +47,18 @@ function createTr(file, log = console) {
     if (IN.size > 5000) IN.clear(); IN.set(ck, ins); return ins;
   }
   // tam ad eşleşmesi (Türkçe harfler ve büyük/küçük harf normalize); kısmi eşleşme okunamayan sayılır (Kastellorizo≠Kaş, Musul≠Muş)
+  // virgülden sonraki her parça yalnız tanınan il/ilçe/yer adı (ör. "Bergama/İzmir"), 5 haneli posta kodu ya da Türkiye olabilir;
+  // başka bir şey varsa ("Karaburun, Albania", "Kemer, Greece") durak okunamayan sayılır
+  const ULKE = new Set(['turkiye', 'turkey', 'turkiye cumhuriyeti']);
+  // posta kodu yalnız Türkiye aralığında (01000–81999)
+  const okTail = part => String(part).split('/').every(raw => { const r = raw.replace(/(^|\s)(0[1-9]|[1-7]\d|8[01])\d{3}(?=\s|$)/g, ' '), k = nk(r); if (!k) return !/\p{L}|\d/u.test(r); return N.has(k) || ULKE.has(k); });
+  // önce NFKC; sonra durak yalnız Türk Latin harfleri, rakam, boşluk ve . - ' / ( ) + , içerebilir. Başka alfabe, sembol, emoji,
+  // bölge göstergesi ya da kontrol/biçim karakteri varsa okunamayan (nk'nin sessizce düşüreceği hiçbir şey kabul edilmez)
+  const IZIN = /^[A-Za-zÇĞİÖŞÜçğıöşüÂâÎîÛû0-9 .\-'\/()+,]*$/;
   const byName = seg => {
-    const w = nk(String(seg).replace(/\+/g, ' ').split(',')[0]); if (!w) return null;
+    const s = String(seg).replace(/\+/g, ' ').normalize('NFKC'); if (!IZIN.test(s)) return null;
+    const parts = s.split(','), w = nk(parts[0]); if (!w) return null;
+    if (!parts.slice(1).every(okTail)) return null;
     if (N.has(w)) return N.get(w);
     // "Ödemiş İzmir" biçimi: sondaki il adı atılıp tam eşleşme denenir
     const ws = w.split(' '); for (let i = ws.length - 1; i > 0; i--) { const tail = ws.slice(i).join(' '), head = ws.slice(0, i).join(' '); if (ILLER.has(tail) && N.has(head)) return N.get(head); }
@@ -57,33 +69,59 @@ function createTr(file, log = console) {
   function tourPts(S, u0) {
     // üye turlarında kullanılan kısa bağlantıların kalıcı çözümü (S.gmt, api/index.js); S.gmc önbelleğinden silinse de korunur
     const g = S.gmt && (Object.hasOwn(S.gmt, String(u0 || '')) ? S.gmt[String(u0 || '')] : Object.hasOwn(S.gmt, gk(u0)) ? S.gmt[gk(u0)] : null);
-    if (g) return Array.isArray(g.p) && g.p.length ? g.p : null;
+    if (g) return g.v === PARSER_V && Array.isArray(g.p) && g.p.length ? g.p : null;   // eski sürüm kayıt güncellenene dek okunamayan
     let u = String(u0 || ''); if (S.gmc && Object.hasOwn(S.gmc, u)) u = S.gmc[u]; else { try { const h = new URL(u).href; if (S.gmc && Object.hasOwn(S.gmc, h)) u = S.gmc[h]; } catch (e) { /* */ } }
-    // yalnız Google Haritalar adresi ayrıştırılır; çözülmemiş kısa bağlantı (maps.app.goo.gl, goo.gl, başka kısaltıcılar) ya da başka
-    // bir adres okunamayan sayılır: bağlantıya eklenmiş sahte koordinat/ad (#, ?…) kararı etkilemesin
-    let host = ''; try { host = new URL(u).hostname.toLowerCase(); } catch (e) { return null; }
-    if (!/^(www\.|maps\.)?google\.[a-z]{2,3}(\.[a-z]{2})?$/.test(host)) return null;
-    const d = dec(u), out = []; let m, data = 0;
-    for (m of d.matchAll(/!1d(-?\d+\.\d+)!2d(-?\d+\.\d+)/g)) { out.push([+m[1], +m[2]]); data++; }
-    for (m of d.matchAll(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/g)) out.push([+m[2], +m[1]]);
-    const dm = /\/maps\/dir\/([^?#]*)/.exec(u);
-    if (dm) {
-      let named = 0, lost = 0;
-      for (const s0 of dm[1].split('/')) {
-        const seg = dec(s0.replace(/\+/g, ' ')); if (!seg || seg[0] === '@' || seg.startsWith('data=')) break;
-        const c = /^\s*(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)\s*$/.exec(seg); if (c) { out.push([+c[2], +c[1]]); continue; }
-        named++; const p = byName(seg); if (p) out.push(p); else lost++;
-      }
-      // adı tanınmayan durak (ör. yurt dışı bir şehir) ve onu karşılayacak kadar data koordinatı yoksa karar verilemez
-      if (lost && data < named) return null;
+    // Yalnız Google Haritalar adresi ayrıştırılır (gmcoz ile aynı dar liste); çözülmemiş kısa bağlantı ya da başka adres okunamayan sayılır.
+    // Koordinat ve adlar YALNIZ yol (pathname) bölümlerinden okunur: /maps/dir/ durakları, @ harita merkezi, data= parçası.
+    // Sorgu (?…) ve # okunmaz; tek istisna Google'ın resmi api=1 parametreleri (origin, destination, waypoints, query), kesin biçimde.
+    let U; try { U = new URL(u); } catch (e) { return null; }
+    if (U.protocol !== 'https:' || U.username || U.password || U.port || !/^(www\.|maps\.)?google\.com(\.tr)?$/.test(U.hostname.toLowerCase())) return null;
+    // VARSAYILAN RED: yalnız bilinen biçimler (dir, place, search, @) kesin kurallarla okunur; geri kalan her şey okunamayan sayılır
+    // (tur gizlenir, yönetici "✓ Onayla" ile açar).
+    const segs = U.pathname.split('/').slice(1).map(x => dec(x.replace(/\+/g, ' ')));
+    if (segs[0] !== 'maps') return null;
+    const out = [], COORD = /^\s*(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)\s*$/;
+    // durak: koordinat ya da tanınan tam ad; tanınmayan ad varsa (data koordinatı olsa bile) karar verilemez
+    const stop = x => { const c = COORD.exec(x); if (c) return [+c[2], +c[1]]; return byName(x); };
+    let kind = segs[1] || '', rest;
+    if (kind.startsWith('@')) { kind = '@'; rest = segs.slice(1); } else if (['dir', 'place', 'search'].includes(kind)) rest = segs.slice(2); else return null;
+    // yol: önce ad/durak bölümleri, sonra en çok bir @ ve en çok bir data= (bu sırayla); onlardan sonra başka bölüm olamaz
+    let at = null, dataSeg = '', phase = 0; const body = [];
+    for (const x of rest) {
+      if (!x) continue;
+      if (x[0] === '@') { const c = /^@(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)(,\d+(\.\d+)?[zma])*$/.exec(x); if (!c || phase > 0) return null; at = [+c[2], +c[1]]; phase = 1; continue; }
+      if (x.startsWith('data=')) { if (phase > 1) return null; dataSeg = x; phase = 2; continue; }
+      if (phase > 0) return null; body.push(x);
     }
-    for (m of d.matchAll(/(@)?(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})/g)) if (!m[1]) out.push([+m[3], +m[2]]);
-    if (!out.length) for (m of d.matchAll(/@(-?\d{1,2}\.\d{3,}),(-?\d{1,3}\.\d{3,})/g)) out.push([+m[2], +m[1]]);   // yalnız harita merkezi varsa (yer bağlantısı)
+    // data içindeki yer kimliği (!1s) tek başına engel değil; karar !3d!4d / !1d!2d koordinatlarına göre verilir (Emre'nin kararı, 2026-12-11)
+    // sorgu: yalnız resmi api=1 biçimi okunur; izinli parametreler dışında ya da tekrarlanan parametre varsa okunamayan
+    const keys = [...U.searchParams.keys()], api = U.searchParams.has('api');
+    if (api) {
+      const OK = new Set(['api', 'origin', 'destination', 'waypoints', 'travelmode', 'query']);
+      if (keys.some(k => !OK.has(k)) || new Set(keys).size !== keys.length || U.searchParams.get('api') !== '1' || body.length || at || dataSeg) return null;
+    }
+    const P = k => U.searchParams.get(k);
+    if (kind === 'dir') {
+      if (api) {   // /maps/dir/?api=1&origin=…&destination=…&waypoints=a|b
+        if (!P('destination') || keys.includes('query')) return null;
+        for (const x of [P('origin'), P('destination'), ...String(P('waypoints') || '').split('|')].filter(x => x !== null && x !== '')) { const p = stop(x); if (!p) return null; out.push(p); }
+      } else { if (!body.length) return null; for (const x of body) { const p = stop(x); if (!p) return null; out.push(p); } }
+    } else if (kind === 'search') {
+      if (api) { if (!P('query') || keys.some(k => k !== 'api' && k !== 'query')) return null; const p = stop(P('query')); if (!p) return null; out.push(p); }
+      else { if (body.length !== 1) return null; const p = stop(body[0]); if (!p) return null; out.push(p); }
+    } else if (kind === 'place') {
+      // yer adı tam eşleşmeyle tanınmalı ve @/data koordinatları da Türkiye içi olmalı
+      if (api || body.length !== 1) return null; const p = stop(body[0]); if (!p) return null; out.push(p);
+    } else if (api || !at) return null;   // /maps/@enlem,boylam
+    let m;
+    for (m of dataSeg.matchAll(/!1d(-?\d+\.\d+)!2d(-?\d+\.\d+)/g)) out.push([+m[1], +m[2]]);
+    for (m of dataSeg.matchAll(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/g)) out.push([+m[2], +m[1]]);
+    if (at && kind !== 'dir') out.push(at);   // harita merkezi: yer, arama ve @ bağlantılarında
     return out.length ? out.slice(0, 200) : null;
   }
   // Türkiye dışına çıkıyor ya da okunamıyor mu (onay ayrıca denetlenir)
   function disOrUnknown(S, u) { const P = tourPts(S, u); return !P || P.some(p => inTR(p) === false); }
-  const api = { inTR, tourPts, disOrUnknown, gk, ready: !!R };
+  const api = { inTR, tourPts, disOrUnknown, gk, V: PARSER_V, ready: !!R };
   cache.set(file, api); return api;
 }
 

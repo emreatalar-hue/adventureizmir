@@ -124,6 +124,50 @@ test('çözülmemiş kısa bağlantıya eklenen sahte koordinat/ad kararı etkil
   assert.strictEqual(P.api({ id: 'u5' }, 'olay', { tip: 'tur', t: items[0].t }).ok, true, 'çözülünce duyurulur');
 });
 
+test('Google adresinde koordinat/ad yalnız yol bölümünden okunur; sorgu, # ve yabancı alan adları kararı etkilemez', async () => {
+  const G = 'https://www.google.com';
+  const saldiri = [G + '/maps/dir/Atina/Selanik/?a=!1d27.14!2d38.42!1d27.5!2d38.3', G + '/maps/place/Atina#/maps/dir/38.4237,27.1428/38.2286,27.9722/',
+    G + '/maps/place/Atina?x=/maps/dir/%C4%B0zmir/Bergama/', G + '/maps/search/Atina?q=38.4237,27.1428', G + '/maps/@37.98,23.72,12z?x=38.4237,27.1428',
+    G + '/maps/dir/Atina/Selanik/data=!4m2!4m1!3e0?x=!1d27.1!2d38.4!1d27.2!2d38.5', G + '/maps/dir/Atina/%C4%B0zmir/data=!4m6!4m5!1m1!1d27.14!2d38.42!1m1!1d27.14!2d38.42',
+    'https://www.google.xyz/maps/dir/38.4237,27.1428/38.2286,27.9722/', 'https://www.google.com.ev/maps/dir/38.4237,27.1428/38.2286,27.9722/',
+    // varsayılan red: api=1'de yer kimliği, bilinmeyen ya da tekrarlanan parametre
+    G + '/maps/dir/?api=1&origin=%C4%B0zmir&destination=Bergama&destination_place_id=ChIJabc', G + '/maps/dir/?api=1&origin=%C4%B0zmir&origin_place_id=ChIJabc&destination=Bergama',
+    G + '/maps/dir/?api=1&destination=Bergama&waypoints=Bergama&waypoint_place_ids=ChIJabc', G + '/maps/search/?api=1&query=Bergama&query_place_id=ChIJabc',
+    G + '/maps/dir/?api=1&destination=Bergama&destination=Atina', G + '/maps/dir/?api=1&destination=Bergama&foo=1',
+    // yer adı tanınmalı (Türkiye içi koordinat yetmez)
+    G + '/maps/place/Atina/@38.4237,27.1428,12z', G + '/maps/place/Paris/@38.4237,27.1428,12z/data=!3m1!4b1',
+    // @ ya da data= bölümünden sonra başka bölüm; yer kimlikli (!1s) ama yurt dışı koordinatlı bağlantı
+    G + '/maps/dir/%C4%B0zmir/Bergama/@38.4,27.1,10z/Atina', G + '/maps/dir/%C4%B0zmir/Bergama/data=!4m2!4m1!3e0/Atina',
+    G + '/maps/place/Bergama/@39.12,27.18,15z/data=!3m1!4b1!4m6!3m5!1s0x14b7a1b2c3d4e5f6:0x1a2b3c4d5e6f7a8b!8m2!3d37.9838!4d23.7275',
+    // bilinmeyen biçimler
+    G + '/maps/d/viewer?mid=abc', G + '/maps/embed/v1/place?q=Bergama',
+    // virgülden sonraki parça tanınmalı (Karaburun, Albania ×4 biçim; Ödemiş, Athens, Greece; Kemer, Greece)
+    G + '/maps/dir/%C4%B0zmir/Karaburun,+Albania/', G + '/maps/place/Karaburun,+Albania/@38.63,26.51,12z', G + '/maps/search/Karaburun,+Albania',
+    G + '/maps/dir/?api=1&destination=Karaburun,Albania', G + '/maps/dir/%C4%B0zmir/%C3%96demi%C5%9F,+Athens,+Greece/', G + '/maps/dir/%C4%B0zmir/Kemer,+Greece/',
+    // başka alfabe, tam genişlikli/matematiksel harf, bayrak emojisi; Türkiye dışı posta kodu
+    G + '/maps/dir/%C4%B0zmir/Karaburun+' + encodeURIComponent('Αλβανία') + '/', G + '/maps/dir/%C4%B0zmir/Karaburun+' + encodeURIComponent('Ａｌｂａｎｉａ') + '/',
+    G + '/maps/dir/%C4%B0zmir/' + encodeURIComponent('Karaburun 𝐀𝐥𝐛𝐚𝐧𝐢𝐚') + '/', G + '/maps/search/Karaburun+' + encodeURIComponent('Албания'),
+    G + '/maps/place/Kemer+' + encodeURIComponent('Ελλάδα') + '/@36.6,30.5,12z', G + '/maps/dir/?api=1&destination=' + encodeURIComponent('Karaburun 🇦🇱'),
+    G + '/maps/search/' + encodeURIComponent('Karaburun, İzmir Αλβανία'), G + '/maps/search/' + encodeURIComponent('Kemer, Antalya 🇬🇷'),
+    G + '/maps/search/' + encodeURIComponent('Karaburun, Türkiye Αλβανία'), G + '/maps/search/' + encodeURIComponent('Karaburun, 85100')];
+  const gercek = [G + '/maps/dir/%C4%B0zmir/Bergama/', G + '/maps/dir/%C4%B0zmir/%C3%87e%C5%9Fme/@38.3,26.7,10z/data=!4m8!4m7!1m2!1m1!1d27.1428!2d38.4237!1m2!1m1!1d26.3036!2d38.3236',
+    G + '/maps/dir/?api=1&origin=38.4237,27.1428&destination=Bergama&travelmode=driving', 'https://www.google.com.tr/maps/dir/38.4237,27.1428/38.2286,27.9722/',
+    G + '/maps/place/Bergama/@39.12,27.18,15z', G + '/maps/search/?api=1&query=38.42,27.14', G + '/maps/@38.42,27.14,12z',
+    // Google'ın gerçek ad biçimleri: posta kodu + "İlçe/İl", ", İl, Türkiye"
+    G + '/maps/dir/%C4%B0zmir/Bergama,+35700+Bergama%2F%C4%B0zmir/', G + '/maps/dir/%C4%B0zmir/Sel%C3%A7uk,+%C4%B0zmir,+T%C3%BCrkiye/',
+    // yer kimlikli (!1s) gerçek Türkiye içi uzun bağlantı (Emre'nin kararı, 2026-12-11)
+    G + '/maps/place/Bergama/@39.12,27.18,15z/data=!3m1!4b1!4m6!3m5!1s0x14b7a1b2c3d4e5f6:0x1a2b3c4d5e6f7a8b!8m2!3d39.12!4d27.18'];
+  const t0 = Date.now() - 20000, items = [...saldiri, ...gercek].map((u, i) => ({ ad: (i < saldiri.length ? 'S' : 'G') + i, u, t: t0 + i }));
+  assert.strictEqual((await call('PUT', '/api/db/ppx/u5', { tok: 'toku5', body: { items } })).status, 200);
+  const ad = (await call('GET', '/api/db/ppx/u5', { tok: 'toku3' })).j.doc.data.items.map(x => x.ad);
+  assert.deepStrictEqual(ad, gercek.map((_, i) => 'G' + (saldiri.length + i)), 'yalnız gerçek Türkiye içi uzun bağlantılar görünür');
+  const { createPush } = require('../api/push');
+  const P = createPush({ S: API.store.S, save() {}, publicUrl: 'https://adventureizmir.com', levelOf: () => 2, indexFile: path.join(__dirname, '..', 'public', 'index.html'), liveFile: path.join(dir, 'yok.json'), log: { warn() {} } });
+  saldiri.forEach((u, i) => assert.strictEqual(P.api({ id: 'u5' }, 'olay', { tip: 'tur', t: items[i].t }).ok, false, u));
+  assert.strictEqual(P.api({ id: 'u5' }, 'olay', { tip: 'tur', t: items[saldiri.length + 1].t }).ok, true, 'data\'lı İzmir→Çeşme duyurulur');
+  assert.strictEqual(P.api({ id: 'u5' }, 'olay', { tip: 'tur', t: items[items.length - 1].t }).ok, true, 'yer kimlikli Türkiye içi bağlantı duyurulur');
+});
+
 test('giriş kodu: başka ağdan yanlış denemeler üyenin kodunu yakmaz; kod başına 3 hak', async () => {
   const start = async (email, ip) => { const ch = (await call('GET', '/api/auth/challenge', { ip })).j; return call('POST', '/api/auth/start', { ip, body: { email, pow: { c: ch.c, d: ch.d, s: ch.s, n: pow.solve(ch.c, ch.d) } } }); };
   const codeOf = email => /(\d{6})/.exec(outbox.filter(x => x.to === email).pop().text)[1];
@@ -233,4 +277,50 @@ test('statik HTML varsayılanları claude.ai/tarih içermez; JS iki ortamda doğ
   assert.match(cl.sak, /Anthropic'in claude\.ai altyapısında/); assert.match(cl.faq, /claude\.ai\/login/);
   // ana sayfa harita etiketi tur günü geçmemişse JS ile tarihli yazılır
   assert.match(html, /if\(!PZDONE\(\)\)\{const mt=document\.querySelector\('#heroMap \.maptag'\);if\(mt\)mt\.innerHTML=`<b>\$\{esc\(PZ\.d\+' '\+PZ\.m\+' '\+PZ\.dow\)\} turu<\/b>/);
+});
+
+test('okunamayan Türkiye içi tur: başkasından gizli, sahibine/yöneticiye işaretli, onayla görünür', async () => {
+  const t = Date.now() - 60000, u = 'https://www.google.com/maps/dir/%C4%B0zmir/K%C3%BClt%C3%BCr+Cafe/';
+  assert.strictEqual((await call('PUT', '/api/db/ppx/u5', { tok: 'toku5', body: { items: [{ ad: 'Kültür Cafe turu', u, t }] } })).status, 200);
+  const doc = async tok => (await call('GET', '/api/db/ppx/u5', { tok })).j.doc.data.items;
+  assert.deepStrictEqual(await doc('toku3'), [], 'başka üye görmez');
+  assert.strictEqual((await doc('toku5'))[0]._ob, 1, 'sahibine "onay bekliyor" işareti');
+  assert.strictEqual((await doc('toku1'))[0]._ob, 1, 'yöneticiye işaret (Onayla düğmesi)');
+  // işaret geri yazılırsa saklanmaz
+  assert.strictEqual((await call('PUT', '/api/db/ppx/u5', { tok: 'toku5', body: { items: await doc('toku5') } })).status, 200);
+  assert.ok(!('_ob' in API.store.S.data.ppx.u5.data.items[0]));
+  const k0 = (API.store.S.data.pub.pxok && API.store.S.data.pub.pxok.data.k) || [];
+  assert.strictEqual((await call('PUT', '/api/db/pub/pxok', { tok: 'toku1', body: { k: [...k0, 'u5|' + t], t: Date.now() } })).status, 200);
+  assert.deepStrictEqual((await doc('toku3')).map(x => x.ad), ['Kültür Cafe turu'], 'onaydan sonra herkes görür');
+  assert.ok(!('_ob' in (await doc('toku5'))[0]), 'onaydan sonra işaret kalkar');
+  // sayfa: _ob işaretli tur onay bekler (sahibine not, yöneticiye Onayla), onaylanınca beklemez; claude.ai kopyasında _ob yoktur
+  const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  const line = re => { const i = html.search(re); return html.slice(i, html.indexOf('\n', i)); };
+  const ctx = { CL: { pub: { pxok: { k: [] } } }, trPoly: () => null, gmLong: x => x, gmPts: () => [], gmRaw: () => [], inTR: () => true };
+  vm.runInNewContext([line(/const pxOkd=/), line(/function pxDisTR\(/), line(/function pxDis\(/), 'this.pxDis=pxDis;this.pxOkd=pxOkd;'].join('\n'), ctx);
+  assert.strictEqual(ctx.pxDis({ u, t, _ob: 1 }, 'u5'), true);
+  assert.strictEqual(ctx.pxDis({ u, t }, 'u5'), false);
+  ctx.CL.pub.pxok.k = ['u5|' + t]; assert.strictEqual(ctx.pxDis({ u, t, _ob: 1 }, 'u5'), false);
+  assert.ok(html.includes('⏳ Yönetici onayı bekliyor') && html.includes("Bağlantı sunucuda okunamadı, onay bekliyor") && /x\.pend&&CL\.owner\?`<button class="btn sm pri" data-pxok=/.test(html));
+});
+
+test('S.gmt ayrıştırıcı sürümü: eski kayıtlar açılışta yeni kurallarla yeniden hesaplanır', async () => {
+  API.store.flushNow();
+  const d4 = fs.mkdtempSync(path.join(os.tmpdir(), 'advgv4-'));
+  const J = JSON.parse(fs.readFileSync(path.join(dir, 'uyelik.json'), 'utf8'));
+  const a = 'https://maps.app.goo.gl/eskiA', b = 'https://maps.app.goo.gl/eskiB', c = 'https://maps.app.goo.gl/eskiC';
+  J.data.ppx.u9 = { data: { items: [{ ad: 'A', u: a, t: 1 }, { ad: 'B', u: b, t: 2 }, { ad: 'C', u: c, t: 3 }] } };
+  J.gmc = { [a]: 'https://www.google.com/maps/dir/%C4%B0zmir/Karaburun,+Albania/', [c]: 'https://www.google.com/maps/dir/38.4237,27.1428/38.2286,27.9722/' };
+  // eski kurallarla Türkiye içi sanılmış kayıtlar (sürüm alanı yok)
+  J.gmt = { [a]: { p: [[26.51, 38.63]] }, [b]: { p: [[27.1, 38.4]] }, [c]: { p: null } };
+  fs.writeFileSync(path.join(d4, 'uyelik.json'), JSON.stringify(J));
+  delete require.cache[require.resolve('../api')];
+  const A4 = require('../api').createApi({ dataDir: d4 });
+  try {
+    const G4 = A4.store.S.gmt, V = G4[a].v;
+    assert.ok(V > 0 && G4[b].v === V && G4[c].v === V, 'hepsi güncel sürümde');
+    assert.strictEqual(G4[a].p, null, 'yeni kurallarla okunamayan (Karaburun, Albania)');
+    assert.strictEqual(G4[b].p, null, 'çözümü olmayan eski kayıt okunamayan');
+    assert.ok(Array.isArray(G4[c].p) && G4[c].p.length === 2, 'Türkiye içi çözüm yeniden hesaplandı');
+  } finally { A4.closeStreams(); }
 });
