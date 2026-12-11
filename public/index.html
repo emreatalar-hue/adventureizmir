@@ -132,7 +132,7 @@ button,input,select{font:inherit;font-size:16px}
 .maptag b{color:var(--sun2)}
 .zctl{position:absolute;right:12px;bottom:12px;display:grid;gap:4px;z-index:3}
 .zctl button{width:36px;height:36px;border-radius:8px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);font-size:18px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.12)}
-.fig{touch-action:none;cursor:grab}.fig.drag{cursor:grabbing}#heroMap{touch-action:pan-y}
+.fig{touch-action:pan-y}.fig.pz{touch-action:none;cursor:grab}.whint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(22,24,26,.78);color:#fff;padding:8px 14px;border-radius:10px;font-size:14px;font-weight:600;pointer-events:none;opacity:0;transition:opacity .2s;z-index:5;white-space:nowrap}.whint.on{opacity:1}.fig.drag{cursor:grabbing}#heroMap{touch-action:pan-y}
 .bklg{position:absolute;left:12px;bottom:40px;max-width:min(330px,62%);background:color-mix(in srgb,var(--bg2) 92%,transparent);border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:11.5px;line-height:1.5;display:flex;flex-wrap:wrap;gap:1px 10px;z-index:2;pointer-events:none}
 .bklg b{width:100%;font-size:12px}.bklg span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.bklg i{width:10px;height:10px;border-radius:3px;border:2px solid}
 .bklg small{width:100%;color:var(--mute);font-size:11px}
@@ -966,8 +966,8 @@ function fotoGal(k){const L=fotoList(k).filter(f=>fOK(f.img));if(!L.length)retur
 function fotoStart(el){fotoStop();const o=maps.get(el);if(!o||!o.foto||!o.foto.key)return;FADD={el,o,pin:null};
  let bd=document.getElementById('fbd');if(!bd){bd=document.createElement('div');bd.id='fbd';bd.onclick=fotoStop}(el.closest('#pxfo')||document.body).appendChild(bd);bd.inert=false;bd.__pxin=0;bd.classList.add('on');
  el.classList.add('fx');const hn=document.createElement('div');hn.className='fhint';hn.innerHTML='<span>📍 Fotoğrafın çekildiği yere dokun<small>Rotaya en fazla 2,5 km uzaklıkta</small></span><button class="btn sm" type="button">Bitti</button>';hn.querySelector('button').onclick=e=>{e.stopPropagation();fotoStop()};hn.addEventListener('pointerdown',e=>e.stopPropagation());el.appendChild(hn);
- o.view=null;requestAnimationFrame(()=>drawMap(el,o));fotoBar(el,o)}
-function fotoStop(){if(!FADD)return;const {el,o}=FADD;FADD=null;el.classList.remove('fx');el.querySelector('.fhint')?.remove();document.getElementById('fbd')?.classList.remove('on');o.view=null;requestAnimationFrame(()=>drawMap(el,o));fotoBar(el,o)}
+ requestAnimationFrame(()=>drawMap(el,o));fotoBar(el,o)}
+function fotoStop(){if(!FADD)return;const {el,o}=FADD;FADD=null;el.classList.remove('fx');el.querySelector('.fhint')?.remove();document.getElementById('fbd')?.classList.remove('on');requestAnimationFrame(()=>drawMap(el,o));fotoBar(el,o)}
 function fotoSnap(geo,p){let best=null,bd=1e9,acc=0,bk=0;const kx=Math.cos(p[1]*Math.PI/180);for(let i=1;i<geo.length;i++){const a=geo[i-1],b=geo[i];const ax=(a[0]-p[0])*kx,ay=a[1]-p[1],bx=(b[0]-p[0])*kx,by=b[1]-p[1];const dx=bx-ax,dy=by-ay,L=dx*dx+dy*dy;let t=L?-(ax*dx+ay*dy)/L:0;t=Math.max(0,Math.min(1,t));const q=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];const d=kmD(q,p),seg=kmD(a,b);if(d<bd){bd=d;best=q;bk=acc+seg*t}acc+=seg}return {p:best,d:bd,km:Math.round(bk)}}
 function fotoClick(el,e){if(!FADD||FADD.el!==el)return;if(e.target.closest('.zctl,.fhint,.fotom,.poim,.laybar,.lay,button,a'))return;const o=FADD.o,m=o._m;if(!m)return;const r=el.getBoundingClientRect();const x=e.clientX-r.left,y=e.clientY-r.top;
  const lon=o.view.c[0]+(x-m.cx)/(m.kx*m.sc),lat=o.view.c[1]-(y-m.cy)/m.sc;const s=fotoSnap(o.foto.geo,[lon,lat]);
@@ -1124,7 +1124,7 @@ const grRname=g=>{if(!g.rid)return 'Serbest sürüş';const r=D.routes.find(x=>x
 function grNextSun(){const d=new Date();d.setDate(d.getDate()+((7-d.getDay())%7||7));d.setHours(9,0,0,0);return d}
 const grLocal=d=>{const z=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`};
 async function grLoad(){if(!window.__ADVSRV||!CL.uid||!meOk())return grRender();try{const [a,o]=await Promise.all([grApi('GET','/api/grup'),grApi('GET','/api/ot/durum').catch(()=>null)]);GR.list=a.tours||[];GR.ot=o;GR.err=''}catch(e){GR.err=e.message}grRender()}
-function grRender(){const box=$('#grupBox');if(!box)return;{const m=$('#grMap')&&maps.get($('#grMap'));if(GR.open&&m&&m.view)GR.view={id:GR.open,v:{...m.view,c:m.view.c.slice()}}}
+function grRender(){const box=$('#grupBox');if(!box)return;{const m=$('#grMap')&&maps.get($('#grMap'));if(GR.open&&m&&m.view)GR.view={id:GR.open,fit:m.fit,v:{...m.view,c:m.view.c.slice()}}}
  const head=`<div class="sec-t"><h2>👥 Birlikte sür</h2><span class="mute">grup turu · canlı konum</span></div>`;
  if(!window.__ADVSRV){box.innerHTML=head+`<div class="grc"><p>Üyeler kendi aralarında tur açıp birlikte sürebilir, turdakiler birbirinin konumunu canlı görür. Bu bölüm <a href="https://adventureizmir.com/#turlar" target="_blank" rel="noopener">adventureizmir.com</a> adresinde çalışır.</p></div>`;return}
  if(!CL.uid||!meOk()){box.innerHTML=head+`<div class="grc"><p>Onaylı üyeler tur açıp katılabilir; turdakiler birbirinin konumunu canlı görür. <a href="#hesap">Giriş yap</a>.</p></div>`;return}
@@ -1154,7 +1154,7 @@ function grLiveRender(){const el=$('#grLive');if(!el)return;const j=GR.data;
  grShareUI();if(!j||!j.tour||j.tour.id!==GR.open)return;
  const now=j.now||Date.now(),nm=u=>(GR.names&&GR.names[u]&&GR.names[u].name)||'Üye',geo=grGeo(j.tour);
  const pp=j.people.filter(x=>x.p),fit=[...(geo||[]),...pp.map(x=>x.p),...pp.filter(x=>x.stop).map(x=>x.stop.p)];
- const o=maps.get($('#grMap'))||{};const opt={style:'g',fit:fit.length?fit:[[26.9,38.2],[27.6,38.6]],pad:.12,view:o.view||(GR.view&&GR.view.id===j.tour.id?GR.view.v:null),lines:geo?[{pts:geo,c:'#4285f4',w:3,casing:'#1a56b8'}]:[],markers:geo?[{p:geo[0],t:'start'}]:[],
+ const o=maps.get($('#grMap'))||{};const gv=GR.view&&GR.view.id===j.tour.id?GR.view:null,fit0=fit.length?fit:[[26.9,38.2],[27.6,38.6]];/* kullanıcı yakınlaştırıp kaydırdıysa görünüm ve ölçek sabit kalır; dokunmadıysa harita herkesi kapsayacak biçimde izler */let vw=null,vf=fit0;if(o.view&&o.view.u&&o.__tid===j.tour.id){vw=o.view;vf=o.fit}else if(gv&&gv.v.u&&gv.fit){vw=gv.v;vf=gv.fit}const opt={__tid:j.tour.id,style:'g',fit:vf,pad:.12,view:vw,lines:geo?[{pts:geo,c:'#4285f4',w:3,casing:'#1a56b8'}]:[],markers:geo?[{p:geo[0],t:'start'}]:[],
   extra:({P})=>{let h='';pp.forEach(x=>{(x.stops||[]).forEach(s=>{const [a,b]=P(s.p);h+=`<g transform="translate(${a},${b})" opacity=".55"><circle r="7" fill="#fff" stroke="#868e96" stroke-width="2"/><title>${esc(nm(x.uid))} · ${grDur(s.to-s.from)} durdu</title></g>`})});
    pp.forEach(x=>{if(x.stop){const [a,b]=P(x.stop.p);h+=`<g transform="translate(${a},${b})"><circle r="13" fill="#e03131" stroke="#fff" stroke-width="2.5"/><text y="4.5" text-anchor="middle" font-size="12" fill="#fff" font-weight="800">⏸</text><title>${esc(nm(x.uid))} · ${grDur(x.stop.to-x.stop.from)}dır duruyor</title></g>`}
     const [a,b]=P(x.p),c=grCol(x.uid),old=!!x.stale;h+=`<g transform="translate(${a},${b})" opacity="${old?.55:1}"><circle r="9" fill="${c}" stroke="#fff" stroke-width="3"/><text y="-14" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)" paint-order="stroke" stroke="var(--gland)" stroke-width="4">${esc(nm(x.uid).split(' ')[0])}</text><title>${esc(nm(x.uid))} · ${grAgo(x.t)}</title></g>`});return h}};
@@ -1192,17 +1192,21 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-grne
 document.addEventListener('submit',async e=>{if(e.target.id!=='grForm')return;e.preventDefault();const f=new FormData(e.target),st=new Date(f.get('start')).getTime();const r=D.routes.find(x=>x.id===f.get('rid'));
  const b=e.target.querySelector('[type=submit]');b.disabled=true;try{const j=await grApi('POST','/api/grup',{name:f.get('name'),start:st,rid:r?r.id:'',km:r?r.km:null});GR.form=null;toast('Tur açıldı. Üyeler Turlar sayfasından katılabilir.');await grLoad();grOpen(j.tour.id)}catch(er){b.disabled=false;toast(er.message)}});
 /* ---------- pan / zoom ---------- */
-function zoomAt(el,o,f,px,py){const m=o._m,v=o.view;if(!m)return;const nz=Math.max(.6,Math.min(14,v.z*f));f=nz/v.z;
- const lon=v.c[0]+(px-m.cx)/(m.kx*m.sc),lat=v.c[1]-(py-m.cy)/m.sc;v.c=[lon-(lon-v.c[0])/f,lat-(lat-v.c[1])/f];v.z=nz;drawMap(el,o)}
-function enablePanZoom(el){if(el.__pz)return;el.__pz=1;
+function zoomAt(el,o,f,px,py){if(!o||!o.view||!o._m)return;const m=o._m,v=o.view;const nz=Math.max(.6,Math.min(14,v.z*f));f=nz/v.z;
+ const lon=v.c[0]+(px-m.cx)/(m.kx*m.sc),lat=v.c[1]-(py-m.cy)/m.sc;v.c=[lon-(lon-v.c[0])/f,lat-(lat-v.c[1])/f];v.z=nz;v.u=1;drawMap(el,o)}
+function wheelHint(el){let h=el.querySelector('.whint');if(!h){h=document.createElement('div');h.className='whint';h.setAttribute('aria-hidden','true');h.textContent=(/Mac|iPhone|iPad/.test(navigator.platform)?'⌘':'Ctrl')+' + tekerlek ile yakınlaştır';el.appendChild(h)}h.classList.add('on');clearTimeout(h.__t);h.__t=setTimeout(()=>h.classList.remove('on'),1400)}
+function enablePanZoom(el){if(el.__pz)return;el.__pz=1;el.classList.add('pz');
  const ctl=document.createElement('div');ctl.className='zctl';ctl.innerHTML='<button aria-label="Yakınlaştır">+</button><button aria-label="Uzaklaştır">−</button><button aria-label="Haritayı sıfırla">⟲</button>';el.appendChild(ctl);
  const [bi,bo,br]=ctl.querySelectorAll('button');const O=()=>maps.get(el);
- bi.onclick=e=>{e.stopPropagation();const o=O();zoomAt(el,o,1.5,o._m.cx,o._m.cy)};bo.onclick=e=>{e.stopPropagation();const o=O();zoomAt(el,o,1/1.5,o._m.cx,o._m.cy)};br.onclick=e=>{e.stopPropagation();const o=O();o.view=null;drawMap(el,o)};
- el.addEventListener('wheel',e=>{const o=O();if(!o)return;e.preventDefault();const r=el.getBoundingClientRect();zoomAt(el,o,e.deltaY<0?1.25:1/1.25,e.clientX-r.left,e.clientY-r.top)},{passive:false});
+ bi.onclick=e=>{e.stopPropagation();const o=O();if(o&&o._m)zoomAt(el,o,1.5,o._m.cx,o._m.cy)};bo.onclick=e=>{e.stopPropagation();const o=O();if(o&&o._m)zoomAt(el,o,1/1.5,o._m.cx,o._m.cy)};br.onclick=e=>{e.stopPropagation();const o=O();if(!o)return;o.view=null;drawMap(el,o)};
+ /* tekerlek: tam ekran haritada doğrudan, sayfadaki haritalarda Ctrl/⌘ ile (sayfa kaydırması engellenmez); adım büyüklüğüne göre, kare başına bir çizim */
+ let wz=null;el.addEventListener('wheel',e=>{const o=O();if(!o||!o.view||!o._m)return;const full=!!el.closest('#pxfo')||el.classList.contains('fx');if(!full&&!(e.ctrlKey||e.metaKey)){wheelHint(el);return}
+  e.preventDefault();let d=e.deltaY;if(!d)return;if(e.deltaMode===1)d*=16;else if(e.deltaMode===2)d*=400;const f=Math.max(1/1.25,Math.min(1.25,Math.exp(-d*.002)));const r=el.getBoundingClientRect();
+  if(!wz){wz={f:1};requestAnimationFrame(()=>{const z=wz;wz=null;const o2=O();if(o2)zoomAt(el,o2,z.f,z.x,z.y)})}wz.f*=f;wz.x=e.clientX-r.left;wz.y=e.clientY-r.top},{passive:false});
  const pts=new Map();let last=null,moved=0,pd=0;
  el.addEventListener('pointerdown',e=>{if(e.target.closest('.zctl'))return;pts.set(e.pointerId,[e.clientX,e.clientY]);moved=0;if(pts.size===2){const a=[...pts.values()];pd=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1])}});
- el.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;const o=O();const pv=pts.get(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);
-  if(pts.size===1){const dx=e.clientX-pv[0],dy=e.clientY-pv[1];moved+=Math.abs(dx)+Math.abs(dy);if(moved>4){el.setPointerCapture?.(e.pointerId);el.classList.add('drag');o.view.c=[o.view.c[0]-dx/(o._m.kx*o._m.sc),o.view.c[1]+dy/o._m.sc];if(!last)last=requestAnimationFrame(()=>{last=null;drawMap(el,o)})}}
+ el.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;const o=O();if(!o||!o.view||!o._m)return;const pv=pts.get(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pts.size===1){const dx=e.clientX-pv[0],dy=e.clientY-pv[1];moved+=Math.abs(dx)+Math.abs(dy);if(moved>4){el.setPointerCapture?.(e.pointerId);el.classList.add('drag');o.view.c=[o.view.c[0]-dx/(o._m.kx*o._m.sc),o.view.c[1]+dy/o._m.sc];o.view.u=1;if(!last)last=requestAnimationFrame(()=>{last=null;drawMap(el,o)})}}
   else if(pts.size===2){const a=[...pts.values()],d=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]);if(pd){const r=el.getBoundingClientRect();zoomAt(el,o,d/pd,(a[0][0]+a[1][0])/2-r.left,(a[0][1]+a[1][1])/2-r.top)}pd=d;moved=99}});
  const up=e=>{pts.delete(e.pointerId);if(!pts.size){el.classList.remove('drag');pd=0}};el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
  el.addEventListener('click',e=>{if(moved>6){e.stopPropagation();e.preventDefault()}},true);}
@@ -2579,7 +2583,7 @@ function pxFotoOpen(fk,btn){const cell=btn.closest('.ppxi'),m=cell&&cell.querySe
   document.addEventListener('keydown',e=>{if(e.key!=='Escape'||ov.hidden)return;if(document.getElementById('mcard')||FADD)return;pxFotoClose()},true)}
  ov.querySelector('b').textContent='📷 '+(d.fn||'Üye turu');ov.hidden=false;document.body.classList.add('pxfo-on');ov.__fk=fk;
  [...document.body.children].forEach(c=>{if(c!==ov&&c.id!=='toast'&&c.id!=='mcard'&&c.id!=='fbd'&&!c.inert){c.inert=true;c.__pxin=1}});const el=ov.querySelector('.pxfm');const s=d.stops.filter(okPt).map(p=>[+p[0],+p[1]]);
- el.__fret=fk;const draw=()=>setMap(el,{foto:{key:fk,geo:d.g,name:d.fn},style:'g',fit:d.g,pad:.1,lines:[{pts:d.g,c:'#4285f4',w:4,casing:'#1a56b8'}],markers:[s.length?{p:s[0],t:'start'}:null,s.length>1?{p:s[s.length-1],t:'pin',k:'B'}:null].filter(Boolean)});draw();enablePanZoom(el);ov.querySelector('.x').focus();
+ el.__fret=fk;let first=true;const draw=()=>{const prev=maps.get(el),keep=!first&&prev&&prev.__fk===fk&&prev.view&&prev.view.u?prev.view:null;first=false;setMap(el,{__fk:fk,view:keep,foto:{key:fk,geo:d.g,name:d.fn},style:'g',fit:keep?prev.fit:d.g,pad:.1,lines:[{pts:d.g,c:'#4285f4',w:4,casing:'#1a56b8'}],markers:[s.length?{p:s[0],t:'start'}:null,s.length>1?{p:s[s.length-1],t:'pin',k:'B'}:null].filter(Boolean)})};draw();enablePanZoom(el);ov.querySelector('.x').focus();
  /* yol çizgisi henüz gelmediyse gelince haritayı yeniden çiz (fotoğraf yerleşimi ve km bu çizgiye göre) */
  if(!d.road&&!d.plan)osrmGeo(s).then(g=>{if(g&&g.length>1&&!ov.hidden&&ov.__fk===fk&&!FADD){d.g=g;d.road=true;draw()}})}
 function pxFotoClose(){const ov=document.getElementById('pxfo');if(!ov||ov.hidden)return;if(FADD)fotoStop();document.getElementById('mcard')?.remove();ov.hidden=true;ov.__fk=null;document.body.classList.remove('pxfo-on');[...document.body.children].forEach(c=>{if(c.__pxin){c.inert=false;c.__pxin=0}});const el=ov.querySelector('.pxfm'),fk=el.__fret;el.__fret=null;try{ppxRender()}catch(e){}
@@ -2999,11 +3003,20 @@ function plPick(lon,lat,forced,ev){let n=forced,bd=0;if(n==null){bd=1e9;PN.forEa
   if(k==='to'){PL.to=n;PL.toAuto=false;if(PL.from===n||PL.from==null)PL.from=34;PL.vias=PL.vias.filter(v=>v!==n)}else if(k==='from'){PL.from=n;if(PL.toAuto)PL.to=n;PL.vias=PL.vias.filter(v=>v!==n)}else if(k==='via'){if(n!==PL.from&&n!==PL.to&&!PL.vias.includes(n)&&PL.vias.length<5)PL.vias.push(n)}else if(k==='loop'){PL.from=n;PL.to=n;PL.toAuto=true;PL.vias=[];if(PL.days<2)PL.days=3}
   PL.ok=null;plForm();plRun();toast(k==='loop'?`${PN[n][0]} çıkışlı ${PL.days} günlük halka tur hazırlandı.`:k==='to'?`${PN[PL.from][0]} → ${PN[n][0]} rotası hazırlandı.`:'Rota güncellendi.')}}
 function plInitMap(){addLay($('.plmap'),true);const s=$('#plSvg');let drag=null,moved=false;
- const pt=e=>{const b=s.getBoundingClientRect();return [PV.x+(e.clientX-b.left)/b.width*PV.w,PV.y+(e.clientY-b.top)/b.height*PV.h]};
- s.addEventListener('wheel',e=>{e.preventDefault();const [x,y]=pt(e);plZoom(e.deltaY>0?1.2:1/1.2,x,y)},{passive:false});
- s.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY,PV.x,PV.y];moved=false;s.setPointerCapture(e.pointerId)});
- s.addEventListener('pointermove',e=>{if(!drag)return;const b=s.getBoundingClientRect();const dx=(e.clientX-drag[0])/b.width*PV.w,dy=(e.clientY-drag[1])/b.height*PV.h;if(Math.abs(e.clientX-drag[0])+Math.abs(e.clientY-drag[1])>4)moved=true;PV.x=drag[2]-dx;PV.y=drag[3]-dy;s.setAttribute('viewBox',`${PV.x} ${PV.y} ${PV.w} ${PV.h}`);plScale()});
- s.addEventListener('pointerup',e=>{const was=moved;drag=null;if(was){plMap();return}const tg=document.elementFromPoint(e.clientX,e.clientY)||e.target;if(tg.closest('.zctl')||tg.closest('.laytg'))return;{const al=tg.closest('.plalt[data-alt]');if(al){PL.alt=+al.dataset.alt;PL._altLoad=PL.alt;plRun(true);return}const ra=tg.closest('.plalt[data-ralt]');if(ra){plSetRalt(+ra.dataset.ralt,false);return}}if(tg.closest('[data-poi]')){const o=POIS[tg.closest('[data-poi]').dataset.poi];if(o)poiCard(o);return}const g=tg.closest('[data-n]');const [x,y]=pt(e);const lon=x/46.6+25.4,lat=42.5-y/60;plPick(lon,lat,g?+g.dataset.n:null,e)});
+ /* ekran → harita: SVG'nin gerçek dönüşümüyle (telefonda kutu oranı farklı, harita ortalanıyor) */
+ const pt=e=>{const m=s.getScreenCTM();if(m){const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse());return [p.x,p.y]}const b=s.getBoundingClientRect();return [PV.x+(e.clientX-b.left)/b.width*PV.w,PV.y+(e.clientY-b.top)/b.height*PV.h]};
+ const kpx=()=>{const m=s.getScreenCTM();return m&&m.a?1/m.a:PV.w/(s.getBoundingClientRect().width||932)};
+ let wz=null;s.addEventListener('wheel',e=>{e.preventDefault();let d=e.deltaY;if(!d)return;if(e.deltaMode===1)d*=16;else if(e.deltaMode===2)d*=400;const f=Math.max(1/1.2,Math.min(1.2,Math.exp(d*.002)));const [x,y]=pt(e);
+  if(!wz){wz={f:1};requestAnimationFrame(()=>{const z=wz;wz=null;plZoom(z.f,z.x,z.y)})}wz.f*=f;wz.x=x;wz.y=y},{passive:false});
+ const PP=new Map();let pd=0;
+ s.addEventListener('pointerdown',e=>{PP.set(e.pointerId,[e.clientX,e.clientY]);try{s.setPointerCapture(e.pointerId)}catch(er){}
+  if(PP.size===1){drag=[e.clientX,e.clientY,PV.x,PV.y,kpx()];moved=false}else{const a=[...PP.values()];pd=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]);drag=null;moved=true}});
+ s.addEventListener('pointermove',e=>{if(!PP.has(e.pointerId))return;PP.set(e.pointerId,[e.clientX,e.clientY]);
+  if(PP.size>=2){const a=[...PP.values()],d=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]);if(pd&&d){const [x,y]=pt({clientX:(a[0][0]+a[1][0])/2,clientY:(a[0][1]+a[1][1])/2});plZoom(pd/d,x,y)}pd=d;return}
+  if(!drag)return;const dx=(e.clientX-drag[0])*drag[4],dy=(e.clientY-drag[1])*drag[4];if(Math.abs(e.clientX-drag[0])+Math.abs(e.clientY-drag[1])>4)moved=true;PV.x=drag[2]-dx;PV.y=drag[3]-dy;s.setAttribute('viewBox',`${PV.x} ${PV.y} ${PV.w} ${PV.h}`);plScale()});
+ s.addEventListener('pointercancel',e=>{PP.delete(e.pointerId);pd=0;if(!PP.size){drag=null;if(moved)plMap()}});
+ s.addEventListener('pointerup',e=>{const had=PP.size;PP.delete(e.pointerId);if(had>=2){pd=0;if(PP.size===1){const r=[...PP.values()][0];drag=[r[0],r[1],PV.x,PV.y,kpx()]}return}if(!had)return;
+ const was=moved;drag=null;if(was){plMap();return}const tg=document.elementFromPoint(e.clientX,e.clientY)||e.target;if(tg.closest('.zctl')||tg.closest('.laytg'))return;{const al=tg.closest('.plalt[data-alt]');if(al){PL.alt=+al.dataset.alt;PL._altLoad=PL.alt;plRun(true);return}const ra=tg.closest('.plalt[data-ralt]');if(ra){plSetRalt(+ra.dataset.ralt,false);return}}if(tg.closest('[data-poi]')){const o=POIS[tg.closest('[data-poi]').dataset.poi];if(o)poiCard(o);return}const g=tg.closest('[data-n]');const [x,y]=pt(e);const lon=x/46.6+25.4,lat=42.5-y/60;plPick(lon,lat,g?+g.dataset.n:null,e)});
  $('#plZin').onclick=()=>plZoom(1/1.4,PV.x+PV.w/2,PV.y+PV.h/2);$('#plZout').onclick=()=>plZoom(1.4,PV.x+PV.w/2,PV.y+PV.h/2);$('#plZfit').onclick=()=>{plFit();plMap()};
  $('#plZtr').onclick=()=>{Object.assign(PV,{x:0,y:0,w:932,h:430});plMap()}}
 function plMtList(){const el=$('#plMt');if(!el)return;el.innerHTML=`<h3>Türkiye'nin dağ yolları ve geçitleri</h3><p class="note">Planlayıcıya eklenen ${TR.mt.length} dağ güzergâhı. "Rotaya ekle" geçidi ara durak yapar (en fazla 5). Durum, Karayolları'nın ${TR.kt} tarihli kapalı yollar listesine göredir.</p><div class="mtl">${TR.mt.map((m,i)=>`<div class="mt"><b>⛰ ${esc(m[0])}</b><span>${esc(m[1])}</span><small>Rakım ≈ ${m[2]} m · ${m[3]} km · ${m[4]?'<em class="warn">KGM: '+esc(m[4])+'</em>':''}</small><button type="button" class="btn" data-addp="${m[5]}">Rotaya ekle</button></div>`).join('')}</div>`;
