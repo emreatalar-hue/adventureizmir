@@ -1211,12 +1211,12 @@ function enablePanZoom(el){if(el.__pz)return;el.__pz=1;el.classList.add('pz');
  /* tekerlek: tam ekran haritada doğrudan, sayfadaki haritalarda Ctrl/⌘ ile (sayfa kaydırması engellenmez); adım büyüklüğüne göre, kare başına bir çizim */
  let wz=null;el.addEventListener('wheel',e=>{const o=O();if(!o||!o.view||!o._m)return;const full=!!el.closest('#pxfo')||el.classList.contains('fx');if(!full&&!(e.ctrlKey||e.metaKey)){wheelHint(el);return}
   e.preventDefault();let d=e.deltaY;if(!d)return;if(e.deltaMode===1)d*=16;else if(e.deltaMode===2)d*=400;const f=Math.max(1/1.25,Math.min(1.25,Math.exp(-d*.002)));const r=el.getBoundingClientRect();
-  stopIn();if(!wz){wz={f:1};requestAnimationFrame(()=>{const z=wz;wz=null;const o2=O();if(o2)zoomT(el,o2,z.f,z.x,z.y)})}wz.f*=f;wz.x=e.clientX-r.left;wz.y=e.clientY-r.top;clearTimeout(el.__WT);el.__WT=setTimeout(()=>{const o2=O();if(o2)drawMap(el,o2)},180)},{passive:false});
+  stopIn();if(!wz||!el.__WR){wz={f:1};el.__WR=requestAnimationFrame(()=>{el.__WR=0;const z=wz;wz=null;const o2=O();if(o2)zoomT(el,o2,z.f,z.x,z.y)})}wz.f*=f;wz.x=e.clientX-r.left;wz.y=e.clientY-r.top;clearTimeout(el.__WT);el.__WT=setTimeout(()=>{const o2=O();if(o2)drawMap(el,o2)},180)},{passive:false});
  const pts=new Map();let moved=0,pd=0,pm=null,pinch=false,smp=[],tap=null;
  const stopIn=()=>{if(el.__IN){cancelAnimationFrame(el.__IN);el.__IN=0}};el.__stopIn=stopIn;
  const done=()=>{const o=O();if(o&&el.__T&&(el.__T.s!==1||el.__T.tx||el.__T.ty))drawMap(el,o)};
  const mid=()=>{const a=[...pts.values()];return [(a[0][0]+a[1][0])/2,(a[0][1]+a[1][1])/2,Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1])]};
- el.addEventListener('pointerdown',e=>{if(e.target.closest('.zctl')){moved=0;return}stopIn();cancelAnimationFrame(el.__AZ||0);pts.set(e.pointerId,[e.clientX,e.clientY]);moved=0;smp=[[performance.now(),e.clientX,e.clientY]];if(pts.size===2){const q=mid();pd=q[2];pm=q;pinch=true}});
+ el.addEventListener('pointerdown',e=>{if(e.target.closest('.zctl,.gpsp')){moved=0;return}stopIn();cancelAnimationFrame(el.__AZ||0);pts.set(e.pointerId,[e.clientX,e.clientY]);moved=0;smp=[[performance.now(),e.clientX,e.clientY]];if(pts.size===2){const q=mid();pd=q[2];pm=q;pinch=true}});
  el.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;const o=O();if(!o||!o.view||!o._m)return;const pv=pts.get(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);
   if(pts.size===1){const dx=e.clientX-pv[0],dy=e.clientY-pv[1];moved+=Math.abs(dx)+Math.abs(dy);const t=performance.now();smp.push([t,e.clientX,e.clientY]);while(smp.length>2&&t-smp[0][0]>90)smp.shift();if(moved>4){el.setPointerCapture?.(e.pointerId);el.classList.add('drag');panT(el,o,dx,dy)}}
   else if(pts.size===2){const q=mid(),r=el.getBoundingClientRect();if(pm)panT(el,o,q[0]-pm[0],q[1]-pm[1]);if(pd&&q[2])zoomT(el,o,q[2]/pd,q[0]-r.left,q[1]-r.top);pd=q[2];pm=q;moved=99}});
@@ -1229,7 +1229,7 @@ function enablePanZoom(el){if(el.__pz)return;el.__pz=1;el.classList.add('pz');
    if(sp>.25&&performance.now()-b[0]<60){if(sp>3){vx*=3/sp;vy*=3/sp}let pt=performance.now();const st=now=>{const d=Math.min(40,now-pt);pt=now;const o2=O();if(!o2){el.__IN=0;return}panT(el,o2,vx*d,vy*d);const k=Math.pow(.93,d/16);vx*=k;vy*=k;if(Math.hypot(vx,vy)>.02)el.__IN=requestAnimationFrame(st);else{el.__IN=0;done()}};pinch=false;el.__IN=requestAnimationFrame(st);return}}
   pinch=false;done()};
  el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
- el.addEventListener('click',e=>{if(moved>6&&!e.target.closest('.zctl')){e.stopPropagation();e.preventDefault()}},true);}
+ el.addEventListener('click',e=>{if(moved>6&&!e.target.closest('.zctl,.gpsp')){e.stopPropagation();e.preventDefault()}},true);}
 /* ---------- convoy ---------- */
 const BIMG={};
 const BIKES=[['BMW R 1250 GS','#1c69d4','#ffffff','beak','BMW','R1250GS'],['BMW R 1200 GS','#1c69d4','#ffffff','beak','BMW','R1200GS'],['BMW R 1300 GS','#1c69d4','#ffffff','beak','BMW','R1300GS'],['BMW F 750 GS','#e0b100','#1a1a1a','tour','BMW','F750GS'],['BMW F 800 GS','#e0b100','#1a1a1a','tour','BMW','F800GS'],['Honda Africa Twin','#d0101c','#ffffff','rally','Honda','AfricaTwin'],['Honda NC750X','#d0101c','#1a1a1a','tour','Honda','NC750X'],['Kawasaki Versys 1000','#5fa624','#1a1a1a','tour','Kawasaki','Versys1000'],['Yamaha Ténéré 700','#1d3f9b','#e8e8e8','rally','Yamaha','Tenere700'],['Yamaha Tracer 7','#1d3f9b','#e8e8e8','tour','Yamaha','Tracer7'],['Ducati Multistrada V4 S','#c8102e','#1a1a1a','mts','Ducati','MultistradaV4S'],['MV Agusta Turismo Veloce R','#151515','#c8102e','tv','MV Agusta','TurismoVeloce'],['Aprilia RS 660','#5b2a86','#c8102e','sport','Aprilia','RS660'],['Triumph Tiger 900','#8a7d3a','#f0f0f0','tour','Triumph','Tiger900'],['Triumph Tiger 1200','#7d848c','#1a1a1a','tour','Triumph','Tiger1200'],['KTM 1290 Super Adventure S','#ff6a00','#1a1a1a','beak','KTM','KTM1290SAS'],['Vespa GTS','#8cc4b4','#f4f1e8','vespa','Vespa','Vespa']];
@@ -1317,7 +1317,7 @@ function tickGo(){if(!RM&&!TKR){TKR=true;requestAnimationFrame(tick)}}tickGo();
 const VIS=new Set(),io=new IntersectionObserver(es=>{es.forEach(x=>x.isIntersecting?VIS.add(x.target):VIS.delete(x.target));if(VIS.size)tickGo()},{rootMargin:'100px'});
 const ro=new ResizeObserver(es=>es.forEach(x=>{const o=maps.get(x.target);if(o)drawMap(x.target,o)}));
 /* görünümsüz yeni içerik (başka rota/tur): süren hareket iptal edilir, harita yeni içeriğe göre ortalanır; görünüm taşıyan yeniden kurulumda (yoklama, yol çizgisi) hareket korunur */
-function setMap(el,o){if(!o.view){el.__stopIn&&el.__stopIn();cancelAnimationFrame(el.__AZ||0);el.__AZ=0;clearTimeout(el.__WT);el.__T=null}maps.set(el,o);if(o.convoy&&!o.convoy.k)o.convoy.k=el.id||'harita';if(!el.__obs){ro.observe(el);io.observe(el);el.__obs=1}drawMap(el,o);if(o.foto)fotoBar(el,o);cvBar(el,o)}
+function setMap(el,o){if(!o.view){el.__stopIn&&el.__stopIn();cancelAnimationFrame(el.__AZ||0);el.__AZ=0;cancelAnimationFrame(el.__WR||0);el.__WR=0;clearTimeout(el.__WT);el.__T=null}maps.set(el,o);if(o.convoy&&!o.convoy.k)o.convoy.k=el.id||'harita';if(!el.__obs){ro.observe(el);io.observe(el);el.__obs=1}drawMap(el,o);if(o.foto)fotoBar(el,o);cvBar(el,o)}
 
 /* ---------- data ---------- */
 /* yeni rotalar: r.t tarihinden itibaren görünür (5 günde bir kuyruk) */
@@ -2409,7 +2409,7 @@ function home(){
 }
 
 /* ---------- tours ---------- */
-function miniFor(id,el,ptsMarks,nm){const g=D.geo[id];setMap(el,{foto:{key:'a-'+id,geo:g,name:nm},style:'g',fit:g,pad:.26,lines:[{pts:g,c:'#4285f4',w:3,casing:'#1a56b8'}],markers:ptsMarks})}
+function miniFor(id,el,ptsMarks,nm){const g=D.geo[id];setMap(el,{foto:{key:'a-'+id,geo:g,name:nm},style:'g',fit:g,pad:.26,lines:[{pts:g,c:'#4285f4',w:3,casing:'#1a56b8'}],markers:ptsMarks});enablePanZoom(el)}
 function moreWrap(a){const parts=[...a.querySelectorAll('.hourly,.radar,.fuelbox,.embox')];if(!parts.length)return;const d=document.createElement('details');d.className='more';d.innerHTML='<summary>⏱ Saatlik hava, yakıt durumu ve acil durum kartı</summary>';parts[0].before(d);parts.forEach(p=>d.appendChild(p));
  const lu=a.querySelector('.lunch');if(lu&&lu.children.length>3){const l=document.createElement('details');l.className='more';l.open=innerWidth>860;l.innerHTML=`<summary>🍴 Öğle yemeği seçenekleri (${lu.children.length})</summary>`;lu.before(l);const pv=lu.previousElementSibling;l.appendChild(lu)}}
 function tours(){
