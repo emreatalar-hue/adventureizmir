@@ -1020,7 +1020,7 @@ function drawMap(el,o){
  let pts=o.fit;let w=Math.min(...pts.map(p=>p[0])),e=Math.max(...pts.map(p=>p[0])),s=Math.min(...pts.map(p=>p[1])),n=Math.max(...pts.map(p=>p[1]));
  const pad=o.pad??.18,dx=Math.max(e-w,.3),dy=Math.max(n-s,.25);w-=dx*pad;e+=dx*pad;s-=dy*pad;n+=dy*pad;
  const RP=(o.rp&&W>860)?o.rp:0,WW=W-RP;const kx=Math.cos((s+n)/2*Math.PI/180),sc0=Math.min(WW/((e-w)*kx),H/(n-s));
- const v=o.view||(o.view={z:1,c:[(w+e)/2,(s+n)/2]});const sc=sc0*v.z;o._m={sc,kx,cx:WW/2,cy:H/2,W,H};
+ const v=o.view||(o.view={z:1,c:[(w+e)/2,(s+n)/2]});const sc=sc0*v.z;o._m={sc,kx,cx:WW/2,cy:H/2,W,H};el.__D={sc,kx,cx:WW/2,cy:H/2,W,H,c:[v.c[0],v.c[1]],z:v.z};
  const P=p=>[(WW/2+(p[0]-v.c[0])*kx*sc).toFixed(1),(H/2-(p[1]-v.c[1])*sc).toFixed(1)];o._P=P;
  const g=o.style==='g',sea=g?'var(--gsea)':'var(--sea)',land=g?'var(--gland)':'var(--land)',coast=g?'var(--gcoast)':'var(--coast)';
  let h=`<rect width="${W}" height="${H}" fill="${sea}"/>`;
@@ -1191,12 +1191,13 @@ document.addEventListener('submit',async e=>{if(e.target.id!=='grForm')return;e.
  const b=e.target.querySelector('[type=submit]');b.disabled=true;try{const j=await grApi('POST','/api/grup',{name:f.get('name'),start:st,rid:r?r.id:'',km:r?r.km:null});GR.form=null;toast('Tur açıldı. Üyeler Turlar sayfasından katılabilir.');await grLoad();grOpen(j.tour.id)}catch(er){b.disabled=false;toast(er.message)}});
 /* ---------- pan / zoom ---------- */
 /* Akıcı hareket (Emre'nin isteği, 2026-12-13): sürükleme, iki parmak ve tekerlek sırasında harita yeniden çizilmez; SVG'ye CSS dönüşümü uygulanır (el.__T), hareket bitince ya da kenar açılınca dönüşüm görünüme katılıp (foldT) bir kez çizilir. Bırakınca kayma sürer (atalet), çift dokunuş yakınlaştırır. */
-function foldT(el,o){const T=el.__T;if(!T||(T.s===1&&!T.tx&&!T.ty))return;el.__T={s:1,tx:0,ty:0};if(!o||!o.view||!o._m)return;const m=o._m,v=o.view,qx=(m.cx-T.tx)/T.s,qy=(m.cy-T.ty)/T.s;
- v.c=[v.c[0]+(qx-m.cx)/(m.kx*m.sc),v.c[1]-(qy-m.cy)/m.sc];v.z=Math.max(.6,Math.min(14,v.z*T.s));v.u=1}
+/* dönüşüm, haritanın son çizildiği ölçüye (el.__D) göre görünüme katılır; setMap yeni nesne verse bile hareket kaybolmaz */
+function foldT(el,o){const T=el.__T,D=el.__D;if(!T||(T.s===1&&!T.tx&&!T.ty))return;el.__T={s:1,tx:0,ty:0};if(!o||!D)return;const qx=(D.cx-T.tx)/T.s,qy=(D.cy-T.ty)/T.s,v=o.view||(o.view={});
+ v.c=[D.c[0]+(qx-D.cx)/(D.kx*D.sc),D.c[1]-(qy-D.cy)/D.sc];v.z=Math.max(.6,Math.min(14,D.z*T.s));v.u=1}
 function applyT(el,o){const T=el.__T,svg=el.querySelector('svg');if(!T||!svg)return;svg.style.transform=(T.s===1&&!T.tx&&!T.ty)?'':`translate(${T.tx.toFixed(1)}px,${T.ty.toFixed(1)}px) scale(${T.s.toFixed(4)})`;
- const m=o._m;if(m&&!el.__TC&&(Math.abs(T.tx)>m.W*.28||Math.abs(T.ty)>m.H*.28||T.s>1.7||T.s<.66))el.__TC=requestAnimationFrame(()=>{el.__TC=0;const o2=maps.get(el);if(o2)drawMap(el,o2)})}
-function panT(el,o,dx,dy){if(!o||!o.view||!o._m)return;const T=el.__T||(el.__T={s:1,tx:0,ty:0});T.tx+=dx;T.ty+=dy;applyT(el,o)}
-function zoomT(el,o,f,px,py){if(!o||!o.view||!o._m)return;const T=el.__T||(el.__T={s:1,tx:0,ty:0}),z=o.view.z,ns=Math.max(.6/z,Math.min(14/z,T.s*f));f=ns/T.s;T.tx=px-(px-T.tx)*f;T.ty=py-(py-T.ty)*f;T.s=ns;applyT(el,o)}
+ const m=el.__D;if(m&&!el.__TC&&(Math.abs(T.tx)>m.W*.28||Math.abs(T.ty)>m.H*.28||T.s>1.7||T.s<.66))el.__TC=requestAnimationFrame(()=>{el.__TC=0;const o2=maps.get(el);if(o2)drawMap(el,o2)})}
+function panT(el,o,dx,dy){if(!o||!el.__D)return;if(o.view)o.view.u=1;const T=el.__T||(el.__T={s:1,tx:0,ty:0});T.tx+=dx;T.ty+=dy;applyT(el,o)}
+function zoomT(el,o,f,px,py){if(!o||!el.__D)return;if(o.view)o.view.u=1;const T=el.__T||(el.__T={s:1,tx:0,ty:0}),z=el.__D.z,ns=Math.max(.6/z,Math.min(14/z,T.s*f));f=ns/T.s;T.tx=px-(px-T.tx)*f;T.ty=py-(py-T.ty)*f;T.s=ns;applyT(el,o)}
 function zoomAt(el,o,f,px,py){if(!o||!o.view||!o._m)return;foldT(el,o);const m=o._m,v=o.view;const nz=Math.max(.6,Math.min(14,v.z*f));f=nz/v.z;
  const lon=v.c[0]+(px-m.cx)/(m.kx*m.sc),lat=v.c[1]-(py-m.cy)/m.sc;v.c=[lon-(lon-v.c[0])/f,lat-(lat-v.c[1])/f];v.z=nz;v.u=1;drawMap(el,o)}
 /* yumuşak yakınlaştırma: f katına ms içinde, sonra bir kez çizim */
@@ -2628,7 +2629,7 @@ function pxFotoOpen(fk,btn){const cell=btn.closest('.ppxi'),m=cell&&cell.querySe
   document.addEventListener('keydown',e=>{if(e.key!=='Escape'||ov.hidden)return;if(document.getElementById('mcard')||FADD)return;pxFotoClose()},true)}
  ov.querySelector('b').textContent='📷 '+(d.fn||'Üye turu');ov.hidden=false;document.body.classList.add('pxfo-on');ov.__fk=fk;
  [...document.body.children].forEach(c=>{if(c!==ov&&c.id!=='toast'&&c.id!=='mcard'&&c.id!=='fbd'&&!c.inert){c.inert=true;c.__pxin=1}});const el=ov.querySelector('.pxfm');const s=d.stops.filter(okPt).map(p=>[+p[0],+p[1]]);
- el.__fret=fk;let first=true;const draw=()=>{const prev=maps.get(el),keep=!first&&prev&&prev.__fk===fk&&prev.view&&prev.view.u?prev.view:null;first=false;setMap(el,{__fk:fk,view:keep,foto:{key:fk,geo:d.g,name:d.fn},style:'g',fit:keep?prev.fit:d.g,pad:.1,lines:[{pts:d.g,c:'#4285f4',w:4,casing:'#1a56b8'}],markers:[s.length?{p:s[0],t:'start'}:null,s.length>1?{p:s[s.length-1],t:'pin',k:'B'}:null].filter(Boolean)})};draw();enablePanZoom(el);ov.querySelector('.x').focus();
+ el.__fret=fk;let first=true;const draw=()=>{const prev=maps.get(el),keep=!first&&prev&&prev.__fk===fk&&prev.view&&prev.view.u?prev.view:null;if(first){el.__stopIn&&el.__stopIn();el.__T=null}first=false;setMap(el,{__fk:fk,view:keep,foto:{key:fk,geo:d.g,name:d.fn},style:'g',fit:keep?prev.fit:d.g,pad:.1,lines:[{pts:d.g,c:'#4285f4',w:4,casing:'#1a56b8'}],markers:[s.length?{p:s[0],t:'start'}:null,s.length>1?{p:s[s.length-1],t:'pin',k:'B'}:null].filter(Boolean)})};draw();enablePanZoom(el);ov.querySelector('.x').focus();
  /* yol çizgisi henüz gelmediyse gelince haritayı yeniden çiz (fotoğraf yerleşimi ve km bu çizgiye göre) */
  if(!d.road&&!d.plan)osrmGeo(s).then(g=>{if(g&&g.length>1&&!ov.hidden&&ov.__fk===fk&&!FADD){d.g=g;d.road=true;draw()}})}
 function pxFotoClose(){const ov=document.getElementById('pxfo');if(!ov||ov.hidden)return;if(FADD)fotoStop();document.getElementById('mcard')?.remove();ov.hidden=true;ov.__fk=null;document.body.classList.remove('pxfo-on');[...document.body.children].forEach(c=>{if(c.__pxin){c.inert=false;c.__pxin=0}});const el=ov.querySelector('.pxfm'),fk=el.__fret;el.__fret=null;try{ppxRender()}catch(e){}
