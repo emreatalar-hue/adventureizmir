@@ -58,7 +58,7 @@ test('abonelik, tercihler ve olay bildirimleri', async () => {
   try {
     assert.strictEqual((await call('GET', '/api/push/durum', 'tok4')).status, 403, 'onaysız üye abone olamaz');
     const d = await (await call('GET', '/api/push/durum', 'tok2')).json();
-    assert.strictEqual(Buffer.from(d.key, 'base64url').length, 65); assert.deepStrictEqual(d.pr, { uye: 1, tur: 1, foto: 1, kgm: 1, hava: 1 });
+    assert.strictEqual(Buffer.from(d.key, 'base64url').length, 65); assert.deepStrictEqual(d.pr, { uye: 1, tur: 1, foto: 1, kgm: 1, hava: 1, bul: 1 });
     assert.strictEqual((await call('POST', '/api/push/abone', 'tok2', { sub: { endpoint: 'https://kotu.example.com/x', keys: receiver().keys } })).status, 400, 'bilinmeyen servis reddedilir');
     const A = receiver(), B = receiver(), C = receiver();
     const eA = 'https://fcm.googleapis.com/fcm/send/aaa', eB = 'https://web.push.apple.com/bbb', eC = 'https://fcm.googleapis.com/fcm/send/ccc';
@@ -86,7 +86,7 @@ test('abonelik, tercihler ve olay bildirimleri', async () => {
     sent.length = 0; await call('PUT', '/api/db/onay/u4', 'tok1', { ok: true, t: Date.now() }); await wait(50); assert.strictEqual(sent.length, 0);
 
     // tercih: Ali fotoğraf bildirimlerini kapatır
-    assert.deepStrictEqual((await (await call('POST', '/api/push/tercih', 'tok2', { pr: { foto: 0 } })).json()).pr, { uye: 1, tur: 1, foto: 0, kgm: 1, hava: 1 });
+    assert.deepStrictEqual((await (await call('POST', '/api/push/tercih', 'tok2', { pr: { foto: 0 } })).json()).pr, { uye: 1, tur: 1, foto: 0, kgm: 1, hava: 1, bul: 1 });
     sent.length = 0;
     const jpg = 'data:image/jpeg;base64,' + Buffer.alloc(30).toString('base64');
     await call('PUT', '/api/db/fa/u3', 'tok3', { items: [{ id: 'f1', r: 'b01', t: Date.now(), img: jpg, th: jpg }, { id: 'f2', r: 'b01', t: Date.now(), img: jpg, th: jpg }] });

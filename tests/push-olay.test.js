@@ -42,3 +42,18 @@ test('KGM: ilk okumada taban alınır, sonra yalnız yeni İzmir kayıtları; ha
   P.checkLive();
   assert.ok(keys().some(k => k.startsWith('kgm|Kemalpaşa')), 'yeni İzmir kaydı duyuruldu'); assert.strictEqual(keys().length, n0 + 1, 'hava tekrar gönderilmez');
 });
+
+test('Perşembe buluşması: 3-2-1 gün kala ve buluşma günü bir kez; mekan değişince yeni anahtar; tür bul', () => {
+  process.env.PUSH_QUIET = 'off';
+  const { S, P } = mk(); P.checkSite();
+  assert.strictEqual(P._site().bul.base, '2026-12-03');
+  const at = ds => Date.parse(ds + 'T09:00:00+03:00');
+  const bl = () => Object.keys(S.pushSeen).filter(k => k.startsWith('bl|')).sort();
+  for (const ds of ['2026-12-13', '2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-21']) P.checkBul(at(ds));
+  P.checkBul(at('2026-12-14'));   // aynı gün ikinci kez gönderilmez
+  assert.deepStrictEqual(bl(), ['bl|2026-12-14|3|288 Pub & Kitchen', 'bl|2026-12-15|2|288 Pub & Kitchen', 'bl|2026-12-16|1|288 Pub & Kitchen', 'bl|2026-12-17|0|288 Pub & Kitchen']);
+  S.data.pub = { bilgi: { data: { yer: 'Kordon Motor Cafe', saat: '20:00', yerEski: '288 Pub & Kitchen', yerT: Date.parse('2026-12-10T12:00:00+03:00') } } };
+  P.checkBul(at('2026-12-28'));
+  assert.ok(bl().includes('bl|2026-12-28|3|Kordon Motor Cafe'));
+  const { CATS } = require('../api/push'); assert.ok(CATS.includes('bul'));
+});
