@@ -120,7 +120,7 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
   const nameOf = uid => String((S.users[uid] && S.users[uid].name) || 'Bir üye');
 
   // ---------- sitedeki sabit veriler (kulüp turu, rota önerileri, yer adları) ----------
-  let SITE = { pz: [], routes: [], arch: {}, bul: null };
+  let SITE = { pz: [], routes: [], arch: {}, etk: [], bul: null };
   function readSite() {
     try {
       const s = fs.readFileSync(indexFile, 'utf8');
@@ -130,7 +130,9 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
       const i = s.indexOf('window.D='); if (i > 0) { const j = jsonEnd(s, i + 9); try { const D = JSON.parse(s.slice(i + 9, j)); routes = (D.routes || []).map(r => ({ id: r.id, name: r.name, t: r.t || null, km: r.km || null })); } catch (e) { /* biçim değişti */ } }
       const arch = {}; const a0 = s.indexOf(' const arch=['); if (a0 > 0) for (const m of s.slice(a0, a0 + 20000).matchAll(/\['(t-[a-z0-9-]+)','([^']+)'/g)) arch[m[1]] = m[2];
       const bm = /const BUL=\{yer:'([^']+)',adr:'([^']*)',id:'([^']*)'[^}]*?base:'(\d{4}-\d{2}-\d{2})'/.exec(s);
-      SITE = { pz, routes, arch, bul: bm ? { yer: bm[1], adr: bm[2], id: bm[3], base: bm[4] } : null };
+      // kulübün sabit etkinlikleri (ETK0; sahip 'kulup'): fotoğraf bildiriminde adı için
+      const etk = []; const e0 = /const ETK0=\[([^\]]*)\]/.exec(s); if (e0) for (const m of e0[1].matchAll(/\{id:'([^']+)',ad:'([^']+)'/g)) etk.push({ id: m[1], ad: m[2] });
+      SITE = { pz, routes, arch, etk, bul: bm ? { yer: bm[1], adr: bm[2], id: bm[3], base: bm[4] } : null };
     } catch (e) { log.warn('[push] site verisi okunamadı', e.message); }
   }
   // üye turu fotoğraf anahtarı (px|sahip|t ya da pr|sahip|kimlik): tur var mı, adı ve konumu duyurulabilir mi
@@ -142,7 +144,15 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
     const ok = !!it && (m[1] === 'pr' || pxOkd(m[2], it.t) || !TRB.disOrUnknown(S, it.u));
     return { it, ok, member: true };
   }
-  const yer = r => { r = String(r || ''); const rt = SITE.routes.find(x => x.id === r); if (rt) return [rt.name + ' rotası', '/#rota-' + r]; for (const p of SITE.pz) if (r === (p.v === 'PZ' ? 'pz-' : 'pz2-') + p.date) return [p.name, '/#turlar']; if (r.startsWith('a-')) return [SITE.arch[r.slice(2)] || 'geçmiş bir tur', '/#turlar'];
+  // genel etkinlik fotoğraf anahtarı (ev|sahip|kimlik): etkinlik var mı, sahibi onaylı mı (sahip 'kulup' = sitedeki ETK0)
+  function evt(r) {
+    const m = /^ev\|([^|]+)\|(.+)$/.exec(String(r || '')); if (!m) return null;
+    let it = null;
+    if (m[1] === 'kulup') it = SITE.etk.find(x => x.id === m[2]) || null;
+    else { const col = S.data.etk, d = col && Object.hasOwn(col, m[1]) && col[m[1]], L = d && d.data && Array.isArray(d.data.items) ? d.data.items : []; it = L.find(x => x && x.id === m[2]) || null; }
+    return { it, ok: !!it && (m[1] === 'kulup' || member(m[1])), url: '/#git/etk/' + encodeURIComponent(m[1]) + '/' + encodeURIComponent(m[2]) };
+  }
+  const yer = r => { r = String(r || ''); { const ev = evt(r); if (ev) return [ev.it && ev.ok && typeof ev.it.ad === 'string' ? '“' + ev.it.ad.slice(0, 50) + '” etkinliği' : 'bir etkinlik', ev.url]; } const rt = SITE.routes.find(x => x.id === r); if (rt) return [rt.name + ' rotası', '/#rota-' + r]; for (const p of SITE.pz) if (r === (p.v === 'PZ' ? 'pz-' : 'pz2-') + p.date) return [p.name, '/#turlar']; if (r.startsWith('a-')) return [SITE.arch[r.slice(2)] || 'geçmiş bir tur', '/#turlar'];
     const m = /^(px|pr)\|([^|]+)\|(.+)$/.exec(r);
     if (m) { const { it, ok } = mtour(r);
       return [it && typeof it.ad === 'string' && ok ? '“' + it.ad.slice(0, 50) + '” turu' : 'bir üye turu', m[1] === 'px' ? '/#git/tur/' + encodeURIComponent(m[2]) + '/' + m[3] : '/#pasaport']; }
@@ -202,7 +212,7 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
   function photos(uid, r, n, kind, last) {
     let g = FP.get(uid);
     if (!g) { g = { ft: 0, ig: 0, rs: new Set() }; FP.set(uid, g); g.to = setTimeout(() => { FP.delete(uid); if (!quota(uid, 'foto')) return;
-      const one = g.rs.size === 1 ? yer([...g.rs][0]) : null, lb = one ? one[0] + ' için' : 'birkaç yere', url = g.last ? '/#git/foto/' + encodeURIComponent(uid) + '/' + encodeURIComponent(g.last) : one ? one[1] : '/#rotalar';
+      const one = g.rs.size === 1 ? yer([...g.rs][0]) : null, lb = one ? one[0] + ' için' : 'birkaç yere', url = one && one[1].startsWith('/#git/etk/') ? one[1] : g.last ? '/#git/foto/' + encodeURIComponent(uid) + '/' + encodeURIComponent(g.last) : one ? one[1] : '/#rotalar';
       const what = [g.ft ? (g.ft > 1 ? g.ft + ' fotoğraf' : 'fotoğraf') : '', g.ig ? (g.ig > 1 ? g.ig + ' Instagram paylaşımı' : 'Instagram paylaşımı') : ''].filter(Boolean).join(' ve ');
       broadcast({ cat: 'foto', title: g.ft ? '📷 Yeni fotoğraf' : '📸 Yeni paylaşım', body: `${nameOf(uid)}, ${lb} ${what} ekledi`, url, tag: 'foto-' + uid }, uid); }, +process.env.PUSH_FOTO_MS || 600000); if (g.to.unref) g.to.unref(); }
     if (g.rs.size < 20) g.rs.add(String(r).slice(0, 64)); g[kind] += n; if (last) g.last = last;
@@ -218,7 +228,7 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
       if (/^f[a-d]$/.test(c) && u && id === u.id && member(id)) {
         const old = new Set(((pd && Array.isArray(pd.items)) ? pd.items : []).map(x => x && x.id));
         const by = {}, lastOf = {}; (Array.isArray(data.items) ? data.items : []).forEach(x => { if (x && x.id && !old.has(x.id) && Math.abs(Date.now() - (+x.t || 0)) < 3600e3) { by[x.r] = (by[x.r] || 0) + 1; lastOf[x.r] = String(x.id).slice(0, 64); } });
-        for (const [r, n] of Object.entries(by)) { const t = mtour(r); if (t.member && !t.ok) continue; photos(id, r, n, 'ft', lastOf[r]); }
+        for (const [r, n] of Object.entries(by)) { const t = mtour(r); if (t.member && !t.ok) continue; const ev = evt(r); if (ev && !ev.ok) continue; photos(id, r, n, 'ft', lastOf[r]); }
       }
       if (c === 'gal' && u && id === u.id && member(id)) {
         const old = new Set(((pd && Array.isArray(pd.items)) ? pd.items : []).map(x => x && x.u));
@@ -275,7 +285,7 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
   setInterval(() => { try { checkLive(); flushQuiet(); checkBul(); const t = Date.now(); let ch = false; for (const [k, v] of Object.entries(S.pushSeen)) if (t - v > 40 * 864e5 && !/^(rt|pz)\|/.test(k)) { delete S.pushSeen[k]; ch = true; } if (ch) save(); } catch (e) { log.warn('[push]', e.message); } }, 5 * 60000).unref();
 
   function dropAll(uid) { if (S.push[uid]) { S.push[uid].subs = []; save(); } }
-  return { api, afterWrite, dropAll, groupCreated, groupJoined, broadcast, checkSite, checkLive, checkBul, flushQuiet, publicKey: V.pub, _site: () => SITE };
+  return { api, afterWrite, dropAll, groupCreated, groupJoined, broadcast, checkSite, checkLive, checkBul, flushQuiet, publicKey: V.pub, _site: () => SITE, _yer: r => (readSite(), yer(r)) };
 }
 
 module.exports = { createPush, encrypt, CATS, nbIn, nbIzKgm, nbWxDays };
