@@ -23,7 +23,7 @@ Site Türkçedir; tüm metin, commit mesajı ve rapor Türkçe yazılır. Yer ad
 
 ## Tur kuralları (Emre'nin kalıcı kuralları)
 - Ortalama hız 100 km/sa. Google Maps rotalarının kendi başlangıç ve bitişi kullanılır, çıkış 09:00. Her böyle haritada konvoy gösterilir.
-- Lokantaya varış 13:00, orada 1 saat kalınır. Forum Bornova dönüşü 17:00. Her 100 km'de 10 dakikalık bir mola verilir.
+- Lokantaya varış 13:00, orada 1 saat kalınır. Forum Bornova dönüşü 17:00. Her 100 km'de 10 dakikalık bir mola verilir. Molalar uygunsa benzinlikte verilir (Emre'nin kararı, 2026-12-17): 100 km işaretinin ±20 km'sinde, yola en çok 500 m uzaklıktaki istasyon; sıra kesin Shell > Opet > Petrol Ofisi > TotalEnergies; uygun yoksa mola ilçede kalır; ilçe kafeleri "Alternatif" olarak kalır. Tarayıcıda hesaplanır (`molaYakit`/`molaGun`), `plan.rows` verisi değişmez; Ödemiş, öğle yemeği, serbest zaman/ikindi satırları kaydırılmaz.
 - Ödemiş durağında ve yemek satırlarında Kültür Cafe "Adventure İzmir Üyesidir" rozetiyle gösterilir.
 - Perşembe buluşmaları iki haftada bir yapılır; ilki 2026-12-03, yer 288 Pub & Kitchen (Bayraklı).
 - Üyelerin kişisel ve acil durum bilgileri yalnızca yönetici içindir. İstisna (Emre'nin kararı, 2026-12-07): telefon numarası, adventureizmir.com'daki Üyeler listesinde onaylı üyelere görünür (`uye/{uid}.tel`, yalnız SRV modunda yazılır; claude.ai kopyasında telefon gösterilmez çünkü oradaki db kuralları onaylı üye sınırı koyamaz).
