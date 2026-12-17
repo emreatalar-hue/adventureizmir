@@ -2464,10 +2464,12 @@ const secNote=(pl)=>`<p class="note" style="margin:4px 0 0">📍 “Haritaya ekl
 const secSVG=(x,y,m,f=1)=>`<g class="poim secm" data-poi="${m.key}" transform="translate(${x},${y})" tabindex="0"><circle class="hit" r="${19*f}" fill="transparent"/><circle r="${14*f}" fill="#fff" stroke="#a61e4d" stroke-width="${3.2*f}"/><text y="${5*f}" text-anchor="middle" font-size="${14*f}">${esc(m.k)}</text><circle cx="${11*f}" cy="${-11*f}" r="${6.5*f}" fill="${m.sh?'#1864ab':'#a61e4d'}" stroke="#fff" stroke-width="1.5"/><text x="${11*f}" y="${-7.6*f}" text-anchor="middle" font-size="${9*f}" font-weight="800" fill="#fff">✓</text><title>${esc(m.label)} · haritaya eklendi</title></g>`;
 function secMkr(s,rk,x){const z=x||s,it=(x&&secItem(x))||{k:s.k,n:s.n,ic:s.ic,p:s.p,cat:s.cat||'',r:s.r,c:s.c};return {p:s.p,t:'sec',k:s.ic,label:s.n,big:1,sq:1,sh:!!s.sh.length,key:poiReg({t:'y',n:s.n,ic:s.ic,sub:z.cat||'Haritaya eklenen yer',r:z.r,c:z.c,km:x?x.km:null,off:x?x.off:0,id:z.id||(s.k.startsWith('g:')?s.k.slice(2):''),lat:s.p[1],lon:s.p[0],rk,it})}}
 /* list: rotanın görülecek yerleri (seçilmeyenlerin sırası ve görünümü aynı kalır, yalnız dokunulabilir olur); onlySel: yalnız seçilenler */
-function secMks(rk,list,onlySel){const A=secAll(rk),out=[],top=[],seen=new Set();(list||[]).forEach(x=>{const it=secItem(x);if(!it){if(!onlySel)out.push({p:x.p,t:'ico',k:x.ic,c:'#188038',label:x.n,sq:1});return}seen.add(it.k);const s=A.get(it.k);
+function secMks(rk,list,onlySel,mid){const A=secAll(rk),out=[],top=[],seen=new Set();(list||[]).forEach(x=>{const it=secItem(x);if(!it){if(!onlySel)out.push({p:x.p,t:'ico',k:x.ic,c:'#188038',label:x.n,sq:1});return}seen.add(it.k);const s=A.get(it.k);
   if(s)top.push(secMkr(s,rk,x));else if(!onlySel)out.push({p:it.p,t:'ico',k:x.ic,c:'#188038',label:x.n,sq:1,key:poiReg({t:'y',n:x.n,ic:x.ic,sub:x.cat||'',r:x.r,c:x.c,km:x.km,off:x.off,id:x.id||'',lat:it.p[1],lon:it.p[0],rk,it})})});
- A.forEach((s,k)=>{if(!seen.has(k)&&secOkP(s.p))top.push(secMkr(s,rk,null))});return out.concat(top)}/* seçilenler en üstte çizilir: yakındaki seçilmemiş işaret örtmez */
-const secRouteMks=r=>secMks('r-'+r.id,r.poi);
+ A.forEach((s,k)=>{if(!seen.has(k)&&secOkP(s.p))top.push(secMkr(s,rk,null))});return out.concat(mid||[],top)}/* çizim sırası: seçilmemiş görülecek yerler → mola ⛽ (mid) → seçilenler; seçilenler en üstte, mola ⛽ görülecek yerlerin altında kalmaz */
+/* rotanın mola istasyonları (benzinlik molası); sq:1 ile seçim yenilemesinde birlikte yeniden üretilir */
+const molaMks=r=>{const MY=molaYakit(r),out=[];if(MY)MY.st.forEach(s=>{const c=FCOL[s.n]||['#e8590c','#fff'];out.push({p:[s.lon,s.lat],t:'poi',k:'⛽',bg:c[0],c:c[1],r:12,sq:1,label:'Mola · '+s.n,key:poiReg({t:'f',n:s.n,sub:'Mola istasyonu · '+s.t+' · 10 dk mola',km:s.km,off:s.off,lat:s.lat,lon:s.lon})})});return out};
+const secRouteMks=r=>secMks('r-'+r.id,r.poi,false,molaMks(r));
 const secCurRk=()=>rs&&rs.sel&&document.querySelector('[data-view="rotalar"].on')?'r-'+rs.sel:null;
 const grSecMks=t=>t&&t.rid?secMks('r-'+t.rid,(D.routes.find(r=>r.id===t.rid)||{}).poi,true):[];
 const plRk=()=>typeof PL==='undefined'?'':'pl-'+[PL.from,...(PL.vias||[]),PL.to==null?'':PL.to].join('.');
@@ -2662,8 +2664,6 @@ function gmap(v){
  let markers=[{p:IZ,t:'start',label:'İzmir',big:1}];
  if(sel){lines.push(...popLines(sel.geo));lines.push({pts:sel.geo,c:'#4285f4',w:5,casing:'#1a56b8',id:sel.id,anim:1});
   sel.pts.slice(1,-1).forEach((p,i)=>markers.push({p:[p[2],p[1]],t:'pin',k:String.fromCharCode(66+i),label:p[0]}));(sel.useg||[]).forEach(g=>{const seg=geoSlice(sel.geo,g.a,g.b);if(seg.length>1)lines.push({pts:seg,c:'#8b4a12',w:6,dash:'7 4'})});
-  /* mola ⛽ işaretleri önce: görülecek yer ve seçili yer işaretleri bunların üstünde çizilir */
-  {const MY=molaYakit(sel);if(MY)MY.st.forEach(s=>{const c=FCOL[s.n]||['#e8590c','#fff'];markers.push({p:[s.lon,s.lat],t:'poi',k:'⛽',bg:c[0],c:c[1],r:12,label:'Mola · '+s.n,key:poiReg({t:'f',n:s.n,sub:'Mola istasyonu · '+s.t+' · 10 dk mola',km:s.km,off:s.off,lat:s.lat,lon:s.lon})})})}
   markers.push(...secRouteMks(sel))}
  else v.forEach(r=>{const d=r.pts.find(p=>p[0]===r.dest);if(d)markers.push({p:[d[2],d[1]],label:d[0]})});
  const tet=!sel&&rs.tet;if(tet){lines.forEach(l=>{l.o=.3;l.w=2});lines.push({pts:TET.map(p=>[p[2],p[1]]),c:'#1f6f30',w:5,dash:'9 6',title:'TET Türkiye · Ege kesimi'});markers=[{p:IZ,t:'start',label:'İzmir',big:1}];TET.forEach((p,i)=>markers.push({p:[p[2],p[1]],t:'pin',k:String(i+1),label:p[0]}))}
