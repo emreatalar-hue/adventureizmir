@@ -70,10 +70,18 @@ test('Google Maps gezi bağlantısı: koordinatlar, yer kimliği yok, en çok 9 
 });
 
 test('Türkçe bulunma eki', () => {
-  const gezDe = new Function(line('const gezDe=') + '\nreturn gezDe;')();
+  const a = s.indexOf('const GZNA='), b = s.indexOf('\n/*', s.indexOf('const gezDe=', a)); assert.ok(a > 0 && b > a, 'gezDe');
+  const gezDe = new Function(s.slice(a, b) + '\nreturn gezDe;')();
   assert.strictEqual(gezDe('Datça'), "Datça'da");
   assert.strictEqual(gezDe('İzmir'), "İzmir'de");
   assert.strictEqual(gezDe('Kaş'), "Kaş'ta");
   assert.strictEqual(gezDe('Ayvalık'), "Ayvalık'ta");
   assert.strictEqual(gezDe('Göreme'), "Göreme'de");
+  // iyelik ekli bileşik adlarda kaynaştırma n'si
+  assert.strictEqual(gezDe('Kuşadası'), "Kuşadası'nda");
+  assert.strictEqual(gezDe('Nemrut Dağı'), "Nemrut Dağı'nda");
+  assert.strictEqual(gezDe('Kaz Dağları (Zeytinli)'), "Kaz Dağları'nda");
+  assert.strictEqual(gezDe('Beypazarı'), "Beypazarı'nda");
+  // bozulmaması gerekenler
+  for (const [x, y] of [['Ağrı', "Ağrı'da"], ['Kilis', "Kilis'te"], ['Uşak', "Uşak'ta"], ['Hakkari', "Hakkari'de"], ['Tunceli', "Tunceli'de"], ['Kırklareli', "Kırklareli'de"], ['Elmalı', "Elmalı'da"], ['Pozantı', "Pozantı'da"], ['Uludağ', "Uludağ'da"], ['Kapadokya (Göreme)', "Kapadokya'da"], ['Erciyes (Tekir)', "Erciyes'te"]]) assert.strictEqual(gezDe(x), y, x);
 });
