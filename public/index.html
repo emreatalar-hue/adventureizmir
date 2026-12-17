@@ -340,6 +340,7 @@ footer .brand img{width:56px;height:56px}
 .poi a{display:flex;gap:9px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg2);text-decoration:none;color:var(--ink)}
 .poi i{font-style:normal;font-size:20px;line-height:1.2}.poi b{display:block;font-size:14px}.poi small{display:block;color:var(--mute);font-size:12px}.poi em{font-style:normal;color:#b06000;font-weight:600}
 .ptag{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}.ptag a{font-size:12px;background:color-mix(in srgb,#188038 10%,var(--bg2));border:1px solid color-mix(in srgb,#188038 35%,transparent);color:#146c2e;border-radius:999px;padding:2px 9px;text-decoration:none}
+.molaf{margin:5px 0 2px;font-size:12.5px;border-left:3px solid #d71920;padding:2px 0 2px 8px}.molaf b{font-weight:700}.molaf a{font-weight:600}
 .mola{display:flex;flex-direction:column;gap:3px;margin:5px 0 2px;font-size:12.5px}.mola>span{color:var(--mute);font-size:11.5px}.mola a{text-decoration:none;color:var(--ink);border-left:3px solid #c58b3a;padding:2px 0 2px 8px}.mola b{color:#b06000;font-weight:600}.mola small{color:var(--mute)}
 .pic{font-size:12px;color:var(--mute);margin-left:4px;white-space:nowrap}
 .photocred{font-size:12px;margin-bottom:12px;opacity:.85}.photocred summary{cursor:pointer}.photocred a{color:inherit}
@@ -1038,10 +1039,10 @@ function drawMap(el,o){
   if(m.t==='start')h+=`<circle cx="${x}" cy="${y}" r="7" fill="#fff" stroke="#16181a" stroke-width="3"/>`;
   else if(m.t==='pin')h+=`<g transform="translate(${x},${y})"><path d="M0 0c-6-8-9-11-9-15a9 9 0 0 1 18 0c0 4-3 7-9 15Z" fill="#ea4335" stroke="#a52714" stroke-width="1"/><text y="-12" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">${m.k}</text></g>`;
   else if(m.t==='tick')h+=`<g transform="translate(${x},${y})"><rect x="-19" y="-9" width="38" height="18" rx="9" fill="#fff" stroke="#1a56b8" stroke-width="1.4"/><text y="4" text-anchor="middle" font-size="10" font-weight="700" fill="#1a56b8">${m.k}</text></g>`;
-  else if(m.t==='poi')h+=`<g class="poim" data-poi="${m.key}" transform="translate(${x},${y})" tabindex="0"><circle r="9" fill="${m.bg}" stroke="#fff" stroke-width="1.6"/><text y="${m.k==='H'?4:3.6}" text-anchor="middle" font-size="${m.k==='H'?11:10}" font-weight="800" fill="${m.c}">${m.k}</text></g>`;
+  else if(m.t==='poi')h+=`<g class="poim" data-poi="${m.key}" transform="translate(${x},${y})" tabindex="0"><circle r="${m.r||9}" fill="${m.bg}" stroke="${m.r?'#16181a':'#fff'}" stroke-width="${m.r?2.2:1.6}"/><text y="${m.k==='H'?4:3.6}" text-anchor="middle" font-size="${m.k==='H'?11:10}" font-weight="800" fill="${m.c}">${m.k}</text></g>`;
   else if(m.t==='ico')h+=`<g transform="translate(${x},${y})"><circle r="11" fill="${m.bg||'#fff'}" stroke="${m.c||'#16181a'}" stroke-width="1.6"/><text y="4.5" text-anchor="middle" font-size="12">${m.k}</text></g>`;
   else h+=`<circle cx="${x}" cy="${y}" r="4" fill="${m.c||'#16181a'}" stroke="#fff" stroke-width="1.5"/>`;
-  if(m.label)LB.push({x:+x,y:+y,m,k:LB.length});{const r=m.t==='ico'?12:m.t==='pin'?10:8;OB.push([+x-r,+y-(m.t==='pin'?26:r),+x+r,+y+r])}});
+  if(m.label)LB.push({x:+x,y:+y,m,k:LB.length});{const r=m.t==='ico'?12:m.t==='pin'?10:(m.r||8);OB.push([+x-r,+y-(m.t==='pin'?26:r),+x+r,+y+r])}});
  /* etiket çakışma önleme: önemli etiketler önce, sığmayan etiket gizlenir (yakınlaşınca görünür) */
  {const q0=el.getBoundingClientRect();el.querySelectorAll('.zctl,.maptag,.fbar,.gpsp').forEach(z=>{const r=z.getBoundingClientRect();if(r.width&&r.height)OB.push([r.left-q0.left-4,r.top-q0.top-4,r.right-q0.left+4,r.bottom-q0.top+4])});OB.push([0,H-46,140,H]);
   const put=[...OB.map(b=>({b,mk:1}))],hit=(b,q)=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1];
@@ -1355,10 +1356,11 @@ const sunTr=s=>{if(!s||s==='?')return 'Pazar saati teyit edilmeli';if(/^Closed/.
 const MEMB={'Ödemiş':[{n:'Kültür Cafe',kisi:'Seyfettin Yurdaşan',id:'ChIJr4lgjBjjuBQRv8Anfh18jKY',r:4.2,c:94,sun:'8:00 AM – 12:00 AM',adr:'Anafartalar Mah., Göksenin Sk. No:6, Ödemiş',uye:1}]};
 const memHTML=l=>`<div class="memb">${l.map(x=>`<a href="${gmLink(x)}" target="_blank" rel="noopener"><span class="uyeb">🤝 Adventure İzmir Üyesidir</span><b>☕ ${esc(x.n)}</b>${x.kisi?`<small style="display:block">Üyemiz ${esc(x.kisi)}'ın işletmesi</small>`:''} <em>★ ${String(x.r).replace('.',',')}</em> <small>${Number(x.c).toLocaleString('tr-TR')} yorum · ${esc(sunTr(x.sun))}${x.adr?' · '+esc(x.adr):''}</small></a>`).join('')}</div>`;
 const isStopRow=x=>x[2]==='lunch'||/mola|serbest|ikindi|gezi/i.test(x[3]||'');
-const molaHTML=l=>{const L=l.filter(acik).filter((x,i,a)=>a.findIndex(y=>y.id===x.id)===i&&!/Kültür Cafe/i.test(x.n));return !L.length?'':`<div class="mola"><span>Mola için (Google puanı):</span>${L.map(x=>`<a href="${gmLink(x)}">☕ ${esc(x.n)}${KYID.has(x.id)?kyB:''} <b>★ ${String(x.r).replace('.',',')}</b> <small>${Number(x.c).toLocaleString('tr-TR')} yorum · ${esc(sunTr(x.sun))}</small></a>`).join('')}</div>`};
+const molaHTML=(l,alt)=>{const L=l.filter(acik).filter((x,i,a)=>a.findIndex(y=>y.id===x.id)===i&&!/Kültür Cafe/i.test(x.n));return !L.length?'':`<div class="mola"><span>${alt?'Alternatif (ilçede, Google puanı):':'Mola için (Google puanı):'}</span>${L.map(x=>`<a href="${gmLink(x)}">☕ ${esc(x.n)}${KYID.has(x.id)?kyB:''} <b>★ ${String(x.r).replace('.',',')}</b> <small>${Number(x.c).toLocaleString('tr-TR')} yorum · ${esc(sunTr(x.sun))}</small></a>`).join('')}</div>`};
 function poiNear(r){const cum=[0];r.legs.forEach(l=>cum.push(cum[cum.length-1]+l));const by={};(r.poi||[]).forEach(x=>{let bi=1,bd=1e9;for(let i=1;i<r.pts.length-1;i++){const d=Math.abs(cum[i]-x.km);if(d<bd){bd=d;bi=i}}(by[r.pts[bi][0]]=by[r.pts[bi][0]]||[]).push(x)});return by}
-function routePlan(r){const p=r.plan,L0=D.lunch[p.lunchKey]||[],L=L0.filter(acik),allClosed=L0.length&&!L.length,PN=poiNear(r);
- return progHTML(p.rows.map((x,k)=>{const extra=(PN[x[1]]&&x[2]!=='start'&&x[2]!=='end'?`<div class="ptag">${PN[x[1]].map(o=>`<a href="${gmLink(o)}">${o.ic} ${esc(o.n)}</a>`).join('')}</div>`:'')+(MEMB[x[1]]&&isStopRow(x)?memHTML(MEMB[x[1]]):'')+((p.mola||{})[k]?molaHTML(p.mola[k].filter(c=>!(MEMB[x[1]]||[]).some(m=>m.id===c.id))):'');
+const molaFHTML=(s,ilce)=>`<div class="molaf">⛽ <b>${esc(s.n)}</b> · ${s.t} · rotanın ${kmStr(s.km)}. km'si${Math.abs(s.d)>=1?` (${esc(ilce)} merkezine ${s.once?Math.abs(s.d)+' km kala':'göre '+s.d+' km ileride'})`:''} · 10 dk mola · <a href="${molaDir(s)}" target="_blank" rel="noopener">Yol tarifi</a></div>`;
+function routePlan(r){const p=r.plan,L0=D.lunch[p.lunchKey]||[],L=L0.filter(acik),allClosed=L0.length&&!L.length,PN=poiNear(r),MY=molaYakit(r),rows=MY?MY.rows:p.rows;
+ return progHTML(rows.map((x,k)=>{const ms=MY&&MY.st.find(s=>s.i===k);const extra=(PN[x[1]]&&x[2]!=='start'&&x[2]!=='end'?`<div class="ptag">${PN[x[1]].map(o=>`<a href="${gmLink(o)}">${o.ic} ${esc(o.n)}</a>`).join('')}</div>`:'')+(MEMB[x[1]]&&isStopRow(x)?memHTML(MEMB[x[1]]):'')+(ms?molaFHTML(ms,x[1]):'')+((p.mola||{})[k]?molaHTML(p.mola[k].filter(c=>!(MEMB[x[1]]||[]).some(m=>m.id===c.id)),!!ms):'');
   return x[2]==='lunch'?[x[0],'Öğle yemeği · '+x[1],'lunch',x[3]+(L.length?` · Google Haritalar puanı en yüksek ${lunchSort(L).length} mekân`+(L.some(z=>z.open==null)?' · Pazar saatleri kartlarda':' · Pazar açık'):allClosed?' · ⚠ buradaki lokantaların hepsi Pazar kapalı; bir önceki ya da sonraki ilçede durun':''),extra+(L.length?lunchCards(L):'')]:[x[0],x[1],x[2],x[3],extra]}))}
 const DOTS=n=>'●'.repeat(n)+'○'.repeat(5-n);
 const CATNOTE={Zirve:'Zirveye çıkış ve iniş içeren rota. Yükseldikçe hava her 1.000 m\'de ≈ 6°C soğur; zirvede rüzgâr ve sis olabilir. İnişte motor freni kullanın, frenleri ısıtmayın.',Macera:'Seyrek yerleşimli dağ ve yayla yolları. Yakıtı her fırsatta tamamlayın, bazı bölümlerde telefon çekmeyebilir; grubu bölmeyin, çevrimdışı harita indirin.',Zorlu:'Uzun tırmanışlar, dik iniş-çıkışlar ve sık virajlar. Deneyimli sürücüler için; yorgunlukta mola verin, virajlarda şerit içinde kalın.',Stabilize:'Rotada toprak/stabilize bölümler var. Ayakta sürüş pozisyonu, düşük vites ve yumuşak gaz; varsa ABS/çekiş kontrolünde off-road modu. Arazi lastiği olmayan, alçak motorlar için uygun olmayabilir; yağmurdan sonra çamurlu olabilir.',Manzara:'Deniz ve göl manzaralı virajlı asfalt. Fotoğraf molalarını yol kenarında değil cep ve seyir noktalarında verin; yaz aylarında trafik yoğun olabilir.'};
@@ -1464,6 +1466,33 @@ function fuelInfo(geo,mx=1.2){const F=fuel4();if(!F.length)return null;const G=g
  const ks=[0,...st.map(s=>s.km),G.total];let gaps=[];for(let i=1;i<ks.length;i++)gaps.push({a:ks[i-1],b:ks[i],d:ks[i]-ks[i-1],sa:i>1?st[i-2]:null,sb:i<ks.length-1?st[i-1]:null});
  // halka rotada başlangıç/bitiş aynı şehir: baş ve son boşlukları birleştir
  gaps.sort((p,q)=>q.d-p.d);return{st,gaps,total:G.total,max:gaps[0]||{d:0}}}
+/* mola-yakit:başla · Benzinlik molası (Emre'nin kararı, 2026-12-17): her 100 km molası uygunsa yola en çok 500 m uzaklıktaki istasyonda verilir.
+   Pencere: 100 km işaretinin ±20 km'si, önceki ve sonraki durak satırının arası, çıkışa/varışa 15 km'den yakın değil. Seçim: önce marka sırası, sonra işarete yakınlık.
+   Veri (plan.rows, pts) değişmez; hesap görünümdedir. Yakıt verisi (osm.json) yoksa null döner ve program eskisi gibi kalır. */
+const MOLA_MARKA=['Shell','Opet','Petrol Ofisi','TotalEnergies'];
+const MYA=new WeakMap();function molaAlong(geo){const F=fuel4();const c=MYA.get(geo);if(c&&c.f===F)return c.v;const v=along(geo,F,0.5).filter(s=>s.off<=0.5&&MOLA_MARKA.includes(s.x[2]));MYA.set(geo,{f:F,v});return v}
+/* w: {m: işaret, lo, hi} rota km'si; ratio: rota km / çizgi km */
+function molaSec(geo,ratio,w){if(!geo||geo.length<2||!fuel4().length)return null;let b=null,bs=null;
+ molaAlong(geo).forEach(s=>{const km=s.km*ratio;if(km<w.lo||km>w.hi)return;const sc=[MOLA_MARKA.indexOf(s.x[2]),Math.abs(km-w.m)];if(!b||sc[0]<bs[0]||(sc[0]===bs[0]&&sc[1]<bs[1])){b={n:s.x[2],km,off:s.off,lat:s.x[0],lon:s.x[1]};bs=sc}});return b}
+const myTm=s=>{const m=/(\d\d):(\d\d)(?:\s*[–-]\s*(\d\d):(\d\d))?/.exec(String(s||''));return m?{a:+m[1]*60+ +m[2],b:m[3]?+m[3]*60+ +m[4]:null}:null};
+const myHm=m=>{m=Math.round(m);return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+const MYC=new WeakMap();
+function molaYakit(r){const p=r&&r.plan;if(!p||!p.rows||!r.geo||!r.legs||!fuel4().length)return null;const F=fuel4();const c=MYC.get(r);if(c&&c.f===F)return c.v;
+ const rows=p.rows,cum=[0];r.legs.forEach(l=>cum.push(cum[cum.length-1]+l));const tot=cum[cum.length-1],ratio=tot/geoSample(r.geo).total,last=rows.length-1;
+ const out=rows.map(x=>x.slice()),st=[];let after=-1;
+ const dep=x=>{const t=myTm(x[0]);return t.b!=null?t.b:t.a+(/^10 dk mola$/.test(x[3]||'')?10:0)};
+ if(rows.length===cum.length)rows.forEach((x,i)=>{if(i===0||i===last||x[2]||!/^10 dk mola$/.test(x[3]||'')||MEMB[x[1]])return;const t=myTm(x[0]);if(!t||t.b!=null)return;
+  const m=Math.max(1,Math.round(cum[i]/100))*100;
+  const w={m,lo:Math.max(m-20,cum[i-1]+0.5,15,after===i-1?cum[i]:-1),hi:Math.min(m+20,cum[i+1]-0.5,tot-15)};if(w.lo>w.hi)return;
+  const s=molaSec(r.geo,ratio,w);if(!s)return;let ts;
+  if(s.km<cum[i]){ts=Math.min(t.a,dep(rows[i-1])+Math.round((s.km-cum[i-1])*0.6));out[i][0]=myHm(t.a+10)}else{ts=t.a+Math.round((s.km-cum[i])*0.6);after=i}
+  out[i][3]='';st.push({i,n:s.n,km:Math.round(s.km),once:s.km<cum[i],d:Math.round(s.km-cum[i]),off:s.off,lat:s.lat,lon:s.lon,t:myHm(ts)})});
+ const v=st.length?{rows:out,st}:null;MYC.set(r,{f:F,v});return v}
+/* planlayıcı günü: her 100 km için istasyon ya da null (yaklaşık saat t) */
+function molaGun(d){const n=Math.floor((d.km||0)/100);if(!n||!d.geo||d.geo.length<2||!fuel4().length)return null;const ratio=d.km/geoSample(d.geo).total,t0=d.t0||540,o=[];
+ for(let k=1;k<=n;k++){const m=k*100,s=molaSec(d.geo,ratio,{m,lo:Math.max(m-20,15),hi:Math.min(m+20,d.km-15)});const km=s?s.km:m;let t=t0+km*0.6+10*(k-1);if(d.lunch&&t>=780)t+=60;o.push({k,m,s,km:Math.round(km),t:Math.round(t)})}return o}
+const molaDir=s=>`https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}&travelmode=driving`;
+/* mola-yakit:bitti */
 function fuelHTML(geo,names,mx=1.2){const f=fuelInfo(geo,mx);if(!f)return'';const nm=k=>names?names(k):'';
  const long=f.gaps.filter(g=>g.d>=60).slice(0,4);const brand=b=>b;const bc={};f.st.forEach(s=>bc[s.x[2]]=(bc[s.x[2]]||0)+1);
  return `<div class="fuelbox"><h3 style="font-size:15px;margin:14px 0 6px">⛽ Yakıt durumu</h3>
@@ -2496,7 +2525,8 @@ function gmap(v){
  const lines=v.filter(r=>r!==sel).map(r=>({pts:r.geo,c:'#8a96a3',w:sel?2:2.6,o:sel?.45:.8,id:r.id,title:r.name}));
  let markers=[{p:IZ,t:'start',label:'İzmir',big:1}];
  if(sel){lines.push(...popLines(sel.geo));lines.push({pts:sel.geo,c:'#4285f4',w:5,casing:'#1a56b8',id:sel.id,anim:1});
-  sel.pts.slice(1,-1).forEach((p,i)=>markers.push({p:[p[2],p[1]],t:'pin',k:String.fromCharCode(66+i),label:p[0]}));(sel.poi||[]).forEach(x=>markers.push({p:x.p,t:'ico',k:x.ic,c:'#188038',label:x.n}));(sel.useg||[]).forEach(g=>{const seg=geoSlice(sel.geo,g.a,g.b);if(seg.length>1)lines.push({pts:seg,c:'#8b4a12',w:6,dash:'7 4'})})}
+  sel.pts.slice(1,-1).forEach((p,i)=>markers.push({p:[p[2],p[1]],t:'pin',k:String.fromCharCode(66+i),label:p[0]}));(sel.poi||[]).forEach(x=>markers.push({p:x.p,t:'ico',k:x.ic,c:'#188038',label:x.n}));(sel.useg||[]).forEach(g=>{const seg=geoSlice(sel.geo,g.a,g.b);if(seg.length>1)lines.push({pts:seg,c:'#8b4a12',w:6,dash:'7 4'})});
+  {const MY=molaYakit(sel);if(MY)MY.st.forEach(s=>{const c=FCOL[s.n]||['#e8590c','#fff'];markers.push({p:[s.lon,s.lat],t:'poi',k:'⛽',bg:c[0],c:c[1],r:12,label:'Mola · '+s.n,key:poiReg({t:'f',n:s.n,sub:'Mola istasyonu · '+s.t+' · 10 dk mola',km:s.km,off:s.off,lat:s.lat,lon:s.lon})})})}}
  else v.forEach(r=>{const d=r.pts.find(p=>p[0]===r.dest);if(d)markers.push({p:[d[2],d[1]],label:d[0]})});
  const tet=!sel&&rs.tet;if(tet){lines.forEach(l=>{l.o=.3;l.w=2});lines.push({pts:TET.map(p=>[p[2],p[1]]),c:'#1f6f30',w:5,dash:'9 6',title:'TET Türkiye · Ege kesimi'});markers=[{p:IZ,t:'start',label:'İzmir',big:1}];TET.forEach((p,i)=>markers.push({p:[p[2],p[1]],t:'pin',k:String(i+1),label:p[0]}))}
  const cr=tet?null:(sel||v[0]);setMap($('#gMap'),{foto:sel?{key:'r-'+sel.id,geo:sel.geo,name:sel.name}:{key:null,geo:[]},style:'g',fit:sel?sel.geo:tet?[[26.9,37.35],[29.95,39.4]]:[[26.25,36.95],[29.45,39.65]],pad:sel?.15:.03,lines,markers,rp:0,gps:sel?{key:'r-'+sel.id,geo:sel.geo,km:sel.km,legs:sel.legs,stops:sel.pts.slice(1).map((p,i)=>[p[0],[p[2],p[1]],sel.plan&&sel.plan.li===i+1,gpsDw(sel.plan&&sel.plan.rows&&sel.plan.rows[i+1]&&sel.plan.rows[i+1][0])])}:null,convoy:cr?{k:'rota-'+(sel?sel.id:'genel'),pts:cr.geo,stops:cr.pts.slice(0,-1).map(p=>[p[2],p[1]])}:null});enablePanZoom($('#gMap'));poiAttach($('#gMap'),sel?sel.geo:null,1.2);
@@ -2516,7 +2546,7 @@ function det(){
  <div class="acts" style="margin:8px 0 4px"><a class="btn pri sm" href="${gmURL(r.pts)}" target="_blank" rel="noopener">Google Maps'te aç</a>${gpxBtn('r'+r.id,'Adventure İzmir · '+r.name,r.geo,r.pts.map(p=>[p[0],p[1],p[2]]))}<a class="btn sm waBtn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`*Adventure İzmir · ${r.name}*\n${r.km} km · ${hm(r.min)} sürüş · 09:00 çıkış, 13:00 öğle yemeği, 17:00 Forum Bornova\n📍 ${r.pts.map(p=>p[0]).join(' → ')}\n🗺 ${gmURL(r.pts)}`)}">WhatsApp'ta paylaş</a>${window.__ADVSRV&&CL.uid&&meOk()?`<button class="btn sm" data-grnew="${r.id}">👥 Grup turu aç</button>`:''}${CL.db&&CL.uid&&meOk()?`<button class="btn sm" id="ppBtn" aria-pressed="${stamped}">${stamped?'Pasaportta ✓':'Pasaporta damgala'}</button>`:''}</div>
  ${tabsHTML('rt',[
   ['ozet','Özet',()=>`<p class="mute" style="margin:2px 0 10px;font-size:15px">${esc(r.note)}</p>${popHTML(r.geo)}${bayiHTML(r.geo)}${lzHTML(r.geo)}${profHTML(r)}<h3 style="font-size:15px;margin:10px 0 0">Duraklar ve mesafeler</h3><ol class="legs">${legs}</ol><p class="note">Süre, OpenStreetMap yol ağına göre molasız sürüş tahminidir. "Tekrar" İzmir'in 32 km dışında aynı yolun ikinci kez kullanıldığı mesafedir.</p>`],
-  ['prog','Program',()=>`<h3 style="font-size:15px;margin:4px 0 6px">Pazar programı · 09:00 çıkış, 13:00 öğle yemeği, 17:00 Forum Bornova</h3>${routePlan(r)}<p class="note" style="margin:4px 0 12px">Saatler ortalama 100 km/sa hıza, her 100 km'de 10 dk molaya ve 13:00–14:00 öğle yemeğine göre hesaplandı; 17:00 varışa kadar artan süre serbest zaman ve ikindi molası olarak gösterildi.</p>`],
+  ['prog','Program',()=>`<h3 style="font-size:15px;margin:4px 0 6px">Pazar programı · 09:00 çıkış, 13:00 öğle yemeği, 17:00 Forum Bornova</h3>${routePlan(r)}<p class="note" style="margin:4px 0 12px">Saatler ortalama 100 km/sa hıza, her 100 km'de 10 dk molaya ve 13:00–14:00 öğle yemeğine göre hesaplandı; 17:00 varışa kadar artan süre serbest zaman ve ikindi molası olarak gösterildi.${fuel4().length?' Molalar uygunsa yola en çok 500 m uzaklıktaki Shell, Opet, Petrol Ofisi ya da TotalEnergies istasyonunda (bu sırayla) verilir; uygun istasyon yoksa mola ilçede kalır.':''}</p>`],
   ['hava','Hava',wxT],
   ['yer','Görülecek yerler',()=>poiHTML(r)||'<p class="note">Bu rotada kayıtlı yer yok.</p>'],
   ['guv','Yakıt · servis · acil',()=>`${bayiHTML(r.geo)}${fuelHTML(r.geo,rNear(r))}${emHTML(r.geo,'r'+r.id)}${srvHTML(r.geo,20)}`],
@@ -2889,15 +2919,17 @@ function plProgram(r,days,opt){const N=r.nodes;const last=days.length-1;const ho
  let txt=[];
  const html=days.map((d,i)=>{const from=PN[N[d.a].n][0],to=PN[d.dest][0];const rest=d.km<1;const nights=!PL.gun&&!(i===last&&home);const gl=opt.gun&&!d.lunch;const H=nights?hotelsAt(d.dest):null;
   const lunchR=d.li!=null?top([d.li],'R',3):[];const dinner=top([d.dest],'R',3);const see=PL.gun?[]:rest?top([d.dest],'A',5):top(i?d.ids.slice(1):d.ids,'A',3);const dl=gl?top([d.dest],'R',3):[];
-  const fi=rest?null:fuelInfo(d.geo,3);const breaks=rest?0:Math.floor(d.km/100);
-  txt.push(`*${i+1+off}. gün · ${TRFMT(d.date)}*\n${rest?'🛑 '+to+' · dinlenme ve gezi günü':'🏍 '+from+' → '+to+' · '+Math.round(d.km)+' km · '+hm(Math.round(d.km*0.6))+' sürüş\n⏰ '+hm2(d.t0||540)+' çıkış'+(d.lunch&&lunchR[0]?' · 13:00 öğle: '+lunchR[0][0]+' ('+PN[d.li][0]+')':'')+' · '+hm2(d.arr)+' varış'+(gl?' · '+hm2(Math.max(d.arr,780))+' öğle: '+(dl[0]?dl[0][0]+' (':'')+to+(dl[0]?')':'')+', ardından dönüş':'')+'\n🗺 '+plGmURL(viaPts(N,d.a,d.b,8))}${H&&H.h[0]?'\n🛏 '+H.h[0][0]+' ★'+String(H.h[0][2]).replace('.',',')+(H.h[0][7]&&H.h[0][7].includes('P')?' 🅿':'')+(H.h[0][6]?' · '+H.h[0][6]:''):''}${dinner[0]&&nights?'\n🍽 Akşam: '+dinner[0][0]:''}`);
+  const fi=rest?null:fuelInfo(d.geo,3);const breaks=rest?0:Math.floor(d.km/100);const MG=rest?null:molaGun(d);
+  const mgLi=x=>`<li><time>≈${hm2(x.t)}</time><span>${x.s?`⛽ <b>${esc(x.s.n)}</b> · ${kmStr(x.km)}. km · 10 dk mola · <a href="${molaDir(x.s)}" target="_blank" rel="noopener">Yol tarifi</a>`:`${kmStr(x.m)}. km civarı · yakında uygun benzinlik yok · 10 dk mola`}</span></li>`;
+  const mgA=MG?MG.filter(x=>!d.lunch||x.t<780).map(mgLi).join(''):'',mgB=MG?MG.filter(x=>d.lunch&&x.t>=780).map(mgLi).join(''):'';
+  txt.push(`*${i+1+off}. gün · ${TRFMT(d.date)}*\n${rest?'🛑 '+to+' · dinlenme ve gezi günü':'🏍 '+from+' → '+to+' · '+Math.round(d.km)+' km · '+hm(Math.round(d.km*0.6))+' sürüş\n⏰ '+hm2(d.t0||540)+' çıkış'+(d.lunch&&lunchR[0]?' · 13:00 öğle: '+lunchR[0][0]+' ('+PN[d.li][0]+')':'')+' · '+hm2(d.arr)+' varış'+(gl?' · '+hm2(Math.max(d.arr,780))+' öğle: '+(dl[0]?dl[0][0]+' (':'')+to+(dl[0]?')':'')+', ardından dönüş':'')+(MG?'\n⛽ Molalar: '+MG.map(x=>'≈'+hm2(x.t)+' '+(x.s?x.s.n+' ('+Math.round(x.km)+'. km)':Math.round(x.m)+'. km civarı, benzinlik yok')).join(' · '):'')+'\n🗺 '+plGmURL(viaPts(N,d.a,d.b,8))}${H&&H.h[0]?'\n🛏 '+H.h[0][0]+' ★'+String(H.h[0][2]).replace('.',',')+(H.h[0][7]&&H.h[0][7].includes('P')?' 🅿':'')+(H.h[0][6]?' · '+H.h[0][6]:''):''}${dinner[0]&&nights?'\n🍽 Akşam: '+dinner[0][0]:''}`);
   return `<article class="pgday"><header><span class="dn">${i+1+off}. gün</span><b>${rest?esc(to)+' · dinlenme ve gezi günü':esc(from)+' → '+esc(to)}</b><span class="mute">${TRFMT(d.date)}${rest?'':' · '+Math.round(d.km)+' km · '+hm(Math.round(d.km*0.6))+' sürüş'}</span>${rest?'':gpxBtn('pgd'+(i+off),'Adventure İzmir · '+(i+1+off)+'. gün · '+from+' – '+to,d.geo,plWpts(r,d.a,d.b),'⬇ '+(i+1+off)+'. gün GPX')}</header>
   <ol class="ptl">
    ${opt.gunRet?'':`<li><time>08:00</time><span>Kahvaltı${i?' otelde':''}, motor kontrolü (lastik basıncı, zincir, yakıt)</span></li>`}
    ${rest?`<li><time>10:00</time><span>${esc(to)} ve çevresini gezme${see.length?`<div class="pchips">${see.map(x=>pl(x,'📍')).join('')}</div>`:''}</span></li>`:`
-   <li><time>${hm2(d.t0||540)}</time><span><b>${esc(from)}</b> çıkış${opt.gunRet?' (aynı gün dönüş)':''}${breaks?` · yol boyunca ${breaks} kez 10 dk mola`:''}</span></li>
-   ${see.length?`<li><time>yolda</time><span>Görülecek yerler<div class="pchips">${see.map(x=>pl(x,'📍')).join('')}</div></span></li>`:''}
-   ${d.lunch?`<li><time>13:00</time><span>Öğle yemeği · ${esc(PN[d.li][0])} (1 saat)${lunchR.length?`<div class="pchips">${lunchR.map(x=>pl(x,'🍴')).join('')}</div>`:''}</span></li>`:''}
+   <li><time>${hm2(d.t0||540)}</time><span><b>${esc(from)}</b> çıkış${opt.gunRet?' (aynı gün dönüş)':''}${breaks&&!MG?` · yol boyunca ${breaks} kez 10 dk mola`:''}</span></li>
+   ${see.length?`<li><time>yolda</time><span>Görülecek yerler<div class="pchips">${see.map(x=>pl(x,'📍')).join('')}</div></span></li>`:''}${mgA}
+   ${d.lunch?`<li><time>13:00</time><span>Öğle yemeği · ${esc(PN[d.li][0])} (1 saat)${lunchR.length?`<div class="pchips">${lunchR.map(x=>pl(x,'🍴')).join('')}</div>`:''}</span></li>`:''}${mgB}
    ${fi&&fi.max.d>=60?`<li><time>⛽</time><span>${Math.round(fi.max.a)}–${Math.round(fi.max.b)}. km arasında ${Math.round(fi.max.d)} km istasyon yok; öncesinde depoyu doldurun.</span></li>`:''}
    <li><time>${hm2(d.arr)}</time><span><b>${esc(to)}</b> varış${d.arr>d.ss-10?' <em class="warn">· gün batımından sonra; erken çıkmayı düşünün</em>':''}</span></li>${gl?`<li><time>${hm2(Math.max(d.arr,780))}</time><span>Öğle yemeği · ${esc(to)} (1 saat), ardından dönüş${dl.length?`<div class="pchips">${dl.map(x=>pl(x,'🍴')).join('')}</div>`:''}</span></li>`:''}`}
    ${dinner.length&&nights?`<li><time>19:30</time><span>Akşam yemeği<div class="pchips">${dinner.map(x=>pl(x,'🍽')).join('')}</div></span></li>`:''}
