@@ -233,6 +233,9 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
     for (const M of [S.fails, S.pwFails, S.lim]) if (M) for (const [k, v] of Object.entries(M)) if (!v || t - v.t > 864e5) { delete M[k]; ch = true; }
     if (ch) store.save(); for (const [h, s] of Object.entries(S.sessions)) if (s.exp < t) { delete S.sessions[h]; store.save(); } for (const [e, c] of Object.entries(S.codes)) { const L = c && Array.isArray(c.list) ? c.list : c && c.h ? [c] : []; if (!L.some(x => x.exp > t - 864e5)) { delete S.codes[e]; ch = true; } } for (const [k, ts] of powUsed) if (t - ts > 900e3) powUsed.delete(k); gmtSync(); }, 600000).unref();
 
+  // Instagram'ı şimdi oku (updater/scheduler.js igNow); zamanlayıcı kapalıysa null
+  let igNow = null;
+
   // ---------- istemci betiği ----------
   const clientJs = fs.readFileSync(path.join(__dirname, 'client.js'));
 
@@ -296,6 +299,21 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
       if (!txt) return json(res, 404, { error: 'liste henüz hazır değil' });
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-cache' });
       return res.end(txt);
+    }
+    // Instagram okuma durumu ve elle yenileme: yalnız yönetici. igNow zamanlayıcıdan gelir (server.js → setIgNow); UPDATER=off iken yoktur.
+    if (p === '/api/ig/durum' && m === 'GET') {
+      if (!u) return json(res, 401, { error: 'giriş gerekli' });
+      if (!isOwner(u)) return json(res, 403, { error: 'yalnız yönetici' });
+      let d = {}; try { d = JSON.parse(await fs.promises.readFile(path.join(dataDir, 'ig-durum.json'), 'utf8')) || {}; } catch (e) { /* henüz yok */ }
+      return json(res, 200, { deneme: d.deneme || null, son: d.son || null, n: +d.n || 0, enYeni: d.enYeni || null, hata: typeof d.hata === 'string' ? d.hata.slice(0, 80) : null, ardisik: +d.ardisik || 0, acik: !!igNow });
+    }
+    if (p === '/api/ig/yenile' && m === 'POST') {
+      if (!u) return json(res, 401, { error: 'giriş gerekli' });
+      if (!isOwner(u)) return json(res, 403, { error: 'yalnız yönetici' });
+      if (!igNow) return json(res, 503, { error: 'güncelleyici kapalı' });
+      if (limited('igy', 6, 3600e3)) return json(res, 429, { error: 'Saatte en çok 6 kez yenilenebilir.' });
+      const r = await igNow('yönetici');
+      return json(res, 200, { ok: !!(r && r.ok), n: +(r && r.n) || 0, enYeni: (r && r.enYeni) || null, hata: (r && typeof r.hata === 'string') ? r.hata.slice(0, 80) : null });
     }
     // Üye turlarının küçük haritası için yol çizgisi: OSRM'e sunucudan gidilir (tarayıcı engelleyicilerinden etkilenmez), bellekte saklanır.
     if (p === '/api/yol' && m === 'GET') {
@@ -599,6 +617,7 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
       catch (e) { if (!res.headersSent) json(res, e.status || 500, { error: e.status ? e.message : 'sunucu hatası' }); else res.end(); if (!e.status) console.error('[api]', e); }
     },
     store, levelOf, userOf,
+    setIgNow(fn) { igNow = typeof fn === 'function' ? fn : null; },
     closeStreams() { for (const r of streams) { try { r.end(); } catch (e) { /* */ } } streams.clear(); }
   };
 }

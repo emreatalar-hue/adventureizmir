@@ -516,6 +516,7 @@ details.more{margin:12px 0 0;border:1px solid var(--line);border-radius:12px;pad
 .tline li.lunch time{color:#a63b0c}.date span,.tour .d span{color:#5c4a00}
 
 .hlr{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 12px;scrollbar-width:thin}.hlr a{flex:none;width:84px;text-align:center;color:var(--ink);text-decoration:none;font-size:12.5px}.hlr img{width:72px;height:72px;border-radius:50%;object-fit:cover;padding:3px;background:linear-gradient(45deg,#f9a825,#e1306c,#833ab4);display:block;margin:0 auto 6px}
+.igadm{margin:12px 0 0;font-size:14px;line-height:1.5}.igadm .igerr{color:#c0392b;font-weight:600}
 .igg{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}.igg.sm{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
 .igp{position:relative;display:block;aspect-ratio:4/5;border-radius:14px;overflow:hidden;background:var(--soft);color:#fff;text-decoration:none}.igp img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .3s}.igp:hover img,.igp:focus img{transform:scale(1.04)}
 .igp .igv{position:absolute;right:8px;top:8px;background:#0008;border-radius:999px;padding:2px 8px;font-size:12px}.igp .igc{position:absolute;left:0;right:0;bottom:0;padding:24px 10px 9px;background:linear-gradient(transparent,#000c);font-size:13px;line-height:1.3}.igp .igc b{display:block;font-weight:600}.igp .igc small{opacity:.85;font-size:11.5px}
@@ -640,6 +641,7 @@ g.cv .cvbk,g.cv .cvbk *{pointer-events:auto;cursor:pointer}
     <div class="hlr" id="igHl" aria-label="Instagram öne çıkanlar"></div>
     <div class="igg" id="igGrid"></div>
     <p style="margin:14px 0 0"><a class="btn" target="_blank" rel="noopener" href="https://www.instagram.com/adventure.izmir/">Instagram'da tüm paylaşımlar →</a> <a class="btn" target="_blank" rel="noopener" href="https://www.instagram.com/adventure.izmir/reels/">Reels</a></p>
+    <div class="igadm" id="igAdm" hidden></div>
   </div></div>
   <div class="band" id="tavB" hidden style="padding-top:0"><div class="wrap">
     <h2>Grubun Tavsiyesi</h2>
@@ -1600,7 +1602,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-copy]');if
 const CL={db:null,user:null,uid:null,canW:null,admin:false,owner:false,pub:{},ppx:{},onayli:new Set(),reg:{},kan:{},gal:{},yor:{},uye:{},onay:{},rota:{},etk:{},ozel:{},uyeOK:false,onayOK:false,ozelOK:false,ppMerged:false,ready:false,err:''};
 (async()=>{try{if(!window.claude)throw 0;const [db,us]=await Promise.all([window.claude.use('db'),window.claude.use('user')]);CL.db=db;CL.user=us;
   if(!db){CL.err='off';allRefresh();bilgiRender();return}CL.uid=us?await us.id():null;CL.canW=us?await us.can('data.write'):null;CL.admin=us?await us.canEdit():false;CL.owner=us?await us.isOwner():false;
-  heFlush();if(CL.owner)db.collection('kan').onSnapshot(x=>{CL.hata={};x.docs.forEach(d=>{const v=d.data();if(v&&Array.isArray(v.items))CL.hata[d.id]=v});acctRefresh()},()=>{});
+  heFlush();igAdm();if(CL.owner)db.collection('kan').onSnapshot(x=>{CL.hata={};x.docs.forEach(d=>{const v=d.data();if(v&&Array.isArray(v.items))CL.hata[d.id]=v});acctRefresh()},()=>{});
   const tm=setTimeout(()=>{if(!CL.ready){CL.err='slow';regRefresh()}},10000);
   db.collection('reg').onSnapshot(s=>{CL.reg={};s.docs.forEach(d=>{const x=d.data();if(x&&typeof x==='object')CL.reg[d.id]=x});if(!s.metadata.fromCache){CL.ready=true;clearTimeout(tm);CL.err='';CL.regNo=false}regRefresh();acctRefresh()},e=>{CL.regNo=true;CL.ready=true;clearTimeout(tm);regRefresh()});
   db.collection('gal').onSnapshot(s=>{CL.galOK=true;CL.gal={};s.docs.forEach(d=>CL.gal[d.id]=d.data());galRefresh();acctRefresh()},()=>{});
@@ -1909,7 +1911,7 @@ function fsRender(){const el=$('#fsBox');if(!el||!FS)return;
 }
 function uyeOnly(){const ok=!!(CL.db&&CL.uid&&meOk()),w=$('#uyeOnly'),n=$('#uyeOnlyN');if(!w)return;if(ok&&w.hidden&&$('#dataCard'))$('#dataCard').innerHTML=dataHTML();w.hidden=!ok;if(n)n.hidden=ok;if(ok){lsInit();fsInit();etkUyeRender()}}
 const REGBK={};
-function allRefresh(){uyRefresh();gekRender();telSync();dostRender();if(document.querySelector('[data-view="haberler"].on'))hbRender();uyeOnly();regRefresh();galRefresh();fotoRefresh();if(document.querySelector('[data-view="pasaport"].on')){pasaport();ppxRender()}acctRefresh();rotaRefresh();emRefresh();if(document.querySelector('[data-view="pasaport"].on'))ppLb()}
+function allRefresh(){uyRefresh();igAdm();gekRender();telSync();dostRender();if(document.querySelector('[data-view="haberler"].on'))hbRender();uyeOnly();regRefresh();galRefresh();fotoRefresh();if(document.querySelector('[data-view="pasaport"].on')){pasaport();ppxRender()}acctRefresh();rotaRefresh();emRefresh();if(document.querySelector('[data-view="pasaport"].on'))ppLb()}
 function stOf(uid){if(uid===CL.uid&&CL.owner)return ['adm','Yönetici'];if(isOk(uid))return ['ok','Onaylı üye'];if(CL.onay[uid]&&CL.onay[uid].ok===false&&!CL.onay[uid].silindi)return ['no','Onaylanmadı'];if(CL.uye[uid])return ['wait','Onay bekliyor'];return ['none','Üye değil']}
 function ctaRefresh(){const a=document.getElementById('acctCta');if(!a)return;a.hidden=false;let t='Üye ol · Giriş';
  if(CL.db&&CL.uid&&CL.uyeOK){const s=stOf(CL.uid)[0];t=s==='none'?'Üye ol':s==='wait'?'Hesabım · onay bekliyor':'Hesabım';
@@ -2292,10 +2294,24 @@ function igTourFill(){document.querySelectorAll('.igt[data-igd]').forEach(el=>{c
 function igRender(){const h=document.getElementById('igHl');if(h)h.innerHTML=IGD.h.map(x=>`<a target="_blank" rel="noopener" href="${esc(x.u)}"><img src="${esc(x.i)}" alt="" loading="lazy">${esc(x.n)}</a>`).join('');
  const g=document.getElementById('igGrid');if(g)g.innerHTML=IGD.p.map(igCard).join('');
  const g2=document.getElementById('igGrid2');if(g2)g2.innerHTML=IGD.p.slice(0,6).map(igCard).join('');igTourFill()}
-/* Sunucu birkaç saatte bir hesabın son paylaşımlarını data/ig.json'a yazar; yeni olanlar listenin başına eklenir */
-(window.__ADVSRV?fetch('data/ig.json',{cache:'no-cache'}):Promise.resolve(null)).then(r=>r.ok?r.json():null).then(j=>{if(!j||!Array.isArray(j.p))return;const code=u=>(String(u).match(/\/(?:p|reel|tv)\/([A-Za-z0-9_-]+)/)||[])[1]||u;const have=new Set(IGD.p.map(p=>code(p.u)));
- const nw=j.p.filter(p=>p&&typeof p.u==='string'&&/^https:\/\/www\.instagram\.com\//.test(p.u)&&typeof p.i==='string'&&/^img\/igl\/[A-Za-z0-9_-]+\.jpg$/.test(p.i)&&/^\d{4}-\d{2}-\d{2}$/.test(p.d||'')&&!have.has(code(p.u)));if(!nw.length)return;
- IGD.p.unshift(...nw);IGD.p.sort((a,b)=>String(b.d).localeCompare(String(a.d)));igRender()}).catch(()=>{});
+/* Sunucu her saat hesabın son paylaşımlarını data/ig.json'a yazar; yeni olanlar listenin başına eklenir */
+function igLoad(){return (window.__ADVSRV?fetch('data/ig.json',{cache:'no-cache'}):Promise.resolve(null)).then(r=>r&&r.ok?r.json():null).then(j=>{if(!j||!Array.isArray(j.p))return 0;const code=u=>(String(u).match(/\/(?:p|reel|tv)\/([A-Za-z0-9_-]+)/)||[])[1]||u;const have=new Set(IGD.p.map(p=>code(p.u)));
+ const nw=j.p.filter(p=>p&&typeof p.u==='string'&&/^https:\/\/www\.instagram\.com\//.test(p.u)&&typeof p.i==='string'&&/^img\/igl\/[A-Za-z0-9_-]+\.jpg$/.test(p.i)&&/^\d{4}-\d{2}-\d{2}$/.test(p.d||'')&&!have.has(code(p.u)));if(!nw.length)return 0;
+ IGD.p.unshift(...nw);IGD.p.sort((a,b)=>String(b.d).localeCompare(String(a.d)));igRender();return nw.length}).catch(()=>0)}
+igLoad();
+/* Yönetici: "🔄 Instagram'ı şimdi yenile" ve son okuma durumu (yalnız sunucu sürümünde; /api/ig/durum, /api/ig/yenile) */
+const igTarih=s=>{const d=new Date(s);return isNaN(d)?'':d.toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})};
+const igGun=s=>/^\d{4}-\d{2}-\d{2}$/.test(String(s||''))?new Date(s+'T12:00:00').toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'}):'—';
+function igAdmLine(j){if(!j)return '';const ok=`Son okuma: ${j.son?esc(igTarih(j.son)):'henüz yok'} · en yeni paylaşım: ${esc(igGun(j.enYeni))}`;
+ return j.hata?`<span class="igerr">Instagram okunamadı: ${esc(j.hata)}${j.ardisik>1?` (üst üste ${+j.ardisik} kez)`:''}</span><br><span class="mute">${ok}</span>`:`<span class="mute">${ok}</span>`}
+function igAdm(){const el=document.getElementById('igAdm');if(!el)return;const on=!!(window.__ADVSRV&&typeof CL!=='undefined'&&CL.owner);el.hidden=!on;if(!on){el.innerHTML='';el.__on=0;return}
+ if(!el.__on){el.__on=1;el.innerHTML=`<button type="button" class="btn sm" id="igYen">🔄 Instagram'ı şimdi yenile</button> <span class="igdur" id="igDur" role="status"><span class="mute">Durum okunuyor…</span></span>`;
+  const dur=document.getElementById('igDur'),b=document.getElementById('igYen');
+  pshApi('GET','/api/ig/durum').then(j=>{dur.innerHTML=igAdmLine(j)+(j.acik?'':' <span class="mute">· güncelleyici kapalı</span>')}).catch(e=>{dur.innerHTML=`<span class="igerr">${esc(e.message)}</span>`});
+  b.onclick=async()=>{b.disabled=true;dur.innerHTML='<span class="mute">Instagram okunuyor…</span>';
+   try{const j=await pshApi('POST','/api/ig/yenile',{});const d=await pshApi('GET','/api/ig/durum').catch(()=>null);const n=j.ok?await igLoad():0;
+    dur.innerHTML=igAdmLine(d||{son:j.ok?new Date().toISOString():null,enYeni:j.enYeni,hata:j.hata})+(j.ok?` <span class="mute">· ${n?n+' yeni paylaşım eklendi':'yeni paylaşım yok'}</span>`:'')}
+   catch(e){dur.innerHTML=`<span class="igerr">${esc(e.message)}</span>`}finally{b.disabled=false}}}}
 const GAL0={'past-2026-08-05':[[IGD.p[3].i,IGD.p[3].u,'Ayçiçekleri · reel']],'past-2026-08-01':[[IGD.p[4].i,IGD.p[4].u,'Kamp · reel'],[IGD.p[5].i,IGD.p[5].u,'@yalcin_kural']],'past-2026-05-17':[[IGD.p[7].i,IGD.p[7].u,'419,6 km · reel'],[IGD.p[6].i,IGD.p[6].u,'@yalcin_kural'],[IGD.p[8].i,IGD.p[8].u,'@bysarper']],'past-2026-03-21':[[IGD.p[9].i,IGD.p[9].u,'Dağ yolu · reel']]};
 
 /* ---------- sekmeler (tembel yükleme) ---------- */

@@ -85,10 +85,13 @@ async function handle(req, res) {
   try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch (e) { res.writeHead(400); return res.end(); }
   if (p === '/healthz') {
     let live = null; try { live = JSON.parse(await fsp.readFile(path.join(DATA_DIR, 'status.json'), 'utf8')); } catch (e) { /* henüz yok */ }
+    // Instagram okuma durumu (updater/instagram.js yazar): yalnız kısa alanlar
+    let ig = {}; try { ig = JSON.parse(await fsp.readFile(path.join(DATA_DIR, 'ig-durum.json'), 'utf8')) || {}; } catch (e) { /* henüz yok */ }
+    const instagram = { son: ig.son || null, enYeni: ig.enYeni || null, hata: typeof ig.hata === 'string' ? ig.hata.slice(0, 80) : null, ardisik: +ig.ardisik || 0 };
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     const se = API && API.store.lastError;
     const mem = process.memoryUsage();
-    return res.end(JSON.stringify({ ok: !se, guncelleme: live, bellekMB: Math.round(mem.rss / 1048576), ...(API ? { uyelikMB: API.store.sizeMB } : {}), ...(se ? { uyelikHata: true } : {}) }));   // hata ayrıntısı (dosya yolu vb.) yalnız günlükte (api/store.js)
+    return res.end(JSON.stringify({ ok: !se, guncelleme: live, instagram, bellekMB: Math.round(mem.rss / 1048576), ...(API ? { uyelikMB: API.store.sizeMB } : {}), ...(se ? { uyelikHata: true } : {}) }));   // hata ayrıntısı (dosya yolu vb.) yalnız günlükte (api/store.js)
   }
   if (p.startsWith('/api/')) { if (API) return API.handle(req, res, p); res.writeHead(404); return res.end(); }
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }); return res.end(); }
@@ -125,7 +128,7 @@ const server = http.createServer((req, res) => {
 
 if (require.main === module) {
   server.listen(PORT, () => console.log(`Adventure İzmir ${PORT} portunda yayında (public: ${PUBLIC}, veri: ${DATA_DIR})`));
-  if (process.env.UPDATER !== 'off') require('./updater/scheduler').start({ dataDir: DATA_DIR, publicDir: PUBLIC });
+  if (process.env.UPDATER !== 'off') { const sch = require('./updater/scheduler').start({ dataDir: DATA_DIR, publicDir: PUBLIC }); if (API) API.setIgNow(sch.igNow); }
   const stop = () => { if (API) { API.store.flushNow(); API.closeStreams(); } server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 3000).unref(); };
   process.on('SIGTERM', stop); process.on('SIGINT', stop);
   // bellek gözcüsü: 1024 MB'lık konteyner sınırına yaklaşılırsa günlüğe uyarı yazılır
