@@ -10,6 +10,9 @@ const KEEP_MS = 12 * 3600e3;    // biten tur bilgisi 12 saat sonra silinir
 const STALE_MS = 2 * 60000;     // bu süredir konum gelmiyorsa "konum gelmiyor" sayılır
 const BAD_ACC = 150;            // daha kötü doğruluktaki ölçümler durma hesabına katılmaz
 const MAX_TOURS = 200, MAX_PEOPLE = 1000;
+const SEC_MAX = 40;             // grup turunda haritaya eklenebilecek en çok yer
+const SEC_K = /^(g:[A-Za-z0-9_-]{10,200}|c:-?\d{1,3}\.\d{4},-?\d{1,3}\.\d{4})$/;   // Google yer kimliği ya da koordinat
+const SEC_IC = ['📍', '🏛', '🍴', '☕', '⛰', '🌲', '🏖', '🏘', '🏞', '🏰', '💧', '🕌', '🖼'];
 
 function kmD(a, b) { const t = Math.PI / 180, dl = (b[1] - a[1]) * t, dg = (b[0] - a[0]) * t; const x = Math.sin(dl / 2) ** 2 + Math.cos(a[1] * t) * Math.cos(b[1] * t) * Math.sin(dg / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); }
 const num = (v, lo, hi) => { const n = +v; return Number.isFinite(n) && n >= lo && n <= hi ? n : null; };
@@ -26,6 +29,7 @@ function createGrup({ S, save, now = () => Date.now(), crypto = require('node:cr
       if (ended(g)) {
         live.delete(id);
         if (!g.end) { g.end = Math.min(now(), g.start + TOUR_MS); ch = true; }
+        if (g.sec) { delete g.sec; ch = true; }   // tur bitince haritaya eklenen yerler de silinir
         if (now() - g.end > KEEP_MS) { delete S.grup[id]; ch = true; }
       }
     }
@@ -36,6 +40,8 @@ function createGrup({ S, save, now = () => Date.now(), crypto = require('node:cr
 
   const pub = (g, uid) => ({ id: g.id, name: g.name, by: g.by, start: g.start, end: g.end || null, rid: g.rid || null, km: g.km || null, geo: g.geo || null,
     n: g.people.length, t: g.t || null, joined: !!uid && g.people.includes(uid), ot: !!uid && (g.ot || []).includes(uid), live: !ended(g) && now() >= g.start - 3600e3,
+    // haritaya eklenen yemek ve görülecek yerler: yalnız katılanlara, tur sürerken (Emre'nin isteği, 2026-12-17)
+    ...(uid && g.people.includes(uid) && !ended(g) && g.rid ? { sec: (g.sec || []).map(s => ({ k: s.k, n: s.n, ic: s.ic, p: s.p, by: s.by, t: s.t })) } : {}),
     // turu açana: son katılanlar (🔔 zil için; Emre'nin kararı, 2026-12-11)
     ...(uid && uid === g.by ? { kat: g.people.filter(x => x !== uid && g.jt && g.jt[x]).map(x => ({ uid: x, t: g.jt[x] })).slice(-20) } : {}) });
 
@@ -74,7 +80,35 @@ function createGrup({ S, save, now = () => Date.now(), crypto = require('node:cr
   function finish(uid, id, admin) {
     const g = get(id); if (!g) return { code: 404, error: 'Tur bulunamadı.' };
     if (g.by !== uid && !admin) return { code: 403, error: 'Turu yalnız açan üye ya da yönetici bitirebilir.' };
-    if (!g.end) g.end = now(); live.delete(id); save(); return { code: 200, ok: true };
+    if (!g.end) g.end = now(); delete g.sec; live.delete(id); save(); return { code: 200, ok: true };
+  }
+
+  // Haritaya eklenen yerler (rota üzerinden açılmış turlarda): katılan her üye ekler; yalnız ekleyen ya da turu açan çıkarır.
+  // Yalnız haritada işarettir; rota, saatler ve bağlantılar değişmez.
+  function secAdd(uid, id, b) {
+    const g = get(id); if (!g || ended(g)) return { code: 404, error: 'Tur bulunamadı ya da bitti.' };
+    if (!g.people.includes(uid)) return { code: 403, error: 'Yalnız turun katılımcıları yer ekleyebilir.' };
+    if (!g.rid) return { code: 409, error: 'Bu tur bir rotaya bağlı değil.' };
+    b = b && typeof b === 'object' ? b : {};
+    const k = typeof b.k === 'string' && SEC_K.test(b.k) ? b.k : null; if (!k) return { code: 400, error: 'Geçersiz yer.' };
+    const n = txt(b.n, 80); if (n.length < 2) return { code: 400, error: 'Yerin adı eksik.' };
+    const ic = SEC_IC.includes(b.ic) ? b.ic : '📍';
+    const p = Array.isArray(b.p) && b.p.length === 2 ? [num(b.p[0], 25, 45.5), num(b.p[1], 35.5, 42.5)] : [null, null];
+    if (p[0] === null || p[1] === null) return { code: 400, error: 'Geçersiz konum.' };
+    if (!Array.isArray(g.sec)) g.sec = [];
+    if (g.sec.some(s => s.k === k)) return { code: 200, tour: pub(g, uid) };   // çift kayıt yok
+    if (g.sec.length >= SEC_MAX) return { code: 429, error: `Bu turda haritaya en çok ${SEC_MAX} yer eklenebilir.` };
+    g.sec.push({ k, n, ic, p: [Math.round(p[0] * 1e5) / 1e5, Math.round(p[1] * 1e5) / 1e5], by: uid, t: now() });
+    save(); return { code: 200, tour: pub(g, uid) };
+  }
+  function secDel(uid, id, b) {
+    const g = get(id); if (!g || ended(g)) return { code: 404, error: 'Tur bulunamadı ya da bitti.' };
+    if (!g.people.includes(uid)) return { code: 403, error: 'Bu turun katılımcısı değilsin.' };
+    const k = b && typeof b.k === 'string' ? b.k : '';
+    const s = (g.sec || []).find(x => x.k === k); if (!s) return { code: 200, tour: pub(g, uid) };
+    if (s.by !== uid && g.by !== uid) return { code: 403, error: 'Bu yeri yalnız ekleyen üye ya da turu açan çıkarabilir.' };
+    g.sec = g.sec.filter(x => x !== s); if (!g.sec.length) delete g.sec;
+    save(); return { code: 200, tour: pub(g, uid) };
   }
 
   function pos(uid, id, b) {
@@ -137,7 +171,7 @@ function createGrup({ S, save, now = () => Date.now(), crypto = require('node:cr
     }
     return n;
   }
-  return { list, create, join, leave, finish, pos, view, setOt, otPos, live, sweep, STOP_MS };
+  return { list, create, join, leave, finish, pos, view, setOt, otPos, secAdd, secDel, live, sweep, STOP_MS };
 }
 
-module.exports = { createGrup, kmD };
+module.exports = { createGrup, kmD, SEC_MAX, SEC_IC };
