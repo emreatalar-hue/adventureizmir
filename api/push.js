@@ -247,6 +247,12 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
     if (seen(k) || !quota(uid, 'katil')) return;
     once(k, { cat: 'tur', title: '👥 Grup turuna katılım', body: `${nameOf(uid)} grup turuna katıldı: ${String(g.name || '').slice(0, 60)}`, url: '/#git/grup/' + encodeURIComponent(g.id), tag: 'grk-' + g.id, to: g.by }, uid);
   }
+  // grup turuna eklenme: yalnız eklenen üyeye, bir kez
+  function groupAdded(by, g, uid) {
+    if (!g || !uid || uid === by) return; const k = 'gre|' + g.id + '|' + uid;
+    if (seen(k)) return;
+    once(k, { cat: 'tur', title: '👥 Grup turuna eklendin', body: `${nameOf(by)} seni grup turuna ekledi: ${String(g.name || '').slice(0, 60)}`, url: '/#git/grup/' + encodeURIComponent(g.id), tag: 'gre-' + g.id, to: uid }, by);
+  }
   // üye turu: Türkiye denetimini site yapar (pxDis); sunucu turun gerçekten yeni eklendiğini doğrular
   function memberTour(uid, t) {
     const d = S.data.ppx && S.data.ppx[uid] && S.data.ppx[uid].data; const it = d && Array.isArray(d.items) && d.items.find(x => x && +x.t === +t);
@@ -285,7 +291,7 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
   setInterval(() => { try { checkLive(); flushQuiet(); checkBul(); const t = Date.now(); let ch = false; for (const [k, v] of Object.entries(S.pushSeen)) if (t - v > 40 * 864e5 && !/^(rt|pz)\|/.test(k)) { delete S.pushSeen[k]; ch = true; } if (ch) save(); } catch (e) { log.warn('[push]', e.message); } }, 5 * 60000).unref();
 
   function dropAll(uid) { if (S.push[uid]) { S.push[uid].subs = []; save(); } }
-  return { api, afterWrite, dropAll, groupCreated, groupJoined, broadcast, checkSite, checkLive, checkBul, flushQuiet, publicKey: V.pub, _site: () => SITE, _yer: r => (readSite(), yer(r)) };
+  return { api, afterWrite, dropAll, groupCreated, groupJoined, groupAdded, broadcast, checkSite, checkLive, checkBul, flushQuiet, publicKey: V.pub, _site: () => SITE, _yer: r => (readSite(), yer(r)) };
 }
 
 module.exports = { createPush, encrypt, CATS, nbIn, nbIzKgm, nbWxDays };

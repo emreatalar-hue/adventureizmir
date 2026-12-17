@@ -77,6 +77,37 @@ function createGrup({ S, save, now = () => Date.now(), crypto = require('node:cr
     else if (g.by === uid) g.by = g.people[0];   // turu açan ayrılırsa yönetim kalan ilk katılımcıya geçer
     save(); return { code: 200, ok: true };
   }
+  // Turu açan (ya da yönetici) onaylı üyeleri tura ekler ve çıkarır (Emre'nin isteği, 2026-12-17).
+  // Eklenen üyenin konumu yalnız kendisi "Konumumu paylaş" derse görünür; üye "Ayrıl" ile çıkabilir.
+  function add(uid, id, uids, admin, isMember) {
+    const g = get(id); if (!g || ended(g)) return { code: 404, error: 'Tur bulunamadı ya da bitti.' };
+    if (g.by !== uid && !admin) return { code: 403, error: 'Tura üyeyi yalnız turu açan ya da yönetici ekler.' };
+    if (!Array.isArray(uids) || !uids.length || uids.length > 50) return { code: 400, error: 'Eklenecek üyeyi seç.' };
+    const added = [];
+    for (const x of uids) {
+      if (typeof x !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(x) || g.people.includes(x) || added.includes(x) || !isMember(x)) continue;
+      if (g.people.length >= MAX_PEOPLE) break;
+      g.people.push(x); if (!g.jt || typeof g.jt !== 'object') g.jt = {}; g.jt[x] = now();
+      if (!g.ek || typeof g.ek !== 'object') g.ek = {}; g.ek[x] = uid; added.push(x);
+    }
+    if (added.length) save();
+    return { code: 200, tour: pub(g, uid), added };
+  }
+  function remove(uid, id, who, admin) {
+    const g = get(id); if (!g || ended(g)) return { code: 404, error: 'Tur bulunamadı ya da bitti.' };
+    if (g.by !== uid && !admin) return { code: 403, error: 'Turdan üyeyi yalnız turu açan ya da yönetici çıkarır.' };
+    if (typeof who !== 'string' || !g.people.includes(who)) return { code: 404, error: 'Bu üye turda değil.' };
+    if (who === g.by) return { code: 400, error: 'Turu açan çıkarılamaz; turu bitirebilirsin.' };
+    g.people = g.people.filter(x => x !== who); if (g.jt) delete g.jt[who]; if (g.ek) delete g.ek[who]; g.ot = (g.ot || []).filter(x => x !== who);
+    const L = live.get(id); if (L) L.delete(who);
+    save(); return { code: 200, ok: true };
+  }
+  // Tur kaydını tamamen siler (Emre'nin isteği, 2026-12-17): yalnız yönetici; süren ya da biten tur listeden kalkar, konumlar silinir
+  function del(uid, id, admin) {
+    const g = get(id); if (!g) return { code: 404, error: 'Tur bulunamadı.' };
+    if (!admin) return { code: 403, error: 'Turu yalnız yönetici silebilir.' };
+    delete S.grup[id]; live.delete(id); save(); return { code: 200, ok: true };
+  }
   function finish(uid, id, admin) {
     const g = get(id); if (!g) return { code: 404, error: 'Tur bulunamadı.' };
     if (g.by !== uid && !admin) return { code: 403, error: 'Turu yalnız açan üye ya da yönetici bitirebilir.' };
@@ -147,7 +178,8 @@ function createGrup({ S, save, now = () => Date.now(), crypto = require('node:cr
     const people = g.people.map(u => {
       const r = L.get(u), jt = (g.jt && g.jt[u]) || null;
       // katılan herkes listede: konumu henüz yoksa adıyla "katıldı" (Emre'nin kararı, 2026-12-11)
-      if (!r) return { uid: u, jt, katildi: true };
+      const ek = !!(g.ek && g.ek[u]);   // turu açan ekledi
+      if (!r) return { uid: u, jt, katildi: true, ...(ek ? { ek: true } : {}) };
       // durma, son gelen konuma göre hesaplanır: konumu gelmeyen (ekranı kilitli) sürücü "duruyor" görünmez
       const stopNow = r.g - r.a.t >= STOP_MS ? { p: r.a.p, from: r.a.t, to: r.g } : null;
       return { uid: u, jt, p: r.p, acc: r.acc, t: r.t, stale: t - r.t > STALE_MS, stop: stopNow, stops: r.stops };
@@ -171,7 +203,7 @@ function createGrup({ S, save, now = () => Date.now(), crypto = require('node:cr
     }
     return n;
   }
-  return { list, create, join, leave, finish, pos, view, setOt, otPos, secAdd, secDel, live, sweep, STOP_MS };
+  return { list, create, join, leave, add, remove, del, finish, pos, view, setOt, otPos, secAdd, secDel, live, sweep, STOP_MS };
 }
 
 module.exports = { createGrup, kmD, SEC_MAX, SEC_IC };

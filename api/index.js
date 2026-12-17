@@ -384,7 +384,17 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
       if (id && m === 'POST' && (act === 'katil' || act === 'ayril') && limited('gj:' + u.id, 60, 3600e3)) return json(res, 429, { error: 'Çok fazla istek.' });
       if (id && m === 'POST' && act === 'katil') { const r = GR.join(u.id, id); if (r.yeni && PUSH) PUSH.groupJoined(u.id, S.grup[id]); delete r.yeni; return out(r); }
       if (id && m === 'POST' && act === 'ayril') return out(GR.leave(u.id, id));
+      // turu açan ya da yönetici onaylı üyeleri ekler/çıkarır; eklenen üyeye telefon bildirimi gider
+      if (id && m === 'POST' && (act === 'ekle' || act === 'cikar')) {
+        if (limited('ge:' + u.id, 120, 3600e3)) return json(res, 429, { error: 'Çok fazla istek.' });
+        const bb = await readBody(req);
+        if (act === 'cikar') return out(GR.remove(u.id, id, bb.uid, own));
+        const r = GR.add(u.id, id, bb.uids, own, x => !!(S.users[x] && levelOf({ id: x, ...S.users[x] }) >= 2));
+        if (r.code === 200 && PUSH && PUSH.groupAdded) r.added.forEach(x => PUSH.groupAdded(u.id, S.grup[id], x));
+        return out(r);
+      }
       if (id && m === 'POST' && act === 'bitir') return out(GR.finish(u.id, id, own));
+      if (id && m === 'POST' && act === 'sil') return out(GR.del(u.id, id, own));
       // haritaya eklenen yerler: katılan ekler; ekleyen ya da turu açan çıkarır (veri RULES/db dışında, yalnız S.grup içinde)
       if (id && m === 'POST' && (act === 'sec' || act === 'secsil')) { if (limited('gs:' + u.id, 240, 3600e3)) return json(res, 429, { error: 'Çok fazla istek.' }); const bb = await readBody(req); return out(act === 'sec' ? GR.secAdd(u.id, id, bb) : GR.secDel(u.id, id, bb)); }
       if (id && m === 'POST' && act === 'konum') { if (limited('gp:' + u.id, 60, 60000)) return json(res, 429, { error: 'Çok sık konum.' }); return out(GR.pos(u.id, id, await readBody(req))); }

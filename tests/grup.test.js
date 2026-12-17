@@ -175,3 +175,23 @@ test('HTTP: haritaya eklenen yerler uçları giriş ister', async () => {
     assert.strictEqual(r.status, 401);
   } finally { server.close(); }
 });
+
+test('grup turu: turu açan üye ekler ve çıkarır, yönetici siler', () => {
+  const k = kur(), { G, S } = k, uye = x => ['b', 'c', 'd'].includes(x);
+  const id = G.create('a', { name: 'Kısa dağ turu', start: k.t + 3600e3 }).tour.id;
+  assert.strictEqual(G.add('b', id, ['c'], false, uye).code, 403, 'katılımcı ekleyemez');
+  const r = G.add('a', id, ['b', 'b', 'x', '__proto__', 'a', 'c'], false, uye);
+  assert.strictEqual(r.code, 200); assert.deepStrictEqual(r.added, ['b', 'c'], 'yalnız onaylı, turda olmayan üyeler, birer kez');
+  assert.strictEqual(r.tour.n, 3);
+  assert.strictEqual(G.add('a', id, [], false, uye).code, 400);
+  assert.strictEqual(G.add('z', id, ['d'], true, uye).added[0], 'd', 'yönetici ekler');
+  const v = G.view('b', id, false); assert.strictEqual(v.code, 200, 'eklenen üye canlı haritayı görür');
+  assert.ok(v.people.find(x => x.uid === 'b').ek, 'eklendi işareti');
+  assert.strictEqual(G.remove('b', id, 'c', false).code, 403, 'katılımcı çıkaramaz');
+  assert.strictEqual(G.remove('a', id, 'a', false).code, 400, 'turu açan çıkarılamaz');
+  assert.strictEqual(G.remove('a', id, 'c', false).code, 200); assert.ok(!S.grup[id].people.includes('c'));
+  assert.strictEqual(G.view('c', id, false).code, 403, 'çıkarılan canlı konumu göremez');
+  assert.strictEqual(G.del('a', id, false).code, 403, 'turu açan silemez');
+  assert.strictEqual(G.del('z', id, true).code, 200); assert.ok(!S.grup[id], 'yönetici siler');
+  assert.strictEqual(G.del('z', id, true).code, 404);
+});
