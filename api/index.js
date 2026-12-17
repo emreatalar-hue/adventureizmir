@@ -24,13 +24,15 @@ const RULES = {
   onay: { read: 'owner', write: 'owner', self: { read: 'login', write: 'owner' } },
   pub: { read: 'view', write: 'owner' },
   ppx: { read: 'member', write: 'owner', self: { read: 'login', write: 'member' } },
+  // genel etkinlikler (Emre'nin isteği, 2026-12-17): etk/{uid}.items; yalnız onaylı üyeler okur, kişi kendi belgesine yazar, yönetici hepsine
+  etk: { read: 'member', write: 'owner', self: { read: 'login', write: 'member' } },
   gal: FOTO, yor: FOTO, rota: FOTO, fa: FOTOM, fb: FOTOM, fc: FOTOM, fd: FOTOM
 };
 const ID = /^(?!__proto__$|constructor$|prototype$)[A-Za-z0-9_-]{1,64}$/;
 const EMAIL = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[a-z]{2,}$/i;
 const MAX_DOC = 1200000;
 // koleksiyon başına belge boyutu sınırı (fotoğraf koleksiyonları fa–fd MAX_DOC kullanır)
-const LIMIT = { uye: 20000, ozel: 20000, kan: 20000, onay: 2000, reg: 30000, ppx: 200000, pub: 200000, yor: 200000, gal: 200000, rota: 300000 };      // bir belge en fazla ~1,2 MB (fotoğraf parçaları 800 KB)
+const LIMIT = { uye: 20000, ozel: 20000, kan: 20000, onay: 2000, reg: 30000, ppx: 200000, etk: 260000, pub: 200000, yor: 200000, gal: 200000, rota: 300000 };      // bir belge en fazla ~1,2 MB (fotoğraf parçaları 800 KB)
 const MAX_BODY = 1500000;
 const SESSION_DAYS = 60;
 const COOKIE = 'adv_s';
