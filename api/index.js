@@ -9,6 +9,7 @@ const { createStore } = require('./store');
 const { sendMail } = require('./mail');
 const { createGrup } = require('./grup');
 const { createTr } = require('./trsinir');
+const IG = require('../updater/instagram');
 
 // Erişim seviyeleri: 0 ziyaretçi, 1 giriş yapmış (onay bekleyen), 2 onaylı üye, 3 yönetici
 const L = { view: 0, login: 1, member: 2, owner: 3 };
@@ -305,7 +306,28 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
       if (!u) return json(res, 401, { error: 'giriş gerekli' });
       if (!isOwner(u)) return json(res, 403, { error: 'yalnız yönetici' });
       let d = {}; try { d = JSON.parse(await fs.promises.readFile(path.join(dataDir, 'ig-durum.json'), 'utf8')) || {}; } catch (e) { /* henüz yok */ }
-      return json(res, 200, { deneme: d.deneme || null, son: d.son || null, n: +d.n || 0, enYeni: d.enYeni || null, hata: typeof d.hata === 'string' ? d.hata.slice(0, 80) : null, ardisik: +d.ardisik || 0, acik: !!igNow });
+      const k = await IG.anahtarOzet(dataDir);   // anahtarın kendisi yok; yalnız son 4 karakter, kalan gün, uyarı
+      return json(res, 200, { deneme: d.deneme || null, son: d.son || null, n: +d.n || 0, enYeni: d.enYeni || null, hata: typeof d.hata === 'string' ? d.hata.slice(0, 80) : null, ardisik: +d.ardisik || 0, acik: !!igNow,
+        kaynak: k.kaynak, anahtar: k.var, anahtarGun: k.anahtarGun, son4: k.son4, kullanici: k.kullanici, uyari: k.uyari, anahtarYer: k.yer || null });
+    }
+    // Resmi API anahtarı: yalnız yönetici kaydeder/siler (saatte en çok 10). Kaydetmeden önce /me ile denenir; anahtar geri döndürülmez.
+    if ((p === '/api/ig/anahtar' && (m === 'POST' || m === 'DELETE')) || (p === '/api/ig/anahtar/sil' && m === 'POST')) {
+      if (!u) return json(res, 401, { error: 'giriş gerekli' });
+      if (!isOwner(u)) return json(res, 403, { error: 'yalnız yönetici' });
+      if (limited('iga', 10, 3600e3)) return json(res, 429, { error: 'Saatte en çok 10 kez denenebilir.' });
+      if (m === 'DELETE' || p === '/api/ig/anahtar/sil') {
+        await IG.anahtarSil(dataDir);
+        const k = await IG.anahtarOzet(dataDir);
+        return json(res, 200, { ok: true, anahtar: k.var, anahtarYer: k.yer || null });
+      }
+      const b = await readBody(req);
+      let k;
+      try { k = await IG.anahtarKaydet(dataDir, b.token); }
+      catch (e) { return json(res, 400, { error: IG.temizle(IG.kisaHata(e), String(b.token || '').trim()).slice(0, 120) }); }
+      console.log('[instagram] yönetici yeni anahtar kaydetti');
+      const r = igNow ? await igNow('yeni anahtar') : null;
+      return json(res, 200, { ok: true, kullanici: k.kullanici, son4: k.son4, anahtarGun: k.anahtarGun,
+        okuma: r ? { ok: !!r.ok, n: +r.n || 0, hata: typeof r.hata === 'string' ? r.hata.slice(0, 80) : null } : null });
     }
     if (p === '/api/ig/yenile' && m === 'POST') {
       if (!u) return json(res, 401, { error: 'giriş gerekli' });

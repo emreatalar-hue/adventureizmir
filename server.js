@@ -87,7 +87,9 @@ async function handle(req, res) {
     let live = null; try { live = JSON.parse(await fsp.readFile(path.join(DATA_DIR, 'status.json'), 'utf8')); } catch (e) { /* henüz yok */ }
     // Instagram okuma durumu (updater/instagram.js yazar): yalnız kısa alanlar
     let ig = {}; try { ig = JSON.parse(await fsp.readFile(path.join(DATA_DIR, 'ig-durum.json'), 'utf8')) || {}; } catch (e) { /* henüz yok */ }
-    const instagram = { son: ig.son || null, enYeni: ig.enYeni || null, hata: typeof ig.hata === 'string' ? ig.hata.slice(0, 80) : null, ardisik: +ig.ardisik || 0 };
+    // kaynak: 'api' (resmi API anahtarı var) ya da 'web' (eski yöntem); anahtarGun: kalan gün. Anahtarın kendisi asla yazılmaz.
+    let ka = { kaynak: 'web', anahtarGun: null }; try { ka = await require('./updater/instagram').anahtarOzet(DATA_DIR); } catch (e) { /* önemsiz */ }
+    const instagram = { son: ig.son || null, enYeni: ig.enYeni || null, hata: typeof ig.hata === 'string' ? ig.hata.slice(0, 80) : null, ardisik: +ig.ardisik || 0, kaynak: ka.kaynak, anahtarGun: ka.anahtarGun };
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     const se = API && API.store.lastError;
     const mem = process.memoryUsage();

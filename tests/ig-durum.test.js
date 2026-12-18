@@ -108,7 +108,7 @@ test('Instagram: /api/ig/yenile ve /api/ig/durum yalnız yöneticiye; /healthz i
   const req = (m, p, tok) => realFetch(base + p, { method: m, headers: { 'X-Adv': '1', 'Content-Type': 'application/json', ...(tok ? { Cookie: 'adv_s=' + tok } : {}) }, body: m === 'POST' ? '{}' : undefined });
   try {
     const hz = await (await req('GET', '/healthz')).json();
-    assert.deepStrictEqual(hz.instagram, { son: '2026-12-17T12:00:00.000Z', enYeni: '2026-12-16', hata: 'Instagram istek sınırı (HTTP 429)', ardisik: 2 });
+    assert.deepStrictEqual(hz.instagram, { son: '2026-12-17T12:00:00.000Z', enYeni: '2026-12-16', hata: 'Instagram istek sınırı (HTTP 429)', ardisik: 2, kaynak: 'web', anahtarGun: null });
     assert.strictEqual((await req('POST', '/api/ig/yenile')).status, 401, 'giriş yok');
     assert.strictEqual((await req('POST', '/api/ig/yenile', 'tok2')).status, 403, 'onaylı üye');
     assert.strictEqual((await req('GET', '/api/ig/durum')).status, 401);
