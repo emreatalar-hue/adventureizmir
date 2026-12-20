@@ -324,3 +324,29 @@ test('grup turu km: yol km\'si kuş uçuşuyla sınanır; yoksa kuş uçuşu (�
   const geo = [[27.1, 38.4], [27.5, 38.3]];
   const pl = G.create('b', { name: 'Plan', start: k.t, src: 'pl', geo, km: 48 }).tour; assert.strictEqual(pl.km, 48); assert.strictEqual(pl.kk, 0);
 });
+
+test('grup turu km: serbest sürüş ve kulüp rotasında istemcinin km\'si saklanmaz', () => {
+  const k = kurR(), { G, S } = k;
+  const s = G.create('a', { name: 'Serbest', start: k.t, km: 3000 }).tour;
+  assert.strictEqual(s.km, null); assert.strictEqual(S.grup[s.id].km, null);
+  const r = G.create('a', { name: 'Kulüp rotası', start: k.t, rid: 'yk01', km: 3000 }).tour;
+  assert.strictEqual(r.km, null, 'rid km\'si sayfada rota verisinden okunur'); assert.strictEqual(r.rid, 'yk01');
+  const x = G.create('a', { name: 'Yanlış kaynak', start: k.t, src: 'zz', km: 999 }).tour; assert.strictEqual(x.km, null);
+});
+
+test('istemci: pasaport grup km kuralı (index.html grKmV/grStKm)', () => {
+  const fs = require('node:fs');
+  const html = fs.readFileSync(pathR.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  const pick = n => { const m = new RegExp('^const ' + n + '=.*$', 'm').exec(html); assert.ok(m, n); return m[0]; };
+  const F = new Function('D', 'CL', ['grKmV', 'grStKm', 'grKm'].map(pick).join('\n') + '\nreturn {grKmV,grStKm,grKm};')(
+    { routes: [{ id: 'yk01', km: 317 }] }, { uye: { dam: { pp: ['yk01'] }, yok: { pp: [] } } });
+  assert.strictEqual(F.grStKm({ rid: 'yk01', km: 3000 }, 'yok'), 317, 'rid → rotanın km\'si (istemci km\'si değil)');
+  assert.strictEqual(F.grStKm({ rid: 'yk01' }, 'dam'), 0, 'damgalayan katılımcıya km eklenmez');
+  assert.strictEqual(F.grStKm({ rid: 'bilinmeyen', km: 50 }, 'yok'), 0);
+  assert.strictEqual(F.grStKm({ src: 'gm', km: 109 }, 'dam'), 109);
+  assert.strictEqual(F.grStKm({ src: 'pl', km: 164 }, 'yok'), 164);
+  assert.strictEqual(F.grStKm({ km: 3000 }, 'yok'), 0, 'serbest sürüş → 0 (eski kayıtlar dahil)');
+  assert.strictEqual(F.grKm({ km: 3000 }), '', 'serbest sürüşte km gösterilmez');
+  assert.match(F.grKm({ src: 'gm', km: 76, kk: 1 }), /^≈ 76 km$/);
+  assert.match(F.grKm({ rid: 'yk01' }), /^317 km$/);
+});

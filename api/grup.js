@@ -119,7 +119,9 @@ function createGrup({ S, save, now = () => Date.now(), crypto = require('node:cr
     const start = num(b.start, now() - 6 * 3600e3, now() + 120 * 864e5); if (start === null) return { code: 400, error: 'Geçerli bir başlangıç zamanı seç.' };
     const ro = rotaOf(b); if (ro.code) return ro;
     const rid = !ro.r.src && b.rid ? txt(b.rid, 40).replace(/[^A-Za-z0-9_-]/g, '') : '';
-    const km = ro.r.src ? ro.r.km : num(b.km, 1, 3000);
+    // km yalnız sunucunun hesapladığı rotalarda (gm/pl) saklanır; serbest sürüş ve kulüp rotası (rid) için istemcinin km'si alınmaz
+    // (rid'in km'si sayfada site verisindeki rotadan okunur)
+    const km = ro.r.src ? ro.r.km : null;
     const id = 'g' + crypto.randomBytes(6).toString('hex');
     const R = ro.r.src ? { src: ro.r.src, rn: ro.r.rn, ...(ro.r.kk ? { kk: 1 } : {}), ...(ro.r.u ? { u: ro.r.u, pts: ro.r.pts } : {}) } : {};
     S.grup[id] = { id, name, by: uid, start, rid: rid || null, geo: ro.r.geo || null, km: km ? Math.round(km) : null, ...R, people: [uid], jt: { [uid]: now() }, t: now() };
