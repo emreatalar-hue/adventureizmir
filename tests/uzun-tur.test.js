@@ -31,8 +31,10 @@ function sure(r) {
   // plan.gez: programda adı geçen yerlere ayrılmış sabit gezi süresi (dk), 100 km molasını da kapsar
   Object.entries(r.plan.gez || {}).forEach(([k, m]) => { dw[+k] = Math.max(dw[+k], m); });
   let pre = 0, post = 0;
-  for (let k = 0; k < li; k++) pre += legs[k] * 0.6 + (k > 0 ? dw[k] : 0);
-  for (let k = li; k < n - 1; k++) post += legs[k] * 0.6 + (k > li ? dw[k] : 0);
+  // yeni rotalar tam dakikalı çizelgeyle kurulur (plan100 whole=True): bacak süresi round(km*0.6)
+  const ls = l => r.plan.dep != null ? Math.round(l * 0.6) : l * 0.6;
+  for (let k = 0; k < li; k++) pre += ls(legs[k]) + (k > 0 ? dw[k] : 0);
+  for (let k = li; k < n - 1; k++) post += ls(legs[k]) + (k > li ? dw[k] : 0);
   return { pre, post };
 }
 const sigar = (r, k) => { const t = sure(r); return k[0] + t.pre <= 780 + 0.5 && 840 + t.post <= k[1] + 2; };
@@ -184,4 +186,42 @@ test('özet kutusu: saat aralığı yalnız uzun turda', () => {
   assert.ok(/\.det \.sum\.sumu strong,\.det \.sum \.sumt\{white-space:nowrap\}/.test(s));
   assert.ok(s.includes('.det .sum.sumu strong{flex:none}'), 'kırılmayan süre yandaki metnin üstüne binmemeli');
   assert.ok(s.includes('<div class="sum${UZUN(r)?\' sumu\':\'\'}">'), 'eski rotalarda özet sınıfı aynı');
+});
+
+// Program sekmesi metni 9f1c982 ile aynı (routePlan yer tutucuyla; yakıt verisi var/yok iki durum)
+const ESKIPROG = {"b01:0": "<h3 style=\"font-size:15px;margin:4px 0 6px\">Pazar programı · 09:00 çıkış, 13:00 öğle yemeği, 17:00 Forum Bornova</h3>[PLAN]<p class=\"note\" style=\"margin:4px 0 12px\">Saatler ortalama 100 km/sa hıza, her 100 km'de 10 dk molaya ve 13:00–14:00 öğle yemeğine göre hesaplandı; 17:00 varışa kadar artan süre serbest zaman ve ikindi molası olarak gösterildi.</p>", "a07:0": "<h3 style=\"font-size:15px;margin:4px 0 6px\">Pazar programı · 09:00 çıkış, 13:00 öğle yemeği, 17:00 Forum Bornova</h3>[PLAN]<p class=\"note\" style=\"margin:4px 0 12px\">Saatler ortalama 100 km/sa hıza, her 100 km'de 10 dk molaya ve 13:00–14:00 öğle yemeğine göre hesaplandı; 17:00 varışa kadar artan süre serbest zaman ve ikindi molası olarak gösterildi.</p>", "c22:0": "<h3 style=\"font-size:15px;margin:4px 0 6px\">Pazar programı · 09:00 çıkış, 13:00 öğle yemeği, 17:00 Forum Bornova</h3>[PLAN]<p class=\"note\" style=\"margin:4px 0 12px\">Saatler ortalama 100 km/sa hıza, her 100 km'de 10 dk molaya ve 13:00–14:00 öğle yemeğine göre hesaplandı; 17:00 varışa kadar artan süre serbest zaman ve ikindi molası olarak gösterildi.</p>", "b01:1": "<h3 style=\"font-size:15px;margin:4px 0 6px\">Pazar programı · 09:00 çıkış, 13:00 öğle yemeği, 17:00 Forum Bornova</h3>[PLAN]<p class=\"note\" style=\"margin:4px 0 12px\">Saatler ortalama 100 km/sa hıza, her 100 km'de 10 dk molaya ve 13:00–14:00 öğle yemeğine göre hesaplandı; 17:00 varışa kadar artan süre serbest zaman ve ikindi molası olarak gösterildi. Molalar uygunsa yola en çok 500 m uzaklıktaki Shell, Opet, Petrol Ofisi ya da TotalEnergies istasyonunda (bu sırayla) verilir; uygun istasyon yoksa mola ilçede kalır.</p>", "a07:1": "<h3 style=\"font-size:15px;margin:4px 0 6px\">Pazar programı · 09:00 çıkış, 13:00 öğle yemeği, 17:00 Forum Bornova</h3>[PLAN]<p class=\"note\" style=\"margin:4px 0 12px\">Saatler ortalama 100 km/sa hıza, her 100 km'de 10 dk molaya ve 13:00–14:00 öğle yemeğine göre hesaplandı; 17:00 varışa kadar artan süre serbest zaman ve ikindi molası olarak gösterildi. Molalar uygunsa yola en çok 500 m uzaklıktaki Shell, Opet, Petrol Ofisi ya da TotalEnergies istasyonunda (bu sırayla) verilir; uygun istasyon yoksa mola ilçede kalır.</p>", "c22:1": "<h3 style=\"font-size:15px;margin:4px 0 6px\">Pazar programı · 09:00 çıkış, 13:00 öğle yemeği, 17:00 Forum Bornova</h3>[PLAN]<p class=\"note\" style=\"margin:4px 0 12px\">Saatler ortalama 100 km/sa hıza, her 100 km'de 10 dk molaya ve 13:00–14:00 öğle yemeğine göre hesaplandı; 17:00 varışa kadar artan süre serbest zaman ve ikindi molası olarak gösterildi. Molalar uygunsa yola en çok 500 m uzaklıktaki Shell, Opet, Petrol Ofisi ya da TotalEnergies istasyonunda (bu sırayla) verilir; uygun istasyon yoksa mola ilçede kalır.</p>"};
+test('eski rotalarda Program sekmesi metni 9f1c982 ile birebir aynı', () => {
+  const a = s.indexOf("['prog','Program',"), b = s.indexOf("['hava','Hava'", a); const expr = '[' + s.slice(a, b).trim().replace(/,$/, '') + ']';
+  const pre = [line('const RKADEME='), line('const rDep='), line('const rEnd='), line('const rSaat='), line('const UZUN='), line('const saatDe='), line('const uzunB=')].join('\n');
+  Object.entries(ESKIPROG).forEach(([k, v]) => {
+    const [id, fl] = k.split(':'); const r = D.routes.find(x => x.id === id);
+    const f = new Function('r', 'routePlan', 'fuel4', pre + '\nreturn ' + expr + '[0][2]()');
+    assert.strictEqual(f(r, () => '[PLAN]', () => +fl ? [1] : []), v, k);
+  });
+});
+
+test('yeni rotalarda nottaki dakika gösterilen saat aralığıyla aynı; 0 km bacak yok', () => {
+  const tm = t => +t.slice(0, 2) * 60 + +t.slice(3, 5);
+  D.routes.slice(70).forEach(r => {
+    assert.ok(r.legs.every(l => l >= 1), r.id + ' 0 km bacak');
+    r.plan.rows.forEach(x => {
+      if (x[2]) return;
+      const m = /^(\d\d:\d\d)–(\d\d:\d\d)$/.exec(x[0]); const d = m ? tm(m[2]) - tm(m[1]) : 0;
+      const dk = [...x[3].matchAll(/(\d+) dk/g)].map(z => +z[1]);
+      if (!dk.length) { assert.ok(!m, r.id + ' ' + x[1] + ' aralık var, not yok'); return; }
+      const mola = /^10 dk mola · /.test(x[3]) ? 10 : 0;
+      const top = /mola dahil/.test(x[3]) ? dk[0] : mola + dk[dk.length - 1];
+      if (x[3] === '10 dk mola') { assert.ok(!m, r.id + ' ' + x[1]); return; }
+      assert.ok(m, r.id + ' ' + x[1] + ' notlu satırda aralık olmalı: ' + x[3]);
+      assert.strictEqual(d, top, r.id + ' ' + x[1] + ' ' + x[0] + ' / ' + x[3]);
+    });
+  });
+});
+
+test('kart saatleri: St. Jean ve Ayasuluk ayrı resmi kayıtlarından; Koza Han lokanta notu taşımaz', () => {
+  const y6 = D.routes.find(r => r.id === 'yu06').poi, y1 = D.routes.find(r => r.id === 'yu01').poi;
+  assert.strictEqual(y6.find(p => p.n === 'St. Jean Bazilikası').saat, 'Her gün 08:00–18:00 (gişe 17:30) · muze.gov.tr, 20.12.2026');
+  assert.match(y6.find(p => p.n === 'Ayasuluk Kalesi').saat, /Ayasuluk Ören Yeri · Her gün 09:00–16:30 \(gişe 16:00\)/);
+  const k = y1.find(p => p.n === 'Koza Han'); assert.ok(k.saat && !/teyit/.test(k.saat), k.saat);
+  D.routes.slice(70).forEach(r => r.poi.forEach(p => assert.ok(p.saat || p.sun, r.id + ' ' + p.n + ' saat bilgisi yok')));
 });

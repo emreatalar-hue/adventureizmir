@@ -11,9 +11,12 @@ def breaks_at(cum,ex):
         if j in ex:continue
         out[j]=out.get(j,0)+10
     return out
-def schedule(names,legs,li,dep=540,lunchAt=780,endAt=1020,fixed=None,slackPre=None,slackPost=None,preNote=None,postNote=None):
+def schedule(names,legs,li,dep=540,lunchAt=780,endAt=1020,fixed=None,slackPre=None,slackPost=None,preNote=None,postNote=None,whole=False):
     """names: waypoint names (0=start, -1=end). fixed: {j:(min,note)} extra stops (fuel, gezi). preNote/postNote: artan sürenin
-    satır notu ({m} = dakika); verilmezse "serbest zaman"/"ikindi molası". returns rows info"""
+    satır notu ({m} = dakika); verilmezse "serbest zaman"/"ikindi molası".
+    whole=True (yeni rotalar): saat çizelgesi tam dakikayla kurulur (bacak süresi round(km*0.6)); yuvarlama tek yerde
+    yapıldığı için satırdaki saat aralığı, nottaki dakika ve varış birbirini tutar; artan süre satırında aralık hep gösterilir.
+    returns rows info"""
     n=len(names);cum=[0]
     for l in legs:cum.append(cum[-1]+l)
     fixed=fixed or {}
@@ -28,7 +31,7 @@ def schedule(names,legs,li,dep=540,lunchAt=780,endAt=1020,fixed=None,slackPre=No
     def run(start,a,b):
         t=start;arr={};dep_={}
         for j in range(a+1,b+1):
-            t+=legs[j-1]*0.6;arr[j]=t
+            t+=round(legs[j-1]*0.6) if whole else legs[j-1]*0.6;arr[j]=t
             if j<b: t+=dwell[j]
             dep_[j]=t
         return arr,dep_,t
@@ -52,11 +55,11 @@ def schedule(names,legs,li,dep=540,lunchAt=780,endAt=1020,fixed=None,slackPre=No
     arr2,dep2,tE=run(le,li,n-1)
     rows=[[tm(dep),names[0],'start','Çıkış']]
     for j in range(1,li):
-        t=tm(arr1[j])+(('–'+tm(dep1[j])) if dwell[j]>=20 else '')
+        t=tm(arr1[j])+(('–'+tm(dep1[j])) if dwell[j]>=20 or (whole and j==pj) else '')
         rows.append([t,names[j],'',note[j]])
     rows.append([tm(ls)+'–'+tm(le),names[li],'lunch',('Varış '+tm(tA)+' · ' if tA<ls-1 and li==1 else '')+'Öğle yemeği, 1 saat'])
     for j in range(li+1,n-1):
-        t=tm(arr2[j])+(('–'+tm(dep2[j])) if dwell[j]>=20 else '')
+        t=tm(arr2[j])+(('–'+tm(dep2[j])) if dwell[j]>=20 or (whole and j==qj) else '')
         rows.append([t,names[j],'',note[j]])
     rows.append([tm(tE),names[-1],'end','Varış'+(f' · {tm(endAt)} hedefinden {round(tE-endAt)} dk geç' if tE>endAt+2 else '')])
     return dict(rows=rows,arr=round(tE),late=max(0,round(tE-endAt)),tA=round(tA),pre=round(lunchAt-run(dep,0,li)[2]) ,cum=cum)
