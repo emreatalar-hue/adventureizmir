@@ -80,8 +80,11 @@ test('yeni lokantalar: kaynak (OpenStreetMap), konum, ilçe; Google kimliği/pua
     assert.ok(/^(node|way)\/\d+$/.test(x.osm), k + ' ' + x.n);
     assert.ok(Array.isArray(x.p) && x.p.length === 2 && x.ilce, k + ' ' + x.n);
     assert.ok(!('id' in x) && !('r' in x) && !('c' in x), k + ' ' + x.n);
-    assert.strictEqual(x.open, null); assert.strictEqual(x.sunTxt, 'Pazar saati teyit edilmeli');
+    // Pazar saati kaynakla doğrulananlar open:true ve "Pazar HH:MM–HH:MM"; doğrulanamayanlar teyit notuyla kalır.
+    if (x.open === true) assert.match(x.sunTxt, /^Pazar \d\d:\d\d–\d\d:\d\d$/, k + ' ' + x.n);
+    else { assert.strictEqual(x.open, null); assert.strictEqual(x.sunTxt, 'Pazar saati teyit edilmeli'); }
   }));
+  ['İznik', 'Altınoluk', 'Simav'].forEach(k => assert.ok(D.lunch[k].some(x => x.open === true), k + ': Pazar açık doğrulanmış lokanta olmalı'));
   const gmPlace = new Function(line('const gmPlace=') + ';return gmPlace')();
   const u = new URL(gmPlace(D.lunch['İznik'][0]));
   assert.strictEqual(u.searchParams.get('query'), 'Köfteci Yusuf İznik, Bursa'); assert.strictEqual(u.searchParams.get('query_place_id'), null);
