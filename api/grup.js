@@ -6,7 +6,12 @@
 const STOP_MS = 5 * 60000;      // durma eşiği
 const STOP_M = 0.08;            // 80 m içinde kalırsa durmuş sayılır
 const TOUR_MS = 18 * 3600e3;    // başlangıçtan 18 saat sonra tur kendiliğinden biter
-const KEEP_MS = 12 * 3600e3;    // biten tur bilgisi 12 saat sonra silinir
+// Biten tur silinmez (Emre'nin kararı, 2026-12-20): rotası ve katılanları listede kalır, km'si Yol Pasaportu'na eklenir.
+// Canlı konumlar yine tur bitince silinir. Belge sınırsız büyümesin diye en eski biten turlar KEEP_MAX'ı aşınca atılır.
+const KEEP_MAX = 3000;
+const OLD_MS = 7 * 864e5;       // 7 günden eski biten turların çizgisi listede gönderilmez (/api/grup/{id}/rota ile alınır)
+const GEO_MAX = 300, PTS_MAX = 25, PPL_MAX = 200;
+const GM_HOST = /^(www\.|maps\.)?google\.com(\.tr)?$/;
 const STALE_MS = 2 * 60000;     // bu süredir konum gelmiyorsa "konum gelmiyor" sayılır
 const BAD_ACC = 150;            // daha kötü doğruluktaki ölçümler durma hesabına katılmaz
 const MAX_TOURS = 200, MAX_PEOPLE = 1000;
@@ -18,7 +23,7 @@ function kmD(a, b) { const t = Math.PI / 180, dl = (b[1] - a[1]) * t, dg = (b[0]
 const num = (v, lo, hi) => { const n = +v; return Number.isFinite(n) && n >= lo && n <= hi ? n : null; };
 const txt = (v, n) => String(v || '').replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 
-function createGrup({ S, save, now = () => Date.now(), crypto = require('node:crypto') }) {
+function createGrup({ S, save, now = () => Date.now(), crypto = require('node:crypto'), tr = null }) {
   if (!S.grup || typeof S.grup !== 'object') S.grup = {};
   const live = new Map();   // tur id -> Map(uid -> {p, acc, t, a:{p,t}, stops:[]})
 
@@ -30,22 +35,80 @@ function createGrup({ S, save, now = () => Date.now(), crypto = require('node:cr
         live.delete(id);
         if (!g.end) { g.end = Math.min(now(), g.start + TOUR_MS); ch = true; }
         if (g.sec) { delete g.sec; ch = true; }   // tur bitince haritaya eklenen yerler de silinir
-        if (now() - g.end > KEEP_MS) { delete S.grup[id]; ch = true; }
       }
     }
+    const old = Object.values(S.grup).filter(g => g.end).sort((a, b) => a.end - b.end);
+    for (let i = 0; i < old.length - KEEP_MAX; i++) { delete S.grup[old[i].id]; live.delete(old[i].id); ch = true; }
     for (const id of live.keys()) if (!S.grup[id]) live.delete(id);
     if (ch) save();
   }
   setInterval(sweep, 60000).unref();
 
-  const pub = (g, uid) => ({ id: g.id, name: g.name, by: g.by, start: g.start, end: g.end || null, rid: g.rid || null, km: g.km || null, geo: g.geo || null,
-    n: g.people.length, t: g.t || null, joined: !!uid && g.people.includes(uid), ot: !!uid && (g.ot || []).includes(uid), live: !ended(g) && now() >= g.start - 3600e3,
+  // Rota, tarih, km ve katılanların listesi bütün onaylı üyelere (katılmayana da) görünür (Emre'nin kararı, 2026-12-20);
+  // canlı konum, katılım zamanı (jt) ve ekleyen (ek) verilmez.
+  const pub = (g, uid, lite) => ({ id: g.id, name: g.name, by: g.by, start: g.start, end: g.end || null, rid: g.rid || null, km: g.km || null,
+    src: g.src || (g.rid ? 'r' : null), kk: g.kk ? 1 : 0, u: g.u || null, pts: g.pts || null, rn: g.rn || null,
+    geo: lite && g.geo ? null : (g.geo || null), ...(lite && g.geo ? { gx: 1 } : {}),
+    ppl: g.people.slice(0, PPL_MAX), n: g.people.length, t: g.t || null, joined: !!uid && g.people.includes(uid), ot: !!uid && (g.ot || []).includes(uid), live: !ended(g) && now() >= g.start - 3600e3,
     // haritaya eklenen yemek ve görülecek yerler: yalnız katılanlara, tur sürerken (Emre'nin isteği, 2026-12-17)
     ...(uid && g.people.includes(uid) && !ended(g) && g.rid ? { sec: (g.sec || []).map(s => ({ k: s.k, n: s.n, ic: s.ic, p: s.p, by: s.by, t: s.t })) } : {}),
     // turu açana: son katılanlar (🔔 zil için; Emre'nin kararı, 2026-12-11)
     ...(uid && uid === g.by ? { kat: g.people.filter(x => x !== uid && g.jt && g.jt[x]).map(x => ({ uid: x, t: g.jt[x] })).slice(-20) } : {}) });
 
-  function list(uid) { sweep(); return Object.values(S.grup).filter(g => !g.end || now() - g.end < 6 * 3600e3).sort((a, b) => a.start - b.start).map(g => pub(g, uid)); }
+  function list(uid) { sweep(); return Object.values(S.grup).sort((a, b) => a.start - b.start).map(g => pub(g, uid, !!g.end && now() - g.end > OLD_MS)); }
+  // tek turun rotası (eski biten turların önizlemesi için): onaylı her üye; canlı konum yok
+  function rota(uid, id) { const g = get(id); if (!g) return { code: 404, error: 'Tur bulunamadı.' }; return { code: 200, tour: pub(g, uid) }; }
+
+  // Turu açanın eklediği rota (Emre'nin kararı, 2026-12-20): Google Haritalar bağlantısı (gm) ya da planlayıcıda kayıtlı rota (pl).
+  // Türkiye dışına çıkan rota kabul edilmez; bağlantı Yol Pasaportu'yla aynı okuyucuyla (api/trsinir.js tourPts) okunur.
+  const sumKm = P => { let k = 0; for (let i = 1; i < P.length; i++) k += kmD(P[i - 1], P[i]); return k; };
+  const thin = (P, n) => P.length <= n ? P : Array.from({ length: n }, (_, i) => P[Math.round(i * (P.length - 1) / (n - 1))]);
+  const r5 = p => [Math.round(p[0] * 1e5) / 1e5, Math.round(p[1] * 1e5) / 1e5];
+  // km (Emre'nin kararı, 2026-12-20): istemci yol km'sini (OSRM çizgisinden) gönderir; sunucu kuş uçuşu toplamıyla sınar, OSRM'e gitmez.
+  // km yoksa ya da sayı değilse kuş uçuşu kullanılır (kk: yaklaşık, sayfada "≈"); varsa max(kuş, min(km, kuş×2,5)), en çok 20000.
+  const kmOf = (v, P) => { const kus = sumKm(P); const k = typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null;
+    if (k === null) return { km: Math.min(20000, Math.round(kus)) || null, kk: 1 };
+    return { km: Math.min(20000, Math.round(Math.max(kus, Math.min(k, kus * 2.5)))) || null }; };
+  const DIS = 'Grup turu rotası Türkiye içinde olmalı.';
+  const OKU = 'Bağlantı okunamadı. Google Haritalar\'da yol tarifini açıp “Paylaş” bağlantısını yapıştır; duraklar il, ilçe, yer adı ya da koordinat olmalı.';
+  function rotaOf(b) {
+    const src = b.src === 'gm' || b.src === 'pl' ? b.src : '';
+    if (!src) return { r: {} };
+    const T = typeof tr === 'function' ? tr() : tr;
+    if (!T) return { code: 503, error: 'Rota denetimi şu an yapılamıyor; biraz sonra tekrar dene.' };
+    const rn = txt(b.rn, 60) || null;
+    if (src === 'gm') {
+      const u = typeof b.u === 'string' ? b.u.trim() : '';
+      if (!u) return { code: 400, error: 'Google Haritalar bağlantısını yapıştır.' };
+      if (u.length > 600) return { code: 400, error: 'Bağlantı çok uzun (en çok 600 karakter).' };
+      let U; try { U = new URL(u); } catch (e) { return { code: 400, error: OKU }; }
+      const h = U.hostname.toLowerCase();
+      if (U.protocol !== 'https:' || U.username || U.password || U.port || /[\s"'<>]/.test(u) || !(GM_HOST.test(h) || h === 'maps.app.goo.gl'))
+        return { code: 400, error: 'Yalnız Google Haritalar bağlantısı eklenebilir (https://maps.app.goo.gl/… ya da https://www.google.com/maps/…).' };
+      const P = T.tourPts(S, u);
+      if (!P) return { code: 400, error: OKU };
+      if (P.some(p => T.inTR(p) === false)) return { code: 400, error: DIS };
+      // yol tarifinde durakların ardından data= içindeki aynı durakların koordinatları gelir: ikinci yarı ilkini tekrarlıyorsa atılır
+      let Q = P; const hn = P.length / 2;
+      if (P.length >= 4 && Number.isInteger(hn) && P.slice(hn).every((p, i) => kmD(p, P[i]) < 5)) Q = P.slice(0, hn);
+      Q = Q.filter((p, i) => !i || kmD(p, Q[i - 1]) > 0.05);
+      if (Q.length < 2) return { code: 400, error: 'Bağlantıda en az iki durak olmalı (Google Haritalar yol tarifi bağlantısı).' };
+      const pts = thin(Q, PTS_MAX).map(r5);
+      return { r: { src, u, pts, rn, ...kmOf(b.km, pts) } };
+    }
+    const G = b.geo;
+    if (!Array.isArray(G) || G.length < 2) return { code: 400, error: 'Planlayıcı rotasının çizgisi yok; rotayı planlayıcıda yeniden kaydet.' };
+    if (G.length > GEO_MAX) return { code: 400, error: `Rota çizgisi en çok ${GEO_MAX} nokta olabilir.` };
+    const geo = [];
+    for (const p of G) {
+      if (!Array.isArray(p) || p.length !== 2) return { code: 400, error: 'Geçersiz rota çizgisi.' };
+      const x = typeof p[0] === 'number' ? num(p[0], -180, 180) : null, y = typeof p[1] === 'number' ? num(p[1], -90, 90) : null;
+      if (x === null || y === null) return { code: 400, error: 'Geçersiz rota çizgisi.' };
+      geo.push(r5([x, y]));
+    }
+    if (geo.some(p => T.inTR(p) === false)) return { code: 400, error: DIS };
+    return { r: { src, geo, rn, ...kmOf(b.km, geo) } };
+  }
 
   function create(uid, b) {
     sweep();
@@ -54,10 +117,12 @@ function createGrup({ S, save, now = () => Date.now(), crypto = require('node:cr
     if (Object.values(S.grup).filter(g => !ended(g)).length >= MAX_TOURS) return { code: 429, error: 'Şu an çok fazla tur var; biraz sonra tekrar dene.' };
     const name = txt(b.name, 80); if (name.length < 3) return { code: 400, error: 'Tura bir ad ver.' };
     const start = num(b.start, now() - 6 * 3600e3, now() + 120 * 864e5); if (start === null) return { code: 400, error: 'Geçerli bir başlangıç zamanı seç.' };
-    const rid = b.rid ? txt(b.rid, 40).replace(/[^A-Za-z0-9_-]/g, '') : '';
-    const km = num(b.km, 1, 3000);
+    const ro = rotaOf(b); if (ro.code) return ro;
+    const rid = !ro.r.src && b.rid ? txt(b.rid, 40).replace(/[^A-Za-z0-9_-]/g, '') : '';
+    const km = ro.r.src ? ro.r.km : num(b.km, 1, 3000);
     const id = 'g' + crypto.randomBytes(6).toString('hex');
-    S.grup[id] = { id, name, by: uid, start, rid: rid || null, geo: null, km: km ? Math.round(km) : null, people: [uid], jt: { [uid]: now() }, t: now() };
+    const R = ro.r.src ? { src: ro.r.src, rn: ro.r.rn, ...(ro.r.kk ? { kk: 1 } : {}), ...(ro.r.u ? { u: ro.r.u, pts: ro.r.pts } : {}) } : {};
+    S.grup[id] = { id, name, by: uid, start, rid: rid || null, geo: ro.r.geo || null, km: km ? Math.round(km) : null, ...R, people: [uid], jt: { [uid]: now() }, t: now() };
     save();
     return { code: 200, tour: pub(S.grup[id], uid) };
   }
@@ -203,7 +268,7 @@ function createGrup({ S, save, now = () => Date.now(), crypto = require('node:cr
     }
     return n;
   }
-  return { list, create, join, leave, add, remove, del, finish, pos, view, setOt, otPos, secAdd, secDel, live, sweep, STOP_MS };
+  return { list, rota, create, join, leave, add, remove, del, finish, pos, view, setOt, otPos, secAdd, secDel, live, sweep, STOP_MS };
 }
 
-module.exports = { createGrup, kmD, SEC_MAX, SEC_IC };
+module.exports = { createGrup, kmD, SEC_MAX, SEC_IC, KEEP_MAX };

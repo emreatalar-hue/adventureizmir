@@ -43,7 +43,8 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
   const S = store.S;
   if (!S.fails) S.fails = {};
   if (!S.secret) { S.secret = crypto.randomBytes(32).toString('hex'); store.save(); }
-  const GR = createGrup({ S, save: () => store.save() });
+  // tr: grup turu rotasının Türkiye denetimi (Yol Pasaportu'yla aynı okuyucu; TRB aşağıda tanımlı, çağrı anında çözülür)
+  const GR = createGrup({ S, save: () => store.save(), tr: () => TRB });
   // telefona anlık bildirim (PUSH=off ile kapatılır); levelOf aşağıda tanımlı, çağrı anında çözülür
   const PUSH = process.env.PUSH === 'off' ? null : require('./push').createPush({ S, save: () => store.save(), publicUrl, levelOf: x => levelOf(x),
     indexFile: path.join(process.env.PUBLIC_DIR || path.join(__dirname, '..', 'public'), 'index.html'), liveFile: path.join(dataDir, 'live.json') });
@@ -420,6 +421,8 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
       if (!id && m === 'GET') return json(res, 200, { tours: GR.list(u.id) });
       if (!id && m === 'POST') { if (limited('gr:' + u.id, 20, 3600e3) || limited('grd:' + u.id, 10, 864e5)) return json(res, 429, { error: 'Çok fazla tur açma denemesi; daha sonra tekrar dene.' }); const r = GR.create(u.id, await readBody(req)); if (r.code === 200 && PUSH && r.tour) PUSH.groupCreated(u.id, S.grup[r.tour.id]); return out(r); }
       if (id && !act && m === 'GET') return out(GR.view(u.id, id, own));
+      // turun rotası (katılmayan onaylı üyeye de; canlı konum yok)
+      if (id && act === 'rota' && m === 'GET') return out(GR.rota(u.id, id));
       if (id && m === 'POST' && act === 'ot') { if (limited('gj:' + u.id, 60, 3600e3)) return json(res, 429, { error: 'Çok fazla istek.' }); const bb = await readBody(req); return out(GR.setOt(u.id, id, !!bb.on)); }
       if (id && m === 'POST' && (act === 'katil' || act === 'ayril') && limited('gj:' + u.id, 60, 3600e3)) return json(res, 429, { error: 'Çok fazla istek.' });
       if (id && m === 'POST' && act === 'katil') { const r = GR.join(u.id, id); if (r.yeni && PUSH) PUSH.groupJoined(u.id, S.grup[id]); delete r.yeni; return out(r); }

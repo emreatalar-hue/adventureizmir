@@ -195,3 +195,132 @@ test('grup turu: turu açan üye ekler ve çıkarır, yönetici siler', () => {
   assert.strictEqual(G.del('z', id, true).code, 200); assert.ok(!S.grup[id], 'yönetici siler');
   assert.strictEqual(G.del('z', id, true).code, 404);
 });
+
+// ---------- Grup turu rotası (Emre'nin kararı, 2026-12-20) ----------
+// Turu açan kendi rotasını ekler (Google Haritalar bağlantısı ya da planlayıcı rotası); Türkiye dışı rota kabul edilmez.
+// Rota, km ve katılanlar bütün onaylı üyelere görünür; canlı konum yalnız katılanlara. Biten tur silinmez.
+const pathR = require('node:path');
+const { createTr } = require('../api/trsinir');
+const TRF = pathR.join(__dirname, '..', 'public', 'data', 'tr.json');
+function kurR() {
+  let T = Date.UTC(2026, 11, 20, 6, 0, 0);
+  const S = {}; const G = createGrup({ S, save: () => {}, now: () => T, tr: () => createTr(TRF) });
+  return { G, S, at: ms => { T += ms; }, get t() { return T; } };
+}
+const IZ_OD = 'https://www.google.com/maps/dir/%C4%B0zmir/%C3%96demi%C5%9F/';
+
+test('grup turu rotası: Google Haritalar bağlantısı okunur, Türkiye dışı ve kötü bağlantı reddedilir', () => {
+  const k = kurR(), { G, S } = k;
+  const r = G.create('a', { name: 'Ödemiş turu', start: k.t + 3600e3, src: 'gm', u: IZ_OD, rn: 'İzmir – Ödemiş' });
+  assert.strictEqual(r.code, 200, r.error);
+  assert.strictEqual(r.tour.src, 'gm'); assert.ok(r.tour.pts.length >= 2); assert.ok(r.tour.km > 50 && r.tour.km < 120, 'km noktalardan: ' + r.tour.km);
+  assert.strictEqual(r.tour.u, IZ_OD); assert.strictEqual(r.tour.rn, 'İzmir – Ödemiş');
+  const n0 = Object.keys(S.grup).length;
+  const dis = G.create('a', { name: 'Atina', start: k.t, src: 'gm', u: 'https://www.google.com/maps/dir/38.4192,27.1287/37.98,23.72/' });
+  assert.strictEqual(dis.code, 400); assert.match(dis.error, /Türkiye içinde olmalı/);
+  assert.match(G.create('a', { name: 'Atina', start: k.t, src: 'gm', u: 'https://www.google.com/maps/dir/İzmir/Atina' }).error, /Bağlantı okunamadı/);
+  for (const u of ['http://www.google.com/maps/dir/İzmir/Ödemiş', 'javascript:alert(1)', 'https://evil.example/maps/dir/İzmir/Ödemiş', 'https://www.google.com.evil.com/maps/dir/İzmir/Ödemiş', 'https://www.google.com/maps/dir/İzmir/Ödemiş/' + 'x'.repeat(600), '', 'https://maps.app.goo.gl/cozulmemis'])
+    assert.strictEqual(G.create('a', { name: 'Kötü bağlantı', start: k.t, src: 'gm', u }).code, 400, u.slice(0, 60));
+  assert.strictEqual(Object.keys(S.grup).length, n0, 'reddedilen tur kaydedilmez');
+  // kısa bağlantı, Yol Pasaportu'yla aynı biçimde çözüm önbelleğinden (S.gmc) okunur
+  S.gmc = { 'https://maps.app.goo.gl/abc123': 'https://www.google.com/maps/dir/38.4192,27.1287/38.2269,27.9714/' };
+  assert.strictEqual(G.create('a', { name: 'Kısa bağlantı', start: k.t, src: 'gm', u: 'https://maps.app.goo.gl/abc123' }).code, 200);
+});
+
+test('grup turu rotası: planlayıcı çizgisi doğrulanır', () => {
+  const k = kurR(), { G } = k;
+  const geo = Array.from({ length: 300 }, (_, i) => [27.1 + i * 0.003, 38.4 - i * 0.0006]);
+  const r = G.create('a', { name: 'Planlayıcı', start: k.t, src: 'pl', geo, rn: 'Kendi rotam' });
+  assert.strictEqual(r.code, 200, r.error); assert.strictEqual(r.tour.geo.length, 300); assert.ok(r.tour.km > 50);
+  assert.strictEqual(G.create('a', { name: 'Çok nokta', start: k.t, src: 'pl', geo: [...geo, [27, 38]] }).code, 400, '301 nokta');
+  assert.strictEqual(G.create('a', { name: 'Sayısal değil', start: k.t, src: 'pl', geo: [[27.1, 38.4], ['27.2', 38.5]] }).code, 400);
+  assert.strictEqual(G.create('a', { name: 'Sayısal değil', start: k.t, src: 'pl', geo: [[27.1, 38.4], [NaN, 38.5]] }).code, 400);
+  assert.strictEqual(G.create('a', { name: 'Tek nokta', start: k.t, src: 'pl', geo: [[27.1, 38.4]] }).code, 400);
+  const d = G.create('a', { name: 'Yurt dışı', start: k.t, src: 'pl', geo: [[27.1, 38.4], [23.72, 37.98]] });
+  assert.strictEqual(d.code, 400); assert.match(d.error, /Türkiye içinde olmalı/);
+});
+
+test('grup turu: rota ve katılanlar katılmayana görünür, canlı konum ve özel alanlar görünmez; biten tur kalır', () => {
+  const k = kurR(), { G, S } = k;
+  const id = G.create('a', { name: 'Ödemiş turu', start: k.t, src: 'gm', u: IZ_OD }).tour.id;
+  G.join('b', id); G.pos('a', id, { lat: 38.45, lon: 27.21 });
+  const t = G.list('c').find(x => x.id === id);
+  for (const f of ['pts', 'u', 'km', 'ppl']) assert.ok(t[f], f + ' var');
+  assert.deepStrictEqual(t.ppl, ['a', 'b']); assert.strictEqual(t.joined, false);
+  for (const f of ['sec', 'kat', 'jt', 'ek', 'people']) assert.ok(!(f in t), f + ' yok');
+  assert.strictEqual(G.view('c', id, true).code, 403, 'canlı konum yalnız katılana');
+  assert.strictEqual(G.rota('c', id).tour.pts.length, 2);
+  G.finish('a', id, false);
+  k.at(30 * 864e5); G.sweep();
+  assert.ok(S.grup[id], 'biten tur silinmez');
+  const e = G.list('c').find(x => x.id === id); assert.ok(e && e.end && e.km, 'listede km ile');
+  // planlayıcı rotalı eski tur: çizgi listede yok, /rota ile gelir
+  const id2 = G.create('a', { name: 'Plan', start: k.t, src: 'pl', geo: [[27.1, 38.4], [27.5, 38.3]] }).tour.id; G.finish('a', id2, false);
+  k.at(8 * 864e5);
+  const e2 = G.list('c').find(x => x.id === id2); assert.strictEqual(e2.geo, null); assert.strictEqual(e2.gx, 1);
+  assert.strictEqual(G.rota('c', id2).tour.geo.length, 2);
+});
+
+test('HTTP: grup turu rotası onaylı üyelere; canlı konum katılmayana kapalı', async () => {
+  const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), crypto = require('node:crypto');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'advgr-')), SECRET = 'grup-rota-test';
+  const h = (...a) => crypto.createHash('sha256').update(SECRET + '|' + a.join('|')).digest('hex');
+  const S = { v: 1, secret: SECRET, users: { u1: { email: 'a@ornek.com', name: 'Ali' }, u2: { email: 'b@ornek.com', name: 'Banu' }, u4: { email: 'c@ornek.com', name: 'Yeni' } },
+    emails: { 'a@ornek.com': 'u1', 'b@ornek.com': 'u2', 'c@ornek.com': 'u4' }, sessions: {}, codes: {},
+    data: { pub: { onayli: { data: { ids: ['u1', 'u2'] } } }, onay: { u1: { data: { ok: true } }, u2: { data: { ok: true } } } } };
+  for (const [t, u] of [['t1', 'u1'], ['t2', 'u2'], ['t4', 'u4']]) S.sessions[h('s', t)] = { uid: u, exp: Date.now() + 864e5, t: Date.now() };
+  fs.writeFileSync(path.join(dir, 'uyelik.json'), JSON.stringify(S));
+  const env0 = { ...process.env };
+  Object.assign(process.env, { DATA_DIR: dir, SECRET, UPDATER: 'off', PUSH: 'off' });
+  delete require.cache[require.resolve('../server')]; delete require.cache[require.resolve('../api/index')];
+  const { server } = require('../server');
+  await new Promise(r => server.listen(0, r));
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const req = (m, p, tok, body) => fetch(base + p, { method: m, headers: { 'X-Adv': '1', 'Content-Type': 'application/json', ...(tok ? { Cookie: 'adv_s=' + tok } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  try {
+    const c = await req('POST', '/api/grup', 't1', { name: 'Ödemiş turu', start: Date.now() + 3600e3, src: 'gm', u: IZ_OD });
+    assert.strictEqual(c.status, 200); const id = (await c.json()).tour.id;
+    const d = await req('POST', '/api/grup', 't1', { name: 'Yurt dışı', start: Date.now() + 3600e3, src: 'gm', u: 'https://www.google.com/maps/dir/38.4192,27.1287/37.98,23.72/' });
+    assert.strictEqual(d.status, 400); assert.match((await d.json()).error, /Türkiye içinde olmalı/);
+    const pl = await req('POST', '/api/grup', 't1', { name: 'Plan', start: Date.now() + 3600e3, src: 'pl', geo: Array.from({ length: 300 }, (_, i) => [27.1 + i * 0.003, 38.4]) });
+    assert.strictEqual(pl.status, 200, 'gövde sınırı 300 noktaya yeter');
+    const L = await (await req('GET', '/api/grup', 't2')).json(); const t = L.tours.find(x => x.id === id);
+    assert.ok(t.pts.length >= 2 && t.u && t.km > 0 && t.ppl.includes('u1')); assert.ok(!('sec' in t) && !('kat' in t));
+    assert.ok(!L.tours.some(x => x.name === 'Yurt dışı'), 'reddedilen tur yok');
+    assert.strictEqual((await req('GET', '/api/grup/' + id, 't2')).status, 403, 'katılmayan canlı haritayı göremez');
+    assert.strictEqual((await req('GET', '/api/grup/' + id + '/rota', 't2')).status, 200);
+    assert.strictEqual((await req('GET', '/api/grup', null)).status, 401);
+    assert.strictEqual((await req('GET', '/api/grup', 't4')).status, 403);
+    assert.strictEqual((await req('GET', '/api/grup/' + id + '/rota', 't4')).status, 403);
+  } finally { server.close(); for (const k of ['DATA_DIR', 'SECRET', 'UPDATER', 'PUSH']) { if (k in env0) process.env[k] = env0[k]; else delete process.env[k]; } }
+});
+
+test('istemci: Google ve Apple Haritalar bağlantıları (index.html)', () => {
+  const fs = require('node:fs');
+  const html = fs.readFileSync(pathR.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  const pick = n => { const m = new RegExp('^const ' + n + '=.*$', 'm').exec(html); assert.ok(m, n); return m[0]; };
+  const src = ['grLinkPts', 'grLL', 'grGmURL', 'grApURL', 'grUok'].map(pick).join('\n');
+  const F = new Function(src + '\nreturn {grLinkPts,grGmURL,grApURL,grUok};')();
+  const P = [[27.1287, 38.4192], [27.5, 38.3], [27.9714, 38.2269]];
+  assert.strictEqual(F.grGmURL(P), 'https://www.google.com/maps/dir/?api=1&origin=38.41920,27.12870&destination=38.22690,27.97140&waypoints=38.30000%2C27.50000&travelmode=driving');
+  assert.strictEqual(F.grApURL(P), 'https://maps.apple.com/?saddr=38.41920,27.12870&daddr=38.30000,27.50000+to:38.22690,27.97140&dirflg=d');
+  const long = Array.from({ length: 300 }, (_, i) => [27 + i / 100, 38]);
+  const u = new URL(F.grGmURL(long)); assert.strictEqual(u.searchParams.get('waypoints').split('|').length, 8, 'en çok 8 ara nokta');
+  assert.strictEqual(F.grGmURL([P[0]]), ''); assert.strictEqual(F.grApURL(null), '');
+  assert.ok(F.grUok('https://maps.app.goo.gl/abc') && F.grUok(IZ_OD) && F.grUok('https://maps.google.com.tr/maps/dir/a/b'));
+  for (const x of ['javascript:alert(1)', 'http://www.google.com/maps', 'https://google.com.evil.com/maps', 'https://www.google.com/maps/"onmouseover=x', 'https://user@www.google.com/maps']) assert.ok(!F.grUok(x), x);
+});
+
+test('grup turu km: yol km\'si kuş uçuşuyla sınanır; yoksa kuş uçuşu (≈)', () => {
+  const k = kurR(), { G } = k;
+  const kus = G.create('a', { name: 'Kuş', start: k.t, src: 'gm', u: IZ_OD }).tour;
+  assert.ok(kus.km > 50 && kus.kk === 1, 'km yoksa kuş uçuşu, yaklaşık');
+  const yol = G.create('a', { name: 'Yol', start: k.t, src: 'gm', u: IZ_OD, km: 112 }).tour;
+  assert.strictEqual(yol.km, 112, 'geçerli yol km\'si saklanır'); assert.strictEqual(yol.kk, 0);
+  const asiri = G.create('a', { name: 'Aşırı', start: k.t, src: 'gm', u: IZ_OD, km: 5000 }).tour;
+  assert.ok(Math.abs(asiri.km - kus.km * 2.5) <= 2, 'kuş×2,5\'e kırpılır: ' + asiri.km);
+  assert.strictEqual(G.create('a', { name: 'Küçük', start: k.t, src: 'gm', u: IZ_OD, km: 3 }).tour.km, kus.km, 'kuştan küçük olamaz');
+  const ys = G.create('a', { name: 'Yazı', start: k.t, src: 'gm', u: IZ_OD, km: '112' }).tour; assert.strictEqual(ys.km, kus.km); assert.strictEqual(ys.kk, 1, 'sayı değilse kuş');
+  const geo = [[27.1, 38.4], [27.5, 38.3]];
+  const pl = G.create('b', { name: 'Plan', start: k.t, src: 'pl', geo, km: 48 }).tour; assert.strictEqual(pl.km, 48); assert.strictEqual(pl.kk, 0);
+});
