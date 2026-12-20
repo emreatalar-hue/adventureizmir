@@ -25,8 +25,8 @@ const ends = u => {
   const seg = x.pathname.split('/').filter(t => ll(t)); return [ll(seg[0]), ll(seg[seg.length - 1])];
 };
 
-test('70 rota Forum Bornova\'da başlar ve biter (pts, geo, ad)', () => {
-  assert.strictEqual(D.routes.length, 70);
+test('76 rota Forum Bornova\'da başlar ve biter (pts, geo, ad)', () => {
+  assert.strictEqual(D.routes.length, 76);
   D.routes.forEach(r => {
     const a = r.pts[0], b = r.pts[r.pts.length - 1];
     assert.strictEqual(a[0], FBN, r.id + ' çıkış adı'); assert.strictEqual(b[0], FBN, r.id + ' varış adı');
@@ -49,16 +49,21 @@ test('mesafe, süre, bacaklar ve geo tutarlı', () => {
   });
 });
 
-test('program: 09:00 çıkış, 13:00 öğle, en geç 17:00 varış; mola anahtarları geçerli', () => {
+// Uzun tur kademeleri (Emre'nin kuralı, 2026-12-20): 09:00→17:00 (varsayılan), 08:00→18:00, 07:00→19:00
+const KADEME = [[540, 1020], [480, 1080], [420, 1140]];
+const hm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+test('program: kademeye göre çıkış (09:00/08:00/07:00), 13:00 öğle, en geç kademenin dönüşü; mola anahtarları geçerli', () => {
   D.routes.forEach(r => {
     const p = r.plan, rows = p.rows, n = rows.length;
-    assert.strictEqual(rows[0][0], '09:00', r.id);
+    const dep = p.dep == null ? 540 : p.dep, endAt = p.endAt == null ? 1020 : p.endAt;
+    assert.ok(KADEME.some(k => k[0] === dep && k[1] === endAt), r.id + ' kademe ' + dep + '/' + endAt);
+    assert.strictEqual(rows[0][0], hm(dep), r.id);
     const L = rows.filter(x => x[2] === 'lunch');
     assert.strictEqual(L.length, 1, r.id); assert.strictEqual(L[0][0], '13:00–14:00', r.id + ' öğle');
     assert.strictEqual(rows[p.li][2], 'lunch', r.id + ' li'); assert.strictEqual(rows[p.li][1], p.lunchKey, r.id + ' lunchKey');
     assert.ok(D.lunch[p.lunchKey], r.id + ' lokanta listesi');
-    assert.ok(tm(rows[n - 1][0]) <= 1020, r.id + ' varış ' + rows[n - 1][0]);
-    assert.ok(p.arr <= 1020, r.id + ' arr'); assert.strictEqual(p.late, 0, r.id + ' late');
+    assert.ok(tm(rows[n - 1][0]) <= endAt, r.id + ' varış ' + rows[n - 1][0]);
+    assert.ok(p.arr <= endAt, r.id + ' arr'); assert.strictEqual(p.late, 0, r.id + ' late');
     Object.keys(p.mola || {}).forEach(k => { const i = +k; assert.ok(i > 0 && i < n - 1, r.id + ' mola ' + k); assert.ok(/mola|serbest|ikindi/.test(rows[i][3]), r.id + ' mola satırı ' + k); });
   });
 });

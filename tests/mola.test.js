@@ -44,17 +44,19 @@ test('aynı pencerede Shell ile Opet varken Shell seçilir; uygun yoksa null', (
   assert.ok(Math.abs(M.molaSec(geo, 1, { m: 100, lo: 80, hi: 120 }).km - 104) < 1.5);
 });
 
-test('70 rota: saatler, satır sayısı, Ödemiş ve pencere kuralları', () => {
+test('76 rota: saatler, satır sayısı, Ödemiş ve pencere kuralları (07:00 ve 08:00 çıkışlılar dahil)', () => {
   const M = kur(OSM.fuel, OSM.fb);
-  assert.strictEqual(D.routes.length, 70);
-  const say = {}; let n = 0;
+  assert.strictEqual(D.routes.length, 76);
+  const say = {}; let n = 0; const erken = {};
   D.routes.forEach(r => {
     const rows = r.plan.rows, Y = M.molaYakit(r);
     assert.strictEqual(rows.length, r.pts.length, r.id);
     if (!Y) return;
     const o = Y.rows;
     assert.strictEqual(o.length, r.pts.length, r.id + ' satır sayısı');
-    assert.strictEqual(o[0][0], '09:00', r.id);
+    const dep = r.plan.dep == null ? 540 : r.plan.dep;
+    assert.strictEqual(o[0][0], String(dep / 60).padStart(2, '0') + ':00', r.id);
+    if (dep < 540) erken[dep] = (erken[dep] || 0) + Y.st.length;
     assert.strictEqual(o[o.length - 1][0], rows[rows.length - 1][0], r.id + ' son satır');
     const cum = [0]; r.legs.forEach(l => cum.push(cum[cum.length - 1] + l)); const tot = cum[cum.length - 1];
     o.forEach((x, i) => {
@@ -81,6 +83,8 @@ test('70 rota: saatler, satır sayısı, Ödemiş ve pencere kuralları', () => 
     o.forEach((x, i) => { if (!Y.st.some(q => q.i === i)) assert.strictEqual(x[0], rows[i][0], r.id + ' ' + i); });
   });
   assert.ok(n > 0, 'en az bir mola benzinliğe kaymalı');
+  assert.ok(erken[420] > 0, '07:00 çıkışlı rotada en az bir mola benzinliğe kaymalı');
+  assert.ok(erken[480] > 0, '08:00 çıkışlı rotada en az bir mola benzinliğe kaymalı');
   console.log('benzinliğe kayan mola:', n, JSON.stringify(say));
 });
 

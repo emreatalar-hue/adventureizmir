@@ -56,8 +56,18 @@ def schedule(names,legs,li,dep=540,lunchAt=780,endAt=1020,fixed=None,slackPre=No
     for j in range(li+1,n-1):
         t=tm(arr2[j])+(('–'+tm(dep2[j])) if dwell[j]>=20 else '')
         rows.append([t,names[j],'',note[j]])
-    rows.append([tm(tE),names[-1],'end','Varış'+(f' · 17:00 hedefinden {round(tE-endAt)} dk geç' if tE>endAt+2 else '')])
+    rows.append([tm(tE),names[-1],'end','Varış'+(f' · {tm(endAt)} hedefinden {round(tE-endAt)} dk geç' if tE>endAt+2 else '')])
     return dict(rows=rows,arr=round(tE),late=max(0,round(tE-endAt)),tA=round(tA),pre=round(lunchAt-run(dep,0,li)[2]) ,cum=cum)
+# Uzun tur kademeleri (Emre'nin kuralı, 2026-12-20): sığan tur 09:00→17:00; sığmazsa 08:00→18:00, o da sığmazsa 07:00→19:00.
+# Erken çıkışta artan süre serbest zaman / ikindi molası olur. Öğle yemeği her kademede 13:00 (1 saat).
+TIERS=((540,1020),(480,1080),(420,1140))
+def pick_dep(names,legs,li,lunchAt=780,**kw):
+    """late==0 ve öğleye 13:00'e kadar varılan ilk kademe: (dep, endAt, schedule sonucu); hiçbiri sığmazsa None"""
+    for dep,endAt in TIERS:
+        s=schedule(names,legs,li,dep=dep,lunchAt=lunchAt,endAt=endAt,**kw)
+        if s['late']==0 and s['tA']<=lunchAt:
+            return dep,endAt,s
+    return None
 if __name__=='__main__':
     R=json.load(open('r50f_osrm.json'))
     lateN=0;moved=0
