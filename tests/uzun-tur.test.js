@@ -128,7 +128,7 @@ test('saatDe: saatin okunuşuna göre doğru ek', () => {
 // eski 70 rotanın zorluk/tempo sonuçlarının değişiklik öncesi özeti
 const ESKIZOR = '95ea0064b2803345bbeaf2c08a522e28e3c7d355de9a81ec9aa92baeea9621dd';
 test('zorluk: eski 70 rota değişmedi; 07:00–19:00 ya da 750 km üstü en az Zor', () => {
-  const F = new Function([line('const RKADEME='), line('const rDep='), line('const LVTAG='), grab('LVL'), 'return LVL;'].join('\n'))();
+  const F = new Function([line('const RKADEME='), line('const rDep='), line('const rEnd='), line('const UZUN='), line('const LVTAG='), grab('LVL'), 'return LVL;'].join('\n'))();
   const out = Array.from(D.routes.slice(0, 70), r => { const L = F(r); return [r.id, L.k, L.tempo, L.kim, L.tx]; });
   assert.strictEqual(sha(out), ESKIZOR);
   D.routes.slice(70).forEach(r => { if (dep(r) === 420 || r.km > 750) assert.strictEqual(F(r).k, 'zor', r.id); });
@@ -137,10 +137,51 @@ test('zorluk: eski 70 rota değişmedi; 07:00–19:00 ya da 750 km üstü en az 
 
 test('program: adı ve notu geçen görülecek yerlere süre ayrılmış; boş süre anlamsız molaya yığılmamış', () => {
   const T = t => { const m = /(\d\d):(\d\d)(?:–(\d\d):(\d\d))?/.exec(t); return m[3] ? (+m[3] * 60 + +m[4]) - (+m[1] * 60 + +m[2]) : 0; };
-  const need = { yu01: { Bursa: 45 }, yu02: { 'Ayvalık': 60 }, yu03: { 'Aizanoi · Çavdarhisar': 45 }, yu04: { Ulubey: 40 }, yu05: { Pamukkale: 60, Laodikeia: 20, Sardes: 60 }, yu06: { Akyaka: 60, 'Selçuk': 30 } };
+  const need = { yu01: { Bursa: 20, 'Ayasofya ve İznik surları': 30 }, yu02: { 'Ayvalık': 60 }, yu03: { 'Aizanoi · Çavdarhisar': 45 }, yu04: { Ulubey: 40 }, yu05: { Pamukkale: 60, Laodikeia: 20, Sardes: 60 }, yu06: { Akyaka: 60, 'Selçuk': 30 } };
   D.routes.slice(70).forEach(r => {
     Object.entries(need[r.id]).forEach(([n, m]) => { const row = r.plan.rows.find(x => x[1] === n); assert.ok(row && T(row[0]) >= m, r.id + ' ' + n + ' ' + (row && row[0])); });
     r.plan.rows.forEach(x => { if (/ikindi molası/.test(x[3])) assert.fail(r.id + ' adı verilmemiş ikindi molası: ' + x[1]); if (T(x[0]) >= 40) assert.ok(/gezi|serbest zaman|Hierapolis|Öğle/.test(x[3]), r.id + ' ' + x[1] + ' ' + x[3]); });
   });
-  ['Mola · Susurluk', 'Savaştepe Servis Alanı', 'Mola · Akhisar'].forEach(n => assert.ok(D.routes.find(r => r.id === 'yu01').pts.some(p => p[0] === n), n));
+  ['Susurluk Dinlenme Tesisi (otoyol)', 'Savaştepe Servis Alanı', 'Akhisar Servis Alanı (otoyol)'].forEach(n => assert.ok(D.routes.find(r => r.id === 'yu01').pts.some(p => p[0] === n), n));
+});
+
+test('uzun turda zorluk metni gerçeğe uygun; eski rotalarda aynı', () => {
+  const F = new Function([line('const RKADEME='), line('const rDep='), line('const rEnd='), line('const UZUN='), line('const LVTAG='), grab('LVL'), 'return LVL;'].join('\n'))();
+  D.routes.slice(70).forEach(r => assert.strictEqual(F(r).tx, 'Uzun gün: erken çıkış, gezi süreleri programda.', r.id));
+});
+
+// programda 30 dk ve üstü ayrılan her yer adda ya da notta geçer ve Görülecek yerler'de kartı vardır;
+// gezi ören yeri/müzenin resmi kapanışından (muze.gov.tr) önce biter, giriş gişe kapanmadan olur
+const KART = { yu01: { 'Ayasofya ve İznik surları': ['İznik Ayasofya', 'İznik Surları'] }, yu02: { 'Ayvalık': ['Taksiyarhis Anıt Müzesi'] },
+  yu03: { 'Aizanoi · Çavdarhisar': ['Aizanoi Antik Kenti'], Akhisar: ['Akhisar Müzesi'] }, yu04: { Ulubey: ['Ulubey Kanyonu'], Nysa: ['Nysa Antik Kenti'] },
+  yu05: { Laodikeia: ['Laodikeia Antik Kenti'], Pamukkale: ['Hierapolis ve Pamukkale Travertenleri'], Sardes: ['Sardes Antik Kenti'] },
+  yu06: { Akyaka: ['Akyaka Plajı', 'Azmak Çayı'], 'Selçuk': ['Ayasuluk Kalesi', 'St. Jean Bazilikası'] } };
+const ADNOT = { 'Ayasofya ve İznik surları': 'İznik', 'Aizanoi · Çavdarhisar': 'Aizanoi', Akhisar: 'Akhisar Müzesi' };
+test('uzun gezi: adda/notta geçer, kartı var, açılış saatleriyle çelişmez', () => {
+  const tm = t => +t.slice(0, 2) * 60 + +t.slice(3, 5);
+  D.routes.slice(70).forEach(r => {
+    r.plan.rows.forEach(x => {
+      const m = /^(\d\d:\d\d)–(\d\d:\d\d)$/.exec(x[0]); if (!m || x[2] === 'lunch') return;
+      const d = tm(m[2]) - tm(m[1]); if (d < 30) return;
+      const k = KART[r.id][x[1]]; assert.ok(k, r.id + ' ' + x[1] + ' ' + d + ' dk: kartsız uzun durak');
+      const ad = ADNOT[x[1]] || x[1]; assert.ok((r.name + ' ' + r.note).includes(ad), r.id + ' ' + ad + ' adda/notta yok');
+      k.forEach(n => {
+        const p = r.poi.find(z => z.n === n); assert.ok(p, r.id + ' kart ' + n);
+        const h = /(\d\d:\d\d)–(\d\d:\d\d) \(gişe (\d\d:\d\d)\)/.exec(p.saat || '');
+        if (h) { assert.ok(tm(m[1]) >= tm(h[1]) && tm(m[1]) <= tm(h[3]) && tm(m[2]) <= tm(h[2]), r.id + ' ' + n + ' ' + x[0] + ' / ' + p.saat); assert.match(p.saat, /muze\.gov\.tr/); }
+      });
+    });
+    r.poi.filter(p => !p.id).forEach(p => { assert.ok(/^(node|way|relation)\/\d+$/.test(p.osm) && p.ilce && !('r' in p), r.id + ' ' + p.n); });
+  });
+  D.routes.slice(0, 70).forEach(r => (r.poi || []).forEach(p => assert.ok(p.id && !('saat' in p), r.id + ' eski poi değişmemeli')));
+  const gmLink = new Function(line('const gmLink=') + ';return gmLink')();
+  const u = new URL(gmLink(D.routes.find(r => r.id === 'yu05').poi.find(p => p.n === 'Laodikeia Antik Kenti')));
+  assert.strictEqual(u.searchParams.get('query'), 'Laodikeia Antik Kenti Pamukkale, Denizli');
+});
+
+test('özet kutusu: saat aralığı yalnız uzun turda', () => {
+  assert.ok(/aynı gün dönüş\$\{UZUN\(r\)\?` · <span class="sumt">/.test(s));
+  assert.ok(/\.det \.sum\.sumu strong,\.det \.sum \.sumt\{white-space:nowrap\}/.test(s));
+  assert.ok(s.includes('.det .sum.sumu strong{flex:none}'), 'kırılmayan süre yandaki metnin üstüne binmemeli');
+  assert.ok(s.includes('<div class="sum${UZUN(r)?\' sumu\':\'\'}">'), 'eski rotalarda özet sınıfı aynı');
 });

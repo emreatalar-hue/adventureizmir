@@ -20,7 +20,8 @@ def schedule(names,legs,li,dep=540,lunchAt=780,endAt=1020,fixed=None,slackPre=No
     br=breaks_at(cum,{li,n-1})
     dwell=[0]*n;note=['']*n
     for j,m in br.items():
-        if j in fixed: note[j]=fixed[j][1]+' + mola'; dwell[j]=max(10,fixed[j][0])
+        # sabit durak (gezi/yakıt) 100 km molasını da kapsar: süre en az 10 dk, notta mola dahil olduğu yazılır
+        if j in fixed: note[j]=fixed[j][1]+(' (10 dk mola dahil)' if fixed[j][0]>=20 else ' + mola'); dwell[j]=max(10,fixed[j][0])
         else: dwell[j]+=m; note[j]=f'{m} dk mola'
     for j,(m,t) in fixed.items():
         if j not in br: dwell[j]+=m; note[j]=t
