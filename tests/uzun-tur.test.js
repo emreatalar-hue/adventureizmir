@@ -8,6 +8,7 @@ const fs = require('node:fs'), path = require('node:path'), vm = require('node:v
 const s = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
 const line = p => { const i = s.indexOf(p); assert.ok(i >= 0, p); return s.slice(i, s.indexOf('\n', i)); };
 const D = (() => { const i = s.indexOf('<script>window.D='), j = s.indexOf('</script>', i); const c = { window: {} }; vm.createContext(c); vm.runInContext(s.slice(i + 8, j), c); return c.window.D; })();
+const grab = n => { const i = s.indexOf('function ' + n + '('); assert.ok(i >= 0, n); let d = 0; const j = s.indexOf('{', i); for (let k = j; k < s.length; k++) { if (s[k] === '{') d++; else if (s[k] === '}') { d--; if (!d) return s.slice(i, k + 1); } } };
 const sha = v => crypto.createHash('sha256').update(JSON.stringify(v)).digest('hex');
 
 const KADEME = [[540, 1020], [480, 1080], [420, 1140]];
@@ -27,6 +28,8 @@ function sure(r) {
     let j = 1; for (let k = 2; k < n; k++) if (Math.abs(cum[k] - mk) < Math.abs(cum[j] - mk)) j = k;
     if (j === li || j === n - 1) continue; dw[j] += 10;
   }
+  // plan.gez: programda adı geçen yerlere ayrılmış sabit gezi süresi (dk), 100 km molasını da kapsar
+  Object.entries(r.plan.gez || {}).forEach(([k, m]) => { dw[+k] = Math.max(dw[+k], m); });
   let pre = 0, post = 0;
   for (let k = 0; k < li; k++) pre += legs[k] * 0.6 + (k > 0 ? dw[k] : 0);
   for (let k = li; k < n - 1; k++) post += legs[k] * 0.6 + (k > li ? dw[k] : 0);
@@ -110,4 +113,34 @@ test('updater: yeni rotaların ara durakları PTS.routes ile birebir', () => {
   const u = fs.readFileSync(path.join(__dirname, '../updater/live-update.js'), 'utf8');
   const i = u.indexOf('const PTS=') + 10; const P = JSON.parse(u.slice(i, u.indexOf('\n', i)).replace(/;$/, ''));
   D.routes.slice(70).forEach(r => assert.deepStrictEqual(P.routes[r.id], JSON.parse(JSON.stringify(r.pts.slice(1, -1))), r.id));
+});
+
+test('saatDe: saatin okunuşuna göre doğru ek', () => {
+  const saatDe = new Function(line('const saatDe=') + ';return saatDe')();
+  const ok = { '07:00': "07:00'de", '08:00': "08:00'de", '09:00': "09:00'da", '10:00': "10:00'da", '13:00': "13:00'te", '14:00': "14:00'te", '15:00': "15:00'te",
+    '16:00': "16:00'da", '17:00': "17:00'de", '18:00': "18:00'de", '19:00': "19:00'da", '20:00': "20:00'de", '12:00': "12:00'de", '00:00': "00:00'da",
+    '10:30': "10:30'da", '12:40': "12:40'ta", '11:50': "11:50'de", '09:15': "09:15'te", '13:20': "13:20'de" };
+  Object.entries(ok).forEach(([a, b]) => assert.strictEqual(saatDe(a), b, a));
+  assert.ok(!/rSaat\([^)]*\)\)'d[ea]/.test(s), "saatten sonra elle yazılmış 'de/'da kalmamalı");
+  assert.ok(/\$\{saatDe\(rSaat\(rDep\(r\)\)\)\} çıkılır, \$\{saatDe\(rSaat\(rEnd\(r\)\)\)\} dönülür/.test(s));
+});
+
+// eski 70 rotanın zorluk/tempo sonuçlarının değişiklik öncesi özeti
+const ESKIZOR = '95ea0064b2803345bbeaf2c08a522e28e3c7d355de9a81ec9aa92baeea9621dd';
+test('zorluk: eski 70 rota değişmedi; 07:00–19:00 ya da 750 km üstü en az Zor', () => {
+  const F = new Function([line('const RKADEME='), line('const rDep='), line('const LVTAG='), grab('LVL'), 'return LVL;'].join('\n'))();
+  const out = Array.from(D.routes.slice(0, 70), r => { const L = F(r); return [r.id, L.k, L.tempo, L.kim, L.tx]; });
+  assert.strictEqual(sha(out), ESKIZOR);
+  D.routes.slice(70).forEach(r => { if (dep(r) === 420 || r.km > 750) assert.strictEqual(F(r).k, 'zor', r.id); });
+  assert.strictEqual(F(D.routes.find(r => r.id === 'yu01')).k, 'zor');
+});
+
+test('program: adı ve notu geçen görülecek yerlere süre ayrılmış; boş süre anlamsız molaya yığılmamış', () => {
+  const T = t => { const m = /(\d\d):(\d\d)(?:–(\d\d):(\d\d))?/.exec(t); return m[3] ? (+m[3] * 60 + +m[4]) - (+m[1] * 60 + +m[2]) : 0; };
+  const need = { yu01: { Bursa: 45 }, yu02: { 'Ayvalık': 60 }, yu03: { 'Aizanoi · Çavdarhisar': 45 }, yu04: { Ulubey: 40 }, yu05: { Pamukkale: 60, Laodikeia: 20, Sardes: 60 }, yu06: { Akyaka: 60, 'Selçuk': 30 } };
+  D.routes.slice(70).forEach(r => {
+    Object.entries(need[r.id]).forEach(([n, m]) => { const row = r.plan.rows.find(x => x[1] === n); assert.ok(row && T(row[0]) >= m, r.id + ' ' + n + ' ' + (row && row[0])); });
+    r.plan.rows.forEach(x => { if (/ikindi molası/.test(x[3])) assert.fail(r.id + ' adı verilmemiş ikindi molası: ' + x[1]); if (T(x[0]) >= 40) assert.ok(/gezi|serbest zaman|Hierapolis|Öğle/.test(x[3]), r.id + ' ' + x[1] + ' ' + x[3]); });
+  });
+  ['Mola · Susurluk', 'Savaştepe Servis Alanı', 'Mola · Akhisar'].forEach(n => assert.ok(D.routes.find(r => r.id === 'yu01').pts.some(p => p[0] === n), n));
 });

@@ -11,8 +11,9 @@ def breaks_at(cum,ex):
         if j in ex:continue
         out[j]=out.get(j,0)+10
     return out
-def schedule(names,legs,li,dep=540,lunchAt=780,endAt=1020,fixed=None,slackPre=None,slackPost=None):
-    """names: waypoint names (0=start, -1=end). fixed: {j:(min,note)} extra stops (fuel etc). returns rows info"""
+def schedule(names,legs,li,dep=540,lunchAt=780,endAt=1020,fixed=None,slackPre=None,slackPost=None,preNote=None,postNote=None):
+    """names: waypoint names (0=start, -1=end). fixed: {j:(min,note)} extra stops (fuel, gezi). preNote/postNote: artan sürenin
+    satır notu ({m} = dakika); verilmezse "serbest zaman"/"ikindi molası". returns rows info"""
     n=len(names);cum=[0]
     for l in legs:cum.append(cum[-1]+l)
     fixed=fixed or {}
@@ -36,7 +37,7 @@ def schedule(names,legs,li,dep=540,lunchAt=780,endAt=1020,fixed=None,slackPre=No
     pj=None
     if pre>=10 and li>1:
         pj=slackPre if slackPre is not None else max(range(1,li),key=lambda j:(cum[j]>0, -abs(j-li/2)))
-        dwell[pj]+=pre;note[pj]=(note[pj]+' · ' if note[pj] else '')+f'serbest zaman {round(pre)} dk (gezi, kahve)'
+        dwell[pj]+=pre;note[pj]=(note[pj]+' · ' if note[pj] else '')+(preNote or 'serbest zaman {m} dk (gezi, kahve)').format(m=round(pre))
     arr1,dep1,tA=run(dep,0,li)
     ls=max(tA,lunchAt) if li>1 or pre<10 else tA
     if pre>=10 and li==1: ls=lunchAt
@@ -46,7 +47,7 @@ def schedule(names,legs,li,dep=540,lunchAt=780,endAt=1020,fixed=None,slackPre=No
     if post>=10 and n-1-li>1:
         cands=list(range(li+1,n-1))
         qj=slackPost if slackPost is not None else cands[len(cands)//2]
-        dwell[qj]+=post;note[qj]=(note[qj]+' · ' if note[qj] else '')+f'ikindi molası {round(post)} dk (çay, fotoğraf)'
+        dwell[qj]+=post;note[qj]=(note[qj]+' · ' if note[qj] else '')+(postNote or 'ikindi molası {m} dk (çay, fotoğraf)').format(m=round(post))
     arr2,dep2,tE=run(le,li,n-1)
     rows=[[tm(dep),names[0],'start','Çıkış']]
     for j in range(1,li):
