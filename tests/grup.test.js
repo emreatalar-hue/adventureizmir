@@ -350,3 +350,54 @@ test('istemci: pasaport grup km kuralı (index.html grKmV/grStKm)', () => {
   assert.match(F.grKm({ src: 'gm', km: 76, kk: 1 }), /^≈ 76 km$/);
   assert.match(F.grKm({ rid: 'yk01' }), /^317 km$/);
 });
+
+test('grup turu: yönetici katılımcı ppo\'da (yalnız uid, e-posta yok)', () => {
+  let T = Date.UTC(2026, 11, 20, 6, 0, 0); const S = {};
+  const G = createGrup({ S, save: () => {}, now: () => T, isAdm: x => x === 'adm' });
+  const id = G.create('a', { name: 'Yönetici de var', start: T }).tour.id; G.join('adm', id); G.join('b', id);
+  const t = G.list('c').find(x => x.id === id);
+  assert.deepStrictEqual(t.ppo, ['adm']); assert.deepStrictEqual(t.ppl, ['a', 'adm', 'b']);
+  assert.ok(!/@/.test(JSON.stringify(t)), 'e-posta yok');
+  const G2 = createGrup({ S: {}, save: () => {}, now: () => T });
+  assert.deepStrictEqual(G2.create('a', { name: 'Yöneticisiz', start: T }).tour.ppo, []);
+});
+
+test('HTTP: yönetici uid\'i ppo\'da, e-postası yanıtta yok', async () => {
+  const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), crypto = require('node:crypto');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'advgo-')), SECRET = 'grup-ppo-test';
+  const h = (...a) => crypto.createHash('sha256').update(SECRET + '|' + a.join('|')).digest('hex');
+  const S = { v: 1, secret: SECRET, users: { u1: { email: 'a@ornek.com', name: 'Ali' }, u9: { email: 'yonetici@ornek.com', name: 'Yönetici' } },
+    emails: { 'a@ornek.com': 'u1', 'yonetici@ornek.com': 'u9' }, sessions: {}, codes: {}, data: { pub: { onayli: { data: { ids: ['u1'] } } }, onay: { u1: { data: { ok: true } } } } };
+  for (const [t, u] of [['t1', 'u1'], ['t9', 'u9']]) S.sessions[h('s', t)] = { uid: u, exp: Date.now() + 864e5, t: Date.now() };
+  fs.writeFileSync(path.join(dir, 'uyelik.json'), JSON.stringify(S));
+  const env0 = { ...process.env };
+  Object.assign(process.env, { DATA_DIR: dir, SECRET, UPDATER: 'off', PUSH: 'off', ADMIN_EMAILS: 'yonetici@ornek.com' });
+  delete require.cache[require.resolve('../server')]; delete require.cache[require.resolve('../api/index')];
+  const { server } = require('../server');
+  await new Promise(r => server.listen(0, r));
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const req = (m, p, tok, body) => fetch(base + p, { method: m, headers: { 'X-Adv': '1', 'Content-Type': 'application/json', Cookie: 'adv_s=' + tok }, body: body ? JSON.stringify(body) : undefined });
+  try {
+    const id = (await (await req('POST', '/api/grup', 't1', { name: 'Ortak tur', start: Date.now() })).json()).tour.id;
+    assert.strictEqual((await req('POST', '/api/grup/' + id + '/katil', 't9')).status, 200);
+    const txt = await (await req('GET', '/api/grup', 't1')).text(); const t = JSON.parse(txt).tours.find(x => x.id === id);
+    assert.deepStrictEqual(t.ppo, ['u9']); assert.ok(!txt.includes('@'), 'e-posta yok');
+  } finally { server.close(); for (const k of ['DATA_DIR', 'SECRET', 'UPDATER', 'PUSH', 'ADMIN_EMAILS']) { if (k in env0) process.env[k] = env0[k]; else delete process.env[k]; } }
+});
+
+test('istemci: pasaport sayımı ve kart notu aynı koşul (grCnt/grPpOk), yönetici sayılır', () => {
+  const fs = require('node:fs');
+  const html = fs.readFileSync(pathR.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  const pick = n => { const m = new RegExp('^const ' + n + '=.*$', 'm').exec(html); assert.ok(m, n); return m[0]; };
+  const F = new Function('isOk', ['grCnt', 'grPpOk'].map(pick).join('\n') + '\nreturn {grCnt,grPpOk};')(x => x === 'ok1' || x === 'ok2');
+  const T = 1e12, g = { id: 'g1', start: T, end: T + 3600e3, ppl: ['ok1', 'adm', 'bek'], ppo: ['adm'] };
+  assert.ok(F.grPpOk(g, 'ok1'), 'onaylı katılımcı');
+  assert.ok(F.grPpOk(g, 'adm'), 'yönetici (onaylı listede olmasa da)');
+  assert.ok(!F.grPpOk(g, 'bek'), 'onaysız katılımcı sayılmaz');
+  assert.ok(!F.grPpOk(g, 'ok2'), 'ppl dışı');
+  assert.ok(!F.grPpOk({ ...g, end: T - 1 }, 'ok1'), 'başlamadan biten tur');
+  assert.ok(!F.grPpOk({ ...g, end: null }, 'ok1'), 'süren tur');
+  assert.ok(!F.grPpOk({ ...g, ppo: undefined }, 'adm'), 'ppo yoksa yönetici sayılmaz');
+  // pxStats ve kart notu bu işlevi kullanır
+  assert.match(html, /g\.ppl\.forEach\(x=>\{if\(!grPpOk\(g,x\)\)return;/); assert.match(html, /grPpOk\(g,CL\.uid\)\?' · <span class="mute">pasaportuna eklendi/);
+});

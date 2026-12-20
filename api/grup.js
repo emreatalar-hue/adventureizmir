@@ -10,11 +10,12 @@ const TOUR_MS = 18 * 3600e3;    // başlangıçtan 18 saat sonra tur kendiliğin
 // Canlı konumlar yine tur bitince silinir. Belge sınırsız büyümesin diye en eski biten turlar KEEP_MAX'ı aşınca atılır.
 const KEEP_MAX = 3000;
 const OLD_MS = 7 * 864e5;       // 7 günden eski biten turların çizgisi listede gönderilmez (/api/grup/{id}/rota ile alınır)
-const GEO_MAX = 300, PTS_MAX = 25, PPL_MAX = 200;
+const GEO_MAX = 300, PTS_MAX = 25;
 const GM_HOST = /^(www\.|maps\.)?google\.com(\.tr)?$/;
 const STALE_MS = 2 * 60000;     // bu süredir konum gelmiyorsa "konum gelmiyor" sayılır
 const BAD_ACC = 150;            // daha kötü doğruluktaki ölçümler durma hesabına katılmaz
-const MAX_TOURS = 200, MAX_PEOPLE = 1000;
+// ppl (katılanlar listesi) tam verilir: PPL_MAX = MAX_PEOPLE, böylece pasaport ve kart notu bütün katılımcıları görür
+const MAX_TOURS = 200, MAX_PEOPLE = 1000, PPL_MAX = MAX_PEOPLE;
 const SEC_MAX = 40;             // grup turunda haritaya eklenebilecek en çok yer
 const SEC_K = /^(g:[A-Za-z0-9_-]{10,200}|c:-?\d{1,3}\.\d{4},-?\d{1,3}\.\d{4})$/;   // Google yer kimliği ya da koordinat
 const SEC_IC = ['📍', '🏛', '🍴', '☕', '⛰', '🌲', '🏖', '🏘', '🏞', '🏰', '💧', '🕌', '🖼'];
@@ -23,7 +24,7 @@ function kmD(a, b) { const t = Math.PI / 180, dl = (b[1] - a[1]) * t, dg = (b[0]
 const num = (v, lo, hi) => { const n = +v; return Number.isFinite(n) && n >= lo && n <= hi ? n : null; };
 const txt = (v, n) => String(v || '').replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 
-function createGrup({ S, save, now = () => Date.now(), crypto = require('node:crypto'), tr = null }) {
+function createGrup({ S, save, now = () => Date.now(), crypto = require('node:crypto'), tr = null, isAdm = () => false }) {
   if (!S.grup || typeof S.grup !== 'object') S.grup = {};
   const live = new Map();   // tur id -> Map(uid -> {p, acc, t, a:{p,t}, stops:[]})
 
@@ -49,7 +50,8 @@ function createGrup({ S, save, now = () => Date.now(), crypto = require('node:cr
   const pub = (g, uid, lite) => ({ id: g.id, name: g.name, by: g.by, start: g.start, end: g.end || null, rid: g.rid || null, km: g.km || null,
     src: g.src || (g.rid ? 'r' : null), kk: g.kk ? 1 : 0, u: g.u || null, pts: g.pts || null, rn: g.rn || null,
     geo: lite && g.geo ? null : (g.geo || null), ...(lite && g.geo ? { gx: 1 } : {}),
-    ppl: g.people.slice(0, PPL_MAX), n: g.people.length, t: g.t || null, joined: !!uid && g.people.includes(uid), ot: !!uid && (g.ot || []).includes(uid), live: !ended(g) && now() >= g.start - 3600e3,
+    // ppo: katılanlardan yönetici olanların uid'leri (Emre'nin kararı, 2026-12-20: yönetici onaylı üye listesinde olmasa da grup turu km'siyle sayılır); e-posta verilmez
+    ppl: g.people.slice(0, PPL_MAX), ppo: g.people.slice(0, PPL_MAX).filter(x => { try { return !!isAdm(x); } catch (e) { return false; } }), n: g.people.length, t: g.t || null, joined: !!uid && g.people.includes(uid), ot: !!uid && (g.ot || []).includes(uid), live: !ended(g) && now() >= g.start - 3600e3,
     // haritaya eklenen yemek ve görülecek yerler: yalnız katılanlara, tur sürerken (Emre'nin isteği, 2026-12-17)
     ...(uid && g.people.includes(uid) && !ended(g) && g.rid ? { sec: (g.sec || []).map(s => ({ k: s.k, n: s.n, ic: s.ic, p: s.p, by: s.by, t: s.t })) } : {}),
     // turu açana: son katılanlar (🔔 zil için; Emre'nin kararı, 2026-12-11)

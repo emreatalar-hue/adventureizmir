@@ -44,7 +44,8 @@ function createApi({ dataDir, publicUrl = 'https://adventureizmir.com' }) {
   if (!S.fails) S.fails = {};
   if (!S.secret) { S.secret = crypto.randomBytes(32).toString('hex'); store.save(); }
   // tr: grup turu rotasının Türkiye denetimi (Yol Pasaportu'yla aynı okuyucu; TRB aşağıda tanımlı, çağrı anında çözülür)
-  const GR = createGrup({ S, save: () => store.save(), tr: () => TRB });
+  // isAdm: katılımcı yönetici mi (pub().ppo; yalnız uid verilir). isOwner aşağıda tanımlı, çağrı anında çözülür.
+  const GR = createGrup({ S, save: () => store.save(), tr: () => TRB, isAdm: x => !!(typeof x === 'string' && Object.hasOwn(S.users, x) && isOwner({ id: x, ...S.users[x] })) });
   // telefona anlık bildirim (PUSH=off ile kapatılır); levelOf aşağıda tanımlı, çağrı anında çözülür
   const PUSH = process.env.PUSH === 'off' ? null : require('./push').createPush({ S, save: () => store.save(), publicUrl, levelOf: x => levelOf(x),
     indexFile: path.join(process.env.PUBLIC_DIR || path.join(__dirname, '..', 'public'), 'index.html'), liveFile: path.join(dataDir, 'live.json') });
