@@ -1,7 +1,40 @@
 {
-  "guncel": "2026-12-07",
+  "guncel": "2026-12-21",
   "not": "Özetler üreticilerin ve resmi kurumların duyurularından kulüp için Türkçe derlenmiştir. Kapsam ülkeye göre değişebilir; kesin bilgi için şasi numaranla Türkiye distribütörüne ya da yetkili servise sor.",
   "items": [
+    {
+      "id": "honda-nc750x-stator-2026",
+      "t": "2026-12-15",
+      "marka": "Honda",
+      "tur": "geri",
+      "surme": true,
+      "baslik": "NC750X: şarj sargısı (stator) soketi ısınıp yanabilir",
+      "modeller": "NC750X, 2024–2026 model yılları",
+      "ozet": "Alternatör statorunun kablo bağlantısı hatalı sıkıştırılmış olabilir. Bağlantıdaki yüksek direnç soketi aşırı ısıtıp kısa devreye ve yangına yol açabilir. Honda, onarım yapılana kadar motosikletin sürülmemesini istiyor.",
+      "cozum": "Yetkili Honda servisi statoru ücretsiz değiştirir. Türkiye'deki motorlar için şasi numaranla Honda yetkili servisine sor.",
+      "pazar": "ABD (NHTSA 26V819, Honda kampanya kodu KV6); diğer pazarlar için Honda bayisine sor",
+      "eslesme": [
+        {
+          "marka": "Honda",
+          "model": [
+            "nc750x",
+            "nc 750 x",
+            "nc750",
+            "nc 750"
+          ],
+          "yil": [
+            2024,
+            2026
+          ]
+        }
+      ],
+      "kaynak": [
+        {
+          "ad": "NHTSA 26V819",
+          "url": "https://api.nhtsa.gov/recalls/campaignNumber?campaignNumber=26V819000"
+        }
+      ]
+    },
     {
       "id": "indian-chief-abs-lambasi-2026",
       "t": "2026-11-10",
@@ -214,63 +247,65 @@
       ]
     },
     {
-      "id": "bmw-s1000rr-kontak-2026",
-      "t": "2026-07-23",
-      "marka": "BMW",
-      "tur": "geri",
-      "baslik": "S 1000 RR: kontak kilidi temas kaybı, motor stop edebilir",
-      "modeller": "S 1000 RR, K67 kuşağı (2019/2020–2026)",
-      "ozet": "Titreşim kontak kilidinin içindeki bir temas parçasını aşındırabiliyor. Sürüş sırasında motor stop edebilir; fren lambası, sinyaller, ABS ve gösterge de devre dışı kalabilir. BMW dünya genelinde yaklaşık 77.000 motosiklet için kampanya başlattı.",
-      "cozum": "Yetkili BMW Motorrad servisi yazılımı günceller, kontak kilidini kontrol eder ve gerekirse ücretsiz değiştirir.",
-      "pazar": "Dünya geneli (ABD'de NHTSA 26V478)",
-      "eslesme": [
-        {
-          "marka": "BMW",
-          "model": [
-            "s 1000 rr",
-            "s1000rr",
-            "s1000 rr"
-          ],
-          "yil": [
-            2019,
-            2026
-          ]
-        }
-      ],
-      "kaynak": [
-        {
-          "ad": "NHTSA 26V478",
-          "url": "https://static.nhtsa.gov/odi/rcl/2026/RCAK-26V478-2438.pdf"
-        },
-        {
-          "ad": "Transport Canada",
-          "url": "https://recalls-rappels.canada.ca/en/alert-recall/transport-canada-recall-2026361-bmw"
-        },
-        {
-          "ad": "Motorrad Online",
-          "url": "https://www.motorradonline.de/supersportler/77000-bmw-motorraeder-betroffen-rueckruf-bmw-s-1000-rr-ignition-lock-recall/"
-        }
-      ]
-    },
-    {
-      "id": "yamaha-tenere700-sinyal-2026",
-      "t": "2026-06-05",
+      "id": "yamaha-yamt-vites-mili-2026",
+      "t": "2026-09-29",
       "marka": "Yamaha",
       "tur": "geri",
-      "surme": true,
-      "baslik": "Ténéré 700 (2025): sinyaller çalışmayabilir",
-      "modeller": "Ténéré 700 / XTZ690 — ABD ve Kanada'da 2025 model yılı; Avustralya'da 2025–2026",
-      "ozet": "Gösterge ünitesindeki devre sinyalin söndüğünü yanlış algılayıp sinyallerin yeniden yanmasını engelleyebiliyor. ABD ve Kanada'da 'onarım yapılana kadar sürmeyin' uyarısıyla geri çağrıldı; Avrupa'da Ténéré 700 Low ve Rally sürümleri için arıza görüldüğünde onarılan bir teknik kampanya olarak yürüyor.",
-      "cozum": "Gösterge ünitesi ücretsiz değiştirilir. Türkiye'deki motorlar için şasi numaranla Yamaha yetkili servisine sor; sinyallerini her sürüşten önce dene.",
-      "pazar": "ABD ve Kanada geri çağırma; Avrupa'da teknik kampanya",
+      "baslik": "MT-09 ve Tracer 9 GT+ Y-AMT: vites mili kırılabilir",
+      "modeller": "Yalnızca Y-AMT otomatik vites sistemli MT-09 (2024–2026) ve Tracer 9 GT+ (2025–2026); manuel vitesli sürümler kapsam dışı",
+      "ozet": "Y-AMT'li motorlarda vites milinin dayanımı yeterli değil; sık vites değişimiyle mil hasar görüp kırılabilir. Önce vites hatası ve motor uyarı lambası görülebilir, en kötü durumda vites hiç değişmez ve motosiklet yürümez. Dünya genelinde yaklaşık 21.800 motosiklet kapsamda.",
+      "cozum": "Yamaha yetkili servisi vites mili ünitesini geliştirilmiş parçayla ücretsiz değiştirir. Yamaha Avrupa, parça değişene kadar motosikletin sürülmemesini öneriyor ve sahiplerle iletişime geçiyor; Türkiye için şasi numaranla Yamaha servisine sor.",
+      "pazar": "Japonya (MLIT kampanya 5883); Avrupa'da Ekim 2026'dan itibaren (Almanya KBA 17083R)",
       "eslesme": [
         {
           "marka": "Yamaha",
           "model": [
-            "tenere 700",
-            "t7",
-            "xtz690",
-            "xtz 690"
+            "mt-09",
+            "mt09",
+            "mt 09",
+            "tracer 9",
+            "tracer9"
+          ],
+          "yil": [
+            2024,
+            2026
+          ]
+        }
+      ],
+      "kaynak": [
+        {
+          "ad": "MLIT (Japonya) kampanya 5883",
+          "url": "https://www.mlit.go.jp/en/jidosha/content/260929_R5883.pdf"
+        },
+        {
+          "ad": "Motorrad Online",
+          "url": "https://www.motorradonline.de/motorraeder/y-amt-rueckruf-betrifft-2590-yamaha-in-deutschland-schaltwellenanschlag-kann-brechen/"
+        },
+        {
+          "ad": "Motorrad & Reisen (KBA kaydı)",
+          "url": "https://www.motorradundreisen.de/motorrad-rueckruf/yamaha/antriebsausfall-blockieren-23702.html"
+        }
+      ]
+    },
+    {
+      "id": "cfmoto-1000mtx-yakit-hortumu-2026",
+      "t": "2026-08-07",
+      "marka": "CFMoto",
+      "tur": "geri",
+      "baslik": "1000MT-X: yüksek basınçlı yakıt hortumu sıkışıp sızdırabilir",
+      "modeller": "1000MT-X, tüm sürümler (2025–2026)",
+      "ozet": "Üretim hatası yüzünden yüksek basınçlı yakıt hortumu yakıt deposuyla motor kablo kelepçesi arasında sıkışabilir. Hasar gören hortum yakıt kaçırırsa motor gücü aniden kesilebilir; bir ateş kaynağıyla yangın da çıkabilir.",
+      "cozum": "Yetkili CFMoto servisi onarımı ücretsiz yapar. Türkiye'deki motorlar için şasi numaranla CFMoto distribütörüne ya da yetkili servisine sor.",
+      "pazar": "Avustralya (REC-006689, kampanya CF2026-002R); diğer pazarlar için CFMoto bayisine sor",
+      "eslesme": [
+        {
+          "marka": "CFMoto",
+          "model": [
+            "1000mt-x",
+            "1000mtx",
+            "1000 mt-x",
+            "1000 mt x",
+            "1000mt x"
           ],
           "yil": [
             2025,
@@ -280,147 +315,12 @@
       ],
       "kaynak": [
         {
-          "ad": "NHTSA 26V367",
-          "url": "https://static.nhtsa.gov/odi/rcl/2026/RCAK-26V367-1436.pdf"
+          "ad": "Avustralya geri çağırma REC-006689",
+          "url": "https://www.vehiclerecalls.gov.au/recalls/rec-006689"
         },
         {
-          "ad": "Motorrad Online (Avrupa durumu)",
-          "url": "https://www.motorradonline.de/enduro/rueckruf-yamaha-tenere-700-xtz690-nhtsa-warnt-nicht-fahren/"
-        },
-        {
-          "ad": "Avustralya geri çağırma REC-006664",
-          "url": "https://www.vehiclerecalls.gov.au/recalls/rec-006664"
-        }
-      ]
-    },
-    {
-      "id": "kawasaki-w230-sinyal-2026",
-      "t": "2026-06-23",
-      "marka": "Kawasaki",
-      "tur": "geri",
-      "baslik": "W230: üretimde zarar görmüş sinyal ampulleri",
-      "modeller": "W230 ve W230 ABS, 2025–2026",
-      "ozet": "Bazı sinyal ampulleri üretim sırasında hasar görmüş olabilir ve yanmayabilir.",
-      "cozum": "Kawasaki ABD'de satışı durdurdu; onarım yöntemi belirlenince sinyal ampulleri değiştirilecek. Sinyallerini sürüşten önce dene.",
-      "pazar": "ABD",
-      "eslesme": [
-        {
-          "marka": "Kawasaki",
-          "model": [
-            "w230",
-            "w 230"
-          ],
-          "yil": [
-            2025,
-            2026
-          ]
-        }
-      ],
-      "kaynak": [
-        {
-          "ad": "Motorcycle.com",
-          "url": "https://www.motorcycle.com/bikes/news/2025-2026-kawasaki-w230-recalled-for-damaged-indicators-44666602"
-        }
-      ]
-    },
-    {
-      "id": "harley-softail-arka-fren-2026",
-      "t": "2026-04-21",
-      "marka": "Harley-Davidson",
-      "tur": "geri",
-      "baslik": "Softail: arka fren hattı delinip hidrolik kaçırabilir",
-      "modeller": "FLHC, FXBB, FXLRS ve FXLRST Softail (dar şasi), 2025–2026",
-      "ozet": "Arka fren hattı gövde kontrol modülüne (BCM) sürtünüp delinebilir; hidrolik kaçağı arka freni zayıflatabilir ya da devre dışı bırakabilir. Motorun altında fren hidroliği izi bir belirti olabilir. ABD'de yaklaşık 17.000 motosiklet kapsamda.",
-      "cozum": "Yetkili Harley-Davidson bayisi yeni BCM yuvasını ve bağlantı parçalarını ücretsiz takar, fren hattını kontrol eder.",
-      "pazar": "ABD (NHTSA 26V234); diğer pazarlar için bayiye sor",
-      "eslesme": [
-        {
-          "marka": "Harley-Davidson",
-          "model": [
-            "heritage",
-            "street bob",
-            "low rider",
-            "flhc",
-            "fxbb",
-            "fxlrs"
-          ],
-          "yil": [
-            2025,
-            2026
-          ]
-        }
-      ],
-      "kaynak": [
-        {
-          "ad": "NHTSA 26V234 sahip mektubu",
-          "url": "https://static.nhtsa.gov/odi/rcl/2026/RCONL-26V234-9783.pdf"
-        },
-        {
-          "ad": "FOX 9",
-          "url": "https://www.fox9.com/news/harley-davidson-recall-motorcycles-rear-brakes"
-        }
-      ]
-    },
-    {
-      "id": "honda-cb1000-hornet-yakit-2026",
-      "t": "2026-03-26",
-      "marka": "Honda",
-      "tur": "geri",
-      "baslik": "CB1000 Hornet ve SP: yakıt hortumu yerinden çıkabilir",
-      "modeller": "CB1000 Hornet ve CB1000 Hornet SP, 2025 model yılı (ABD'de yalnızca SP)",
-      "ozet": "Yanlış yerleştirilmiş bir kablo yakıt hortumunun hızlı bağlantısına baskı yapıyor; titreşimle hortum depodan ayrılıp yakıt sızdırabilir. Dünya genelinde 12 binden fazla motosiklet kapsamda.",
-      "cozum": "Yetkili Honda servisi kablo yolunu düzeltir ve yakıt hortumu bağlantısını ücretsiz onarır.",
-      "pazar": "Dünya geneli (ABD'de NHTSA 26V194)",
-      "eslesme": [
-        {
-          "marka": "Honda",
-          "model": [
-            "cb1000",
-            "cb 1000"
-          ],
-          "yil": [
-            2025,
-            2025
-          ]
-        }
-      ],
-      "kaynak": [
-        {
-          "ad": "NHTSA 26V194",
-          "url": "https://static.nhtsa.gov/odi/rcl/2026/RCAK-26V194-0212.pdf"
-        },
-        {
-          "ad": "Motorcycles.News",
-          "url": "https://www.motorcycles.news/en/honda-cb-1000-hornet-recall-fuel-line-2025/"
-        }
-      ]
-    },
-    {
-      "id": "triumph-trident800-far-2026",
-      "t": "2026-03-27",
-      "marka": "Triumph",
-      "tur": "geri",
-      "baslik": "Trident 800: kısa far yeterince aydınlatmayabilir",
-      "modeller": "Trident 800, 2026",
-      "ozet": "Teslim öncesi kontrolde servis cihazı kısa far için yanlış bir ayar yüklemiş olabilir.",
-      "cozum": "Yetkili Triumph servisi yazılımı günceller.",
-      "pazar": "ABD ve Kanada",
-      "eslesme": [
-        {
-          "marka": "Triumph",
-          "model": [
-            "trident 800"
-          ],
-          "yil": [
-            2026,
-            2026
-          ]
-        }
-      ],
-      "kaynak": [
-        {
-          "ad": "NHTSA 26V195",
-          "url": "https://static.nhtsa.gov/odi/rcl/2026/RCAK-26V195-8027.pdf"
+          "ad": "CFMoto Avustralya bildirimi",
+          "url": "https://mojomotorcycles.s3.ap-southeast-2.amazonaws.com/articles/9/19579/59e3d3f8-353c-492f-baa1-ef8dedb4ae30.pdf"
         }
       ]
     },
@@ -471,6 +371,260 @@
       ]
     },
     {
+      "id": "bmw-s1000rr-kontak-2026",
+      "t": "2026-07-23",
+      "marka": "BMW",
+      "tur": "geri",
+      "baslik": "S 1000 RR: kontak kilidi temas kaybı, motor stop edebilir",
+      "modeller": "S 1000 RR, K67 kuşağı (2019/2020–2026)",
+      "ozet": "Titreşim kontak kilidinin içindeki bir temas parçasını aşındırabiliyor. Sürüş sırasında motor stop edebilir; fren lambası, sinyaller, ABS ve gösterge de devre dışı kalabilir. BMW dünya genelinde yaklaşık 77.000 motosiklet için kampanya başlattı.",
+      "cozum": "Yetkili BMW Motorrad servisi yazılımı günceller, kontak kilidini kontrol eder ve gerekirse ücretsiz değiştirir.",
+      "pazar": "Dünya geneli (ABD'de NHTSA 26V478)",
+      "eslesme": [
+        {
+          "marka": "BMW",
+          "model": [
+            "s 1000 rr",
+            "s1000rr",
+            "s1000 rr"
+          ],
+          "yil": [
+            2019,
+            2026
+          ]
+        }
+      ],
+      "kaynak": [
+        {
+          "ad": "NHTSA 26V478",
+          "url": "https://static.nhtsa.gov/odi/rcl/2026/RCAK-26V478-2438.pdf"
+        },
+        {
+          "ad": "Transport Canada",
+          "url": "https://recalls-rappels.canada.ca/en/alert-recall/transport-canada-recall-2026361-bmw"
+        },
+        {
+          "ad": "Motorrad Online",
+          "url": "https://www.motorradonline.de/supersportler/77000-bmw-motorraeder-betroffen-rueckruf-bmw-s-1000-rr-ignition-lock-recall/"
+        }
+      ]
+    },
+    {
+      "id": "kawasaki-w230-sinyal-2026",
+      "t": "2026-06-23",
+      "marka": "Kawasaki",
+      "tur": "geri",
+      "baslik": "W230: üretimde zarar görmüş sinyal ampulleri",
+      "modeller": "W230 ve W230 ABS, 2025–2026",
+      "ozet": "Bazı sinyal ampulleri üretim sırasında hasar görmüş olabilir ve yanmayabilir.",
+      "cozum": "Kawasaki ABD'de satışı durdurdu; onarım yöntemi belirlenince sinyal ampulleri değiştirilecek. Sinyallerini sürüşten önce dene.",
+      "pazar": "ABD",
+      "eslesme": [
+        {
+          "marka": "Kawasaki",
+          "model": [
+            "w230",
+            "w 230"
+          ],
+          "yil": [
+            2025,
+            2026
+          ]
+        }
+      ],
+      "kaynak": [
+        {
+          "ad": "Motorcycle.com",
+          "url": "https://www.motorcycle.com/bikes/news/2025-2026-kawasaki-w230-recalled-for-damaged-indicators-44666602"
+        }
+      ]
+    },
+    {
+      "id": "yamaha-tenere700-sinyal-2026",
+      "t": "2026-06-05",
+      "marka": "Yamaha",
+      "tur": "geri",
+      "surme": true,
+      "baslik": "Ténéré 700 (2025): sinyaller çalışmayabilir",
+      "modeller": "Ténéré 700 / XTZ690 — ABD ve Kanada'da 2025 model yılı; Avustralya'da 2025–2026",
+      "ozet": "Gösterge ünitesindeki devre sinyalin söndüğünü yanlış algılayıp sinyallerin yeniden yanmasını engelleyebiliyor. ABD ve Kanada'da 'onarım yapılana kadar sürmeyin' uyarısıyla geri çağrıldı; Avrupa'da Ténéré 700 Low ve Rally sürümleri için arıza görüldüğünde onarılan bir teknik kampanya olarak yürüyor.",
+      "cozum": "Gösterge ünitesi ücretsiz değiştirilir. Türkiye'deki motorlar için şasi numaranla Yamaha yetkili servisine sor; sinyallerini her sürüşten önce dene.",
+      "pazar": "ABD ve Kanada geri çağırma; Avrupa'da teknik kampanya",
+      "eslesme": [
+        {
+          "marka": "Yamaha",
+          "model": [
+            "tenere 700",
+            "t7",
+            "xtz690",
+            "xtz 690"
+          ],
+          "yil": [
+            2025,
+            2026
+          ]
+        }
+      ],
+      "kaynak": [
+        {
+          "ad": "NHTSA 26V367",
+          "url": "https://static.nhtsa.gov/odi/rcl/2026/RCAK-26V367-1436.pdf"
+        },
+        {
+          "ad": "Motorrad Online (Avrupa durumu)",
+          "url": "https://www.motorradonline.de/enduro/rueckruf-yamaha-tenere-700-xtz690-nhtsa-warnt-nicht-fahren/"
+        },
+        {
+          "ad": "Avustralya geri çağırma REC-006664",
+          "url": "https://www.vehiclerecalls.gov.au/recalls/rec-006664"
+        }
+      ]
+    },
+    {
+      "id": "harley-softail-arka-fren-2026",
+      "t": "2026-04-21",
+      "marka": "Harley-Davidson",
+      "tur": "geri",
+      "baslik": "Softail: arka fren hattı delinip hidrolik kaçırabilir",
+      "modeller": "FLHC, FXBB, FXLRS ve FXLRST Softail (dar şasi), 2025–2026",
+      "ozet": "Arka fren hattı gövde kontrol modülüne (BCM) sürtünüp delinebilir; hidrolik kaçağı arka freni zayıflatabilir ya da devre dışı bırakabilir. Motorun altında fren hidroliği izi bir belirti olabilir. ABD'de yaklaşık 17.000 motosiklet kapsamda.",
+      "cozum": "Yetkili Harley-Davidson bayisi yeni BCM yuvasını ve bağlantı parçalarını ücretsiz takar, fren hattını kontrol eder.",
+      "pazar": "ABD (NHTSA 26V234); diğer pazarlar için bayiye sor",
+      "eslesme": [
+        {
+          "marka": "Harley-Davidson",
+          "model": [
+            "heritage",
+            "street bob",
+            "low rider",
+            "flhc",
+            "fxbb",
+            "fxlrs"
+          ],
+          "yil": [
+            2025,
+            2026
+          ]
+        }
+      ],
+      "kaynak": [
+        {
+          "ad": "NHTSA 26V234 sahip mektubu",
+          "url": "https://static.nhtsa.gov/odi/rcl/2026/RCONL-26V234-9783.pdf"
+        },
+        {
+          "ad": "FOX 9",
+          "url": "https://www.fox9.com/news/harley-davidson-recall-motorcycles-rear-brakes"
+        }
+      ]
+    },
+    {
+      "id": "bmw-k1600-geri-vites-2026",
+      "t": "2026-04-02",
+      "marka": "BMW",
+      "tur": "geri",
+      "baslik": "K 1600: geri vites kontrol ünitesine nem girip ısınabilir",
+      "modeller": "K 1600 GT, GTL, B ve Grand America — geri vites yardımcısı olanlar (2020'ye kadar opsiyon, 2021'den itibaren standart); 2016 sonu–Ocak 2025 üretimi",
+      "ozet": "Geri vites kontrol ünitesinin contası zamanla aşınabiliyor; içeri giren nem kontakları paslandırıp önce geri vitesi devre dışı bırakabilir. İlerleyen durumda ünite ısınıp duman çıkarabilir, çok nadir hâllerde yangına yol açabilir. Sıcak ve nemli iklimlerde risk daha yüksek; geri vitesin çalışmaması ilk işarettir.",
+      "cozum": "Yetkili BMW Motorrad servisi kontrol ünitesini geliştirilmiş parçayla ücretsiz değiştirir.",
+      "pazar": "Dünya geneli (ABD'de NHTSA 26V214; Avrupa'da Ekim 2026'dan itibaren, Almanya KBA 17188R)",
+      "eslesme": [
+        {
+          "marka": "BMW",
+          "model": [
+            "k 1600",
+            "k1600",
+            "k1600gt",
+            "k1600gtl",
+            "k1600b",
+            "k1600 grand america",
+            "grand america"
+          ],
+          "yil": [
+            2016,
+            2025
+          ]
+        }
+      ],
+      "kaynak": [
+        {
+          "ad": "NHTSA 26V214",
+          "url": "https://static.nhtsa.gov/odi/rcl/2026/RCLRPT-26V214-4788.pdf"
+        },
+        {
+          "ad": "Avustralya geri çağırma REC-006603",
+          "url": "https://www.vehiclerecalls.gov.au/recalls/rec-006603"
+        },
+        {
+          "ad": "Motorrad & Reisen (KBA kaydı)",
+          "url": "https://www.motorradundreisen.de/motorrad-rueckruf/bmw/brandgefahr-23699.html"
+        }
+      ]
+    },
+    {
+      "id": "triumph-trident800-far-2026",
+      "t": "2026-03-27",
+      "marka": "Triumph",
+      "tur": "geri",
+      "baslik": "Trident 800: kısa far yeterince aydınlatmayabilir",
+      "modeller": "Trident 800, 2026",
+      "ozet": "Teslim öncesi kontrolde servis cihazı kısa far için yanlış bir ayar yüklemiş olabilir.",
+      "cozum": "Yetkili Triumph servisi yazılımı günceller.",
+      "pazar": "ABD ve Kanada",
+      "eslesme": [
+        {
+          "marka": "Triumph",
+          "model": [
+            "trident 800"
+          ],
+          "yil": [
+            2026,
+            2026
+          ]
+        }
+      ],
+      "kaynak": [
+        {
+          "ad": "NHTSA 26V195",
+          "url": "https://static.nhtsa.gov/odi/rcl/2026/RCAK-26V195-8027.pdf"
+        }
+      ]
+    },
+    {
+      "id": "honda-cb1000-hornet-yakit-2026",
+      "t": "2026-03-26",
+      "marka": "Honda",
+      "tur": "geri",
+      "baslik": "CB1000 Hornet ve SP: yakıt hortumu yerinden çıkabilir",
+      "modeller": "CB1000 Hornet ve CB1000 Hornet SP, 2025 model yılı (ABD'de yalnızca SP)",
+      "ozet": "Yanlış yerleştirilmiş bir kablo yakıt hortumunun hızlı bağlantısına baskı yapıyor; titreşimle hortum depodan ayrılıp yakıt sızdırabilir. Dünya genelinde 12 binden fazla motosiklet kapsamda.",
+      "cozum": "Yetkili Honda servisi kablo yolunu düzeltir ve yakıt hortumu bağlantısını ücretsiz onarır.",
+      "pazar": "Dünya geneli (ABD'de NHTSA 26V194)",
+      "eslesme": [
+        {
+          "marka": "Honda",
+          "model": [
+            "cb1000",
+            "cb 1000"
+          ],
+          "yil": [
+            2025,
+            2025
+          ]
+        }
+      ],
+      "kaynak": [
+        {
+          "ad": "NHTSA 26V194",
+          "url": "https://static.nhtsa.gov/odi/rcl/2026/RCAK-26V194-0212.pdf"
+        },
+        {
+          "ad": "Motorcycles.News",
+          "url": "https://www.motorcycles.news/en/honda-cb-1000-hornet-recall-fuel-line-2025/"
+        }
+      ]
+    },
+    {
       "id": "bmw-sol-kumanda-2026",
       "t": "2026-03-03",
       "marka": "BMW",
@@ -508,6 +662,36 @@
       ]
     },
     {
+      "id": "harley-sportster-s-kafa-2026",
+      "t": "2026-02-12",
+      "marka": "Harley-Davidson",
+      "tur": "geri",
+      "baslik": "Sportster S: üst çatal tablası (üst köprü) çatlayabilir",
+      "modeller": "Sportster S (RH1250S), 2021–2026",
+      "ozet": "Üst çatal tablasında döküm kusuru çatlamaya yol açabilir; sürüş sırasında kırılırsa kontrol kaybı riski var.",
+      "cozum": "Bayi üst çatal tablasını kontrol eder, gerekirse ücretsiz değiştirir. Önceki kampanyada (0190) onarılmış motorlar da yeniden kontrol edilir.",
+      "pazar": "ABD (NHTSA 26V075); bayi bülteni dünya genelindeki bayilere gönderildi",
+      "eslesme": [
+        {
+          "marka": "Harley-Davidson",
+          "model": [
+            "sportster s",
+            "rh1250s"
+          ],
+          "yil": [
+            2021,
+            2026
+          ]
+        }
+      ],
+      "kaynak": [
+        {
+          "ad": "NHTSA 26V075",
+          "url": "https://static.nhtsa.gov/odi/rcl/2026/RCAK-26V075-9272.pdf"
+        }
+      ]
+    },
+    {
       "id": "triumph-bonneville-alternator-2026",
       "t": "2026-02-11",
       "marka": "Triumph",
@@ -539,36 +723,6 @@
         {
           "ad": "Triumph servis bülteni 641 (NHTSA)",
           "url": "https://static.nhtsa.gov/odi/rcl/2026/RCSB-26V078-7471.pdf"
-        }
-      ]
-    },
-    {
-      "id": "harley-sportster-s-kafa-2026",
-      "t": "2026-02-12",
-      "marka": "Harley-Davidson",
-      "tur": "geri",
-      "baslik": "Sportster S: üst çatal tablası (üst köprü) çatlayabilir",
-      "modeller": "Sportster S (RH1250S), 2021–2026",
-      "ozet": "Üst çatal tablasında döküm kusuru çatlamaya yol açabilir; sürüş sırasında kırılırsa kontrol kaybı riski var.",
-      "cozum": "Bayi üst çatal tablasını kontrol eder, gerekirse ücretsiz değiştirir. Önceki kampanyada (0190) onarılmış motorlar da yeniden kontrol edilir.",
-      "pazar": "ABD (NHTSA 26V075); bayi bülteni dünya genelindeki bayilere gönderildi",
-      "eslesme": [
-        {
-          "marka": "Harley-Davidson",
-          "model": [
-            "sportster s",
-            "rh1250s"
-          ],
-          "yil": [
-            2021,
-            2026
-          ]
-        }
-      ],
-      "kaynak": [
-        {
-          "ad": "NHTSA 26V075",
-          "url": "https://static.nhtsa.gov/odi/rcl/2026/RCAK-26V075-9272.pdf"
         }
       ]
     },
