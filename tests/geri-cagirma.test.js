@@ -1,0 +1,159 @@
+'use strict';
+// Geri çağırma: motor eşleştirmesi (sitedeki ve sunucudaki hbEsles aynı), zil ve telefon bildirimi kuralları.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+process.env.PUSH_START_MS = '999999';
+const { createPush, hbEsles, hbBikeList, CATS } = require('../api/push');
+
+const SITE = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+const PUSHJS = fs.readFileSync(path.join(__dirname, '../api/push.js'), 'utf8');
+const H = JSON.parse(fs.readFileSync(path.join(__dirname, '../public/data/haber.json'), 'utf8')).items;
+const grab = (src, n) => { const i = src.indexOf('function ' + n + '('); if (i < 0) return null; let d = 0; const j = src.indexOf('{', i); for (let k = j; k < src.length; k++) { if (src[k] === '{') d++; else if (src[k] === '}') { d--; if (!d) return src.slice(i, k + 1); } } };
+const ids = (u, L = H) => hbEsles(L, u).map(m => m.it.id);
+const NC = 'honda-nc750x-stator-2026';
+
+test('sitedeki ve sunucudaki eşleştirme işlevleri birebir aynı', () => {
+  for (const n of ['hbEsles', 'hbBikeList']) { const a = grab(SITE, n), b = grab(PUSHJS, n); assert.ok(a && a.length > 100, n + ' index.html'); assert.strictEqual(b, a, n + ' iki yerde farklı'); }
+  // sayfa hbMatch ile aynı işlevi kullanır
+  assert.match(grab(SITE, 'hbMatch'), /hbEsles\(HB\.items,u\)/);
+});
+
+test('marka alanı boş: marka model yazısından tanınır', () => {
+  assert.deepStrictEqual(ids({ marka: '', model: 'Honda NC750X', yil: '2025' }), [NC]);
+  assert.deepStrictEqual(ids({ marka: '', model: 'honda nc 750x', yil: '2024' }), [NC]);
+  assert.deepStrictEqual(ids({ marka: '', model: 'NC750X DCT', yil: '2026' }), [NC], 'marka adı yok; model yalnız Honda haberlerinde geçiyor');
+  assert.deepStrictEqual(ids({ marka: 'Honda', model: 'Honda NC750X', yil: '2025' }), [NC], 'modelde marka geçse de eşleşir');
+  assert.deepStrictEqual(ids({ marka: 'HONDA', model: 'NC 750 X', yil: '2025' }), [NC]);
+  const m = hbEsles(H, { marka: '', model: 'Honda NC750X', yil: '2025' })[0]; assert.strictEqual(m.kesin, true);
+});
+
+test('marka tanınmazsa ya da model birden çok markada geçiyorsa eşleşme yok', () => {
+  // yalnız model, iki markada aynı anahtar
+  const L = [{ id: 'a', tur: 'geri', t: '2026-12-01', eslesme: [{ marka: 'Honda', model: ['x1'], yil: [2020, 2026] }] }, { id: 'b', tur: 'geri', t: '2026-12-01', eslesme: [{ marka: 'Yamaha', model: ['x1'], yil: [2020, 2026] }] }];
+  assert.deepStrictEqual(ids({ marka: '', model: 'X1 2024' }, L), [], 'iki anlamlı');
+  assert.deepStrictEqual(ids({ marka: '', model: 'Yamaha X1 2024' }, L), ['b']);
+  assert.deepStrictEqual(ids({ marka: '', model: 'motorum var' }), []);
+  assert.deepStrictEqual(ids({ marka: 'Bajaj', model: 'NC750X', yil: '2025' }), [], 'başka marka yazılmışsa Honda haberi çıkmaz');
+});
+
+test('yıl kuralı: aralık dışı eşleşmez, yıl yoksa kesin değil', () => {
+  assert.deepStrictEqual(ids({ marka: 'Honda', model: 'NC750X', yil: '2022' }), []);
+  const m = hbEsles(H, { marka: 'Honda', model: 'NC750X', yil: '' }); assert.deepStrictEqual(m.map(x => [x.it.id, x.kesin]), [[NC, false]]);
+  // yıl yazının içinde
+  assert.deepStrictEqual(hbEsles(H, { marka: '', model: 'Honda NC750X 2025' }).map(x => [x.it.id, x.kesin]), [[NC, true]]);
+  assert.deepStrictEqual(ids({ marka: '', model: 'Honda NC750X 2021' }), []);
+});
+
+test('tur kaydındaki serbest metin (reg.bike) Hesabım boşken kullanılır', () => {
+  const L = hbBikeList(null, 'honda nc 750 x dct'); assert.deepStrictEqual(L, [{ marka: '', model: 'honda nc 750 x dct', yil: '', reg: 1 }]);
+  assert.deepStrictEqual(hbEsles(H, L[0]).map(x => [x.it.id, x.kesin]), [[NC, false]]);
+  assert.deepStrictEqual(hbBikeList({ marka: 'Yamaha', model: 'MT-07', yil: '2020' }, 'honda nc750x').map(b => b.model), ['MT-07'], 'Hesabım doluysa reg kullanılmaz');
+  assert.deepStrictEqual(hbBikeList({ marka: 'BMW', model: 'R 1250 GS', diger: [{ marka: 'Honda', model: 'NC750X', yil: '2025' }] }, '').length, 2, 'diğer motorlar');
+  assert.deepStrictEqual(hbBikeList(null, '  '), []);
+});
+
+test('yanlış pozitif yok: kısa anahtarlar yalnız tam sözcük', () => {
+  assert.deepStrictEqual(ids({ marka: 'Honda', model: 'CB750 Hornet', yil: '2024' }), []);
+  assert.deepStrictEqual(ids({ marka: '', model: 'Honda CB750 Hornet 2024' }), []);
+  assert.deepStrictEqual(ids({ marka: 'Yamaha', model: 'Tenere 700 World Raid', yil: '2023' }), [], 'Ténéré haberi 2025–2026');
+  assert.deepStrictEqual(ids({ marka: 'Yamaha', model: 'Ténéré 700 World Raid', yil: '2025' }), ['yamaha-tenere700-sinyal-2026']);
+  assert.deepStrictEqual(ids({ marka: 'Yamaha', model: 'XT7', yil: '2025' }), [], '"t7" sözcük içinde eşleşmez');
+  assert.deepStrictEqual(ids({ marka: 'Yamaha', model: 'T7', yil: '2025' }), ['yamaha-tenere700-sinyal-2026']);
+  assert.deepStrictEqual(ids({ marka: 'Honda', model: 'NC 7500', yil: '2025' }), [], '"nc 750" sayının parçası değil');
+  assert.deepStrictEqual(ids({ marka: 'Harley', model: 'Sportster S', yil: '2022' }), ['harley-sportster-s-kafa-2026'], 'Harley = Harley-Davidson');
+  assert.deepStrictEqual(ids({ marka: '', model: 'CF Moto 1000MT-X', yil: '2025' }), ['cfmoto-1000mtx-yakit-hortumu-2026']);
+});
+
+test('sayfa: zil, Haberler ve Hesabım aynı eşleştirmeyi kullanır; haber bildirimi #git/haber açar', () => {
+  assert.match(SITE, /function hbMyBikes\(\)\{return \(typeof CL!=='undefined'&&CL\.uid\)\?hbBikeList\(/);
+  assert.match(grab(SITE, 'nbItems'), /hbNb\(today\)/);
+  assert.match(grab(SITE, 'hbNb'), /it\.tur!=='geri'/);
+  assert.match(grab(SITE, 'hbNb'), /'#git\/haber\/'/);
+  assert.match(grab(SITE, 'nbDeep'), /k==='haber'/);
+  assert.match(grab(SITE, 'hbAcct'), /hbBikeList\(/);
+  assert.ok(/\['geri','⚠️ Geri çağırma'/.test(SITE), 'bildirim tercihlerinde seçenek');
+  assert.ok(CATS.includes('geri'));
+});
+
+// ---------- telefon bildirimi ----------
+const crypto = require('node:crypto');
+function receiver() { const e = crypto.createECDH('prime256v1'); e.generateKeys(); const auth = crypto.randomBytes(16); return { e, auth, keys: { p256dh: e.getPublicKey().toString('base64url'), auth: auth.toString('base64url') } }; }
+function decrypt(rc, body) {
+  const salt = body.subarray(0, 16), idlen = body[20], asPub = body.subarray(21, 21 + idlen), ct = body.subarray(21 + idlen);
+  const shared = rc.e.computeSecret(asPub);
+  const ikm = Buffer.from(crypto.hkdfSync('sha256', shared, rc.auth, Buffer.concat([Buffer.from('WebPush: info\0'), rc.e.getPublicKey(), asPub]), 32));
+  const cek = Buffer.from(crypto.hkdfSync('sha256', ikm, salt, Buffer.from('Content-Encoding: aes128gcm\0'), 16));
+  const nonce = Buffer.from(crypto.hkdfSync('sha256', ikm, salt, Buffer.from('Content-Encoding: nonce\0'), 12));
+  const d = crypto.createDecipheriv('aes-128-gcm', cek, nonce); d.setAuthTag(ct.subarray(ct.length - 16));
+  const pt = Buffer.concat([d.update(ct.subarray(0, ct.length - 16)), d.final()]);
+  return JSON.parse(pt.subarray(0, -1).toString('utf8'));
+}
+const sent = []; const realFetch = global.fetch;
+test.before(() => { global.fetch = async (u, o) => { sent.push({ u: String(u), o }); return new Response('', { status: 201 }); }; });
+test.after(() => { global.fetch = realFetch; delete process.env.PUSH_QUIET; });
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+function mk({ users, uye = {}, reg = {}, pr = {}, items }) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'advhb-'));
+  fs.mkdirSync(path.join(dir, 'data'));
+  fs.writeFileSync(path.join(dir, 'index.html'), '<html></html>');
+  fs.writeFileSync(path.join(dir, 'data', 'haber.json'), JSON.stringify({ items }));
+  const S = { users: {}, data: { uye: {}, reg: {} }, push: {} }, R = {};
+  for (const u of users) {
+    S.users[u] = { name: u }; R[u] = receiver();
+    S.push[u] = { subs: [{ endpoint: 'https://fcm.googleapis.com/fcm/send/' + u, keys: R[u].keys }], pr: { uye: 1, tur: 1, foto: 1, kgm: 1, hava: 1, bul: 1, ...(pr[u] || {}) } };
+  }
+  for (const [u, d] of Object.entries(uye)) S.data.uye[u] = { data: d };
+  for (const [u, d] of Object.entries(reg)) S.data.reg[u] = { data: d };
+  const P = createPush({ S, save() {}, publicUrl: 'https://adventureizmir.com', levelOf: x => x.id === 'onaysiz' ? 1 : 2, indexFile: path.join(dir, 'index.html'), liveFile: path.join(dir, 'live.json'), log: { warn() {} } });
+  const got = u => sent.filter(x => x.u.endsWith('/' + u)).map(x => decrypt(R[u], Buffer.from(x.o.body)));
+  return { S, P, got };
+}
+const day = (off = 0) => new Date(Date.now() - off * 864e5).toLocaleDateString('sv', { timeZone: 'Europe/Istanbul' });
+const it = (id, t, extra = {}) => ({ id, t, tur: 'geri', marka: 'Honda', baslik: 'Başlık ' + id, eslesme: [{ marka: 'Honda', model: ['nc750x', 'nc 750'], yil: [2024, 2026] }], ...extra });
+// İstanbul saatiyle bugün öğlen / gece
+const at = hm => Date.parse(day(0) + 'T' + hm + ':00+03:00');
+
+test('push: 14 gün kuralı, bir kez, yalnız onaylı ve motoru eşleşen üye, tercih kapalıysa gitmez', async () => {
+  process.env.PUSH_QUIET = 'on'; sent.length = 0;
+  const items = [it('yeni', day(6), { surme: true, baslik: 'NC750X: stator soketi' }), it('eski', day(20)), it('bilgi', day(1), { tur: 'bilgi' })];
+  const { S, P, got } = mk({ users: ['can', 'ali', 'kapali', 'onaysiz', 'bos'], items,
+    uye: { ali: { marka: 'Yamaha', model: 'MT-07', yil: '2021' }, kapali: { marka: 'Honda', model: 'NC750X', yil: '2025' }, onaysiz: { marka: 'Honda', model: 'NC750X', yil: '2025' } },
+    reg: { can: { bike: 'honda nc 750 x dct' } }, pr: { kapali: { geri: 0 } } });
+  assert.strictEqual(P.checkHaber(at('12:00')), 1, 'yalnız Can, yalnız son 14 gündeki geri çağırma');
+  assert.deepStrictEqual(Object.keys(S.hbs), ['yeni|can']);
+  await wait(50);
+  const m = got('can'); assert.strictEqual(m.length, 1);
+  assert.deepStrictEqual(m[0], { title: '⚠ Geri çağırma: honda nc 750 x dct', body: 'NC750X: stator soketi · ⛔ Onarımdan önce sürmeyin uyarısı (ABD/Kanada)', url: '/#git/haber/yeni', tag: 'hb-yeni' });
+  for (const u of ['ali', 'kapali', 'onaysiz', 'bos']) assert.strictEqual(got(u).length, 0, u + ' almaz');
+  assert.strictEqual(P.checkHaber(at('12:05')), 0, 'ikinci kez gönderilmez');
+  // tercih açılınca kapalı olan üye alır (kaydı olmayan tür açık sayılır)
+  delete S.push.kapali.pr.geri; assert.strictEqual(P.checkHaber(at('12:10')), 1); assert.ok(S.hbs['yeni|kapali']);
+  // aboneliği olmayan üye işaretlenmez (sonra abone olursa alır)
+  S.data.uye.bos = { data: { marka: '', model: 'Honda NC750X 2025' } }; const subs = S.push.bos.subs; S.push.bos.subs = [];
+  assert.strictEqual(P.checkHaber(at('12:15')), 0); assert.ok(!S.hbs['yeni|bos']);
+  S.push.bos.subs = subs; await wait(10); sent.length = 0;
+  assert.strictEqual(P.checkHaber(at('12:20')), 1); await wait(50);
+  assert.strictEqual(got('bos')[0].title, '⚠ Geri çağırma: Honda NC750X 2025');
+});
+
+test('push: gece 22:30–07:00 bekletilir; üye başına günde en çok 3', () => {
+  process.env.PUSH_QUIET = 'on';
+  const items = ['a', 'b', 'c', 'd', 'e'].map(x => it(x, day(1)));
+  const { S, P } = mk({ users: ['can'], items, uye: { can: { marka: '', model: 'NC750X', yil: '2025' } } });
+  assert.strictEqual(P.checkHaber(at('23:00')), 0, 'gece');
+  assert.strictEqual(P.checkHaber(at('06:59')), 0, 'sabah 07:00 öncesi');
+  assert.deepStrictEqual(S.hbs, {}, 'gece bir şey işaretlenmez');
+  assert.strictEqual(P.checkHaber(at('07:05')), 3, 'sabah gider, günde en çok 3');
+  assert.strictEqual(P.checkHaber(at('09:00')), 0, 'sınır doldu');
+  for (const k of Object.keys(S.pushLim)) S.pushLim[k].d = '2000-01-01';   // ertesi gün
+  assert.strictEqual(P.checkHaber(at('09:30')), 2); assert.strictEqual(Object.keys(S.hbs).length, 5);
+});
+
+test('push: gönderilen kayıtlar 30 gün sonra silinir', () => {
+  process.env.PUSH_QUIET = 'off';
+  const { S, P } = mk({ users: ['can'], items: [] });
+  S.hbs = { 'x|can': Date.now() - 31 * 864e5, 'y|can': Date.now() - 864e5 };
+  P.checkHaber(); assert.deepStrictEqual(Object.keys(S.hbs), ['y|can']);
+});

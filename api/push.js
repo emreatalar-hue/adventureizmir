@@ -1,13 +1,13 @@
 // Telefona anlık bildirim (Web Push). Bağımlılık yok: şifreleme (RFC 8291, aes128gcm) ve VAPID (RFC 8292)
 // Node'un yerleşik crypto modülüyle yapılır. Yalnız onaylı üyelere gönderilir; her üye hangi türleri
-// alacağını seçer (uye, tur, foto, kgm, hava, bul). Gece 22:30–07:00 arası bildirimler sabaha bekletilir.
+// alacağını seçer (uye, tur, foto, kgm, hava, bul, geri). Gece 22:30–07:00 arası bildirimler sabaha bekletilir.
 'use strict';
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { createTr } = require('./trsinir');
 
-const CATS = ['uye', 'tur', 'foto', 'kgm', 'hava', 'bul'];
+const CATS = ['uye', 'tur', 'foto', 'kgm', 'hava', 'bul', 'geri'];
 const b64u = b => Buffer.from(b).toString('base64url');
 const unb64u = s => Buffer.from(String(s || ''), 'base64url');
 // yalnız bilinen tarayıcı bildirim servislerine gönderilir (sunucu başka adreslere istek atmasın)
@@ -26,6 +26,20 @@ function nbWxDays(w,d0s,today,tourD){const out=[];if(!Array.isArray(w)||!Array.i
   const c=N(w[0][i]),tn=N(w[1]&&w[1][i]),pp=N(w[3]&&w[3][i])||0,mm=N(w[4]&&w[4][i])||0,sn=N(w[5]&&w[5][i])||0;if(c===null)continue;
   const kar=sn>0||(c>=71&&c<=77)||c===85||c===86,buz=tn!==null&&tn<=1,gg=c>=95,yag=!kar&&(mm>=3||(((c>=51&&c<=67)||(c>=80&&c<=82)||gg)&&pp>=50));
   if(kar||buz||yag)out.push({ds,rel:i-ti,tour:isT,kar,buz,yag,gg,tn,mm,pp,sn})}return out}
+// ---------- geri çağırma eşleştirmesi (index.html'deki hbEsles / hbBikeList ile birebir aynı; test ikisini karşılaştırır) ----------
+function hbEsles(H,u){if(!Array.isArray(H)||!u||typeof u!=='object')return [];const N=s=>String(s||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]+/g,' ').trim();
+ const has=(t,k)=>{const kk=N(k);if(!kk||!t)return false;if((' '+t+' ').includes(' '+kk+' '))return true;const ks=kk.replace(/ /g,''),tk=t.split(' ');for(let i=0;i<tk.length;i++){let j=i,c='';while(j<tk.length&&c.length<ks.length)c+=tk[j++];if(c===ks)return true}return false};
+ const MK=[['harley davidson','harley','h d'],['cfmoto','cf moto'],['bmw','bmw motorrad'],['mv agusta'],['moto guzzi','guzzi'],['royal enfield','enfield'],['gasgas','gas gas'],['qj motor','qjmotor'],['can am','canam']];
+ const ES=it=>it&&Array.isArray(it.eslesme)?it.eslesme.filter(e=>e&&typeof e==='object'):[],cn=s=>{const t=N(s);for(const a of MK)if(a.some(k=>has(t,k)))return a[0];return t};
+ const tx=N(u.model),mf=N(u.marka),B=new Set();if(mf)B.add(cn(mf));
+ for(const a of [...MK,...H.flatMap(it=>ES(it).map(e=>[N(e.marka)]))])if(a[0]&&a.some(k=>has(tx,k)))B.add(cn(a[0]));
+ const hit=e=>(Array.isArray(e.model)?e.model:[]).some(k=>has(tx,k));
+ if(!B.size){const C=new Set();H.forEach(it=>ES(it).forEach(e=>{if(hit(e))C.add(cn(e.marka))}));if(C.size===1)C.forEach(x=>B.add(x))}
+ if(!B.size)return [];
+ let y=parseInt(u.yil,10);if(!(y>=1950&&y<=2100)){const m=/(?:^| )(199\d|20[0-4]\d)(?= |$)/.exec(tx);y=m?+m[1]:0}
+ return H.map(it=>{for(const e of ES(it)){if(!B.has(cn(e.marka))||!hit(e))continue;const Y=Array.isArray(e.yil)?e.yil:null;if(y&&Y&&(y<Y[0]||y>Y[1]))continue;return {it,kesin:!!(y&&Y)}}return null}).filter(Boolean)}
+function hbBikeList(u,rb){const a=[],S=(v,n)=>String(v||'').slice(0,n);if(u&&typeof u==='object'){if(u.marka||u.model)a.push({marka:S(u.marka,30),model:S(u.model,40),yil:S(u.yil,4)});(Array.isArray(u.diger)?u.diger:[]).slice(0,4).forEach(b=>{if(b&&(b.marka||b.model))a.push({marka:S(b.marka,30),model:S(b.model,40),yil:S(b.yil,4)})})}
+ if(!a.length&&typeof rb==='string'&&rb.trim())a.push({marka:'',model:rb.trim().slice(0,80),yil:'',reg:1});return a}
 const wxText = x => { const p = []; if (x.kar) p.push('kar' + (x.sn > 0 ? ' (' + x.sn + ' cm)' : '')); if (x.buz) p.push((x.tn <= 0 ? 'don ve buzlanma' : 'buzlanma riski') + ' (en düşük ' + x.tn + ' °C)'); if (x.yag) p.push((x.gg ? 'gök gürültülü sağanak' : 'yağmur') + ' (' + [x.mm ? x.mm + ' mm' : '', x.pp ? '%' + x.pp : ''].filter(Boolean).join(', ') + ')'); return p.join(' · '); };
 
 const istDay = (t = Date.now()) => new Date(t).toLocaleDateString('sv', { timeZone: 'Europe/Istanbul' });
@@ -91,7 +105,7 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
   function enq(j) { if (queue.length < 5000) queue.push(j); }
   function pump() { while (sending < 4 && queue.length) { const j = queue.shift(); sending++; sendOne(...j).finally(() => { sending--; pump(); }); } }
   const member = uid => !!(S.users[uid] && levelOf({ id: uid, ...S.users[uid] }) >= 2);
-  const quiet = () => { if (process.env.PUSH_QUIET === 'off') return false; const hm = istHM(); return hm >= '22:30' || hm < '07:00'; };
+  const quiet = t => { if (process.env.PUSH_QUIET === 'off') return false; const hm = istHM(t); return hm >= '22:30' || hm < '07:00'; };
   // msg: { cat, title, body, url, tag }; except: olayı yapan üye
   function broadcast(msg, except) {
     if (!CATS.includes(msg.cat)) return 0;
@@ -116,7 +130,7 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
   }
   // olayı yapan üye başına günlük üst sınır (istenmeyen bildirim seline karşı)
   if (!S.pushLim) S.pushLim = {};
-  const QUOTA = { tur: 3, grup: 3, katil: 3, foto: 5 };
+  const QUOTA = { tur: 3, grup: 3, katil: 3, foto: 5, geri: 3 };   // geri: alıcı üye başına
   function quota(uid, cat) { const k = cat + '|' + uid, d = istDay(); let c = S.pushLim[k]; if (!c || c.d !== d) c = S.pushLim[k] = { d, n: 0 }; if (c.n >= (QUOTA[cat] || 1e9)) return false; c.n++; save(); return true; }
   const seen = k => Object.hasOwn(S.pushSeen, k);
   const mark = k => { S.pushSeen[k] = Date.now(); save(); };
@@ -211,6 +225,50 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
     once('bl|' + today + '|' + left + '|' + yer, { cat: 'bul', title: (ch ? '⚠️ Mekan değişti · ' : '') + t0, body, url, tag: 'bul-' + today });
   }
 
+  // Geri çağırma (Emre'nin kararı, 2026-12-21; tür: geri): public/data/haber.json'daki geri çağırma haberleri, motoru eşleşen
+  // onaylı üyeye (Hesabım'daki motorlar, yoksa tur kaydındaki serbest metin; eşleştirme sitedekiyle aynı: hbEsles) haber × üye başına
+  // bir kez gider. Yalnız tarihi son 14 gün içindeki haberler gönderilir (ilk çalışmada eski haberler gönderilmez). Gece beklenir
+  // (sabah 07:00'den sonraki ilk denetimde gider), üye başına günde en çok 3. Gönderilenler S.hbs'de ('haber|uid' → zaman; 30 gün, en çok 5000).
+  if (!S.hbs || typeof S.hbs !== 'object' || Array.isArray(S.hbs)) S.hbs = {};
+  const haberFile = path.join(path.dirname(indexFile), 'data', 'haber.json');
+  let HBJ = { m: -1, items: [] };
+  function readHaber() {
+    let st; try { st = fs.statSync(haberFile); } catch (e) { HBJ = { m: -1, items: [] }; return HBJ.items; }
+    if (st.mtimeMs !== HBJ.m) { try { const j = JSON.parse(fs.readFileSync(haberFile, 'utf8')); HBJ = { m: st.mtimeMs, items: j && Array.isArray(j.items) ? j.items : [] }; } catch (e) { HBJ = { m: st.mtimeMs, items: [] }; log.warn('[push] haber.json okunamadı'); } }
+    return HBJ.items;
+  }
+  const HB_GUN = 14, HB_KEEP = 30 * 864e5, HB_MAX = 5000;
+  const hbNorm = s => String(s || '').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i').replace(/[^a-z0-9]+/g, ' ').trim();
+  const docOf = (c, uid) => { const col = S.data[c]; const d = col && Object.hasOwn(col, uid) && col[uid]; return d && d.data && typeof d.data === 'object' ? d.data : null; };
+  function checkHaber(now = Date.now()) {
+    let ch = false;
+    for (const [k, t] of Object.entries(S.hbs)) if (!(now - t < HB_KEEP)) { delete S.hbs[k]; ch = true; }
+    const ks = Object.keys(S.hbs); if (ks.length > HB_MAX) { ks.sort((a, b) => S.hbs[a] - S.hbs[b]).slice(0, ks.length - HB_MAX).forEach(k => delete S.hbs[k]); ch = true; }
+    if (ch) save();
+    if (quiet(now)) return 0;
+    const U = ds => Date.UTC(+ds.slice(0, 4), +ds.slice(5, 7) - 1, +ds.slice(8, 10)), today = U(istDay(now));
+    const fresh = readHaber().filter(it => { if (!it || it.tur !== 'geri' || typeof it.id !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(String(it.t))) return false; const d = Math.round((today - U(it.t)) / 864e5); return d >= 0 && d <= HB_GUN; });
+    if (!fresh.length) return 0;
+    let n = 0;
+    for (const [uid, x] of Object.entries(S.push)) {
+      if (!x || !Array.isArray(x.subs) || !x.subs.length || !member(uid) || (x.pr && x.pr.geri === 0)) continue;
+      const rd = docOf('reg', uid), bikes = hbBikeList(docOf('uye', uid), rd && rd.bike);
+      const done = new Set(); let full = false;
+      for (const b of bikes) {
+        for (const m of hbEsles(fresh, b)) {
+          const it = m.it, k = it.id + '|' + uid; if (done.has(it.id) || Object.hasOwn(S.hbs, k)) continue;
+          if (!quota(uid, 'geri')) { full = true; break; }
+          done.add(it.id); S.hbs[k] = now; save();
+          const lb = [b.marka, b.model].filter(Boolean).join(' ').trim(), nm = (hbNorm(lb).includes(hbNorm(it.marka)) ? lb : String(it.marka || '') + ' ' + lb).trim().slice(0, 60);
+          broadcast({ cat: 'geri', title: '⚠ Geri çağırma: ' + nm, body: String(it.baslik || '').slice(0, 140) + (it.surme ? ' · ⛔ Onarımdan önce sürmeyin uyarısı (ABD/Kanada)' : ''), url: '/#git/haber/' + encodeURIComponent(it.id), tag: 'hb-' + it.id, to: uid, now: 1 });
+          n++;
+        }
+        if (full) break;
+      }
+    }
+    return n;
+  }
+
   // fotoğraflar: aynı üyenin aynı yere eklediği fotoğraflar 10 dakika toplanıp tek bildirimde gider
   const FP = new Map();
   function photos(uid, r, n, kind, last) {
@@ -291,11 +349,11 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
   }
 
   // açılış ve dönemsel denetimler
-  setTimeout(() => { try { checkSite(); checkLive(); checkBul(); } catch (e) { log.warn('[push]', e.message); } }, +process.env.PUSH_START_MS || 20000).unref();
-  setInterval(() => { try { checkLive(); flushQuiet(); checkBul(); const t = Date.now(); let ch = false; for (const [k, v] of Object.entries(S.pushSeen)) if (t - v > 40 * 864e5 && !/^(rt|pz)\|/.test(k)) { delete S.pushSeen[k]; ch = true; } if (ch) save(); } catch (e) { log.warn('[push]', e.message); } }, 5 * 60000).unref();
+  setTimeout(() => { try { checkSite(); checkLive(); checkBul(); checkHaber(); } catch (e) { log.warn('[push]', e.message); } }, +process.env.PUSH_START_MS || 20000).unref();
+  setInterval(() => { try { checkLive(); flushQuiet(); checkBul(); checkHaber(); const t = Date.now(); let ch = false; for (const [k, v] of Object.entries(S.pushSeen)) if (t - v > 40 * 864e5 && !/^(rt|pz)\|/.test(k)) { delete S.pushSeen[k]; ch = true; } if (ch) save(); } catch (e) { log.warn('[push]', e.message); } }, 5 * 60000).unref();
 
   function dropAll(uid) { if (S.push[uid]) { S.push[uid].subs = []; save(); } }
-  return { api, afterWrite, dropAll, groupCreated, groupJoined, groupAdded, broadcast, checkSite, checkLive, checkBul, flushQuiet, publicKey: V.pub, _site: () => SITE, _yer: r => (readSite(), yer(r)) };
+  return { api, afterWrite, dropAll, groupCreated, groupJoined, groupAdded, broadcast, checkSite, checkLive, checkBul, checkHaber, flushQuiet, publicKey: V.pub, _site: () => SITE, _yer: r => (readSite(), yer(r)) };
 }
 
-module.exports = { createPush, encrypt, CATS, nbIn, nbIzKgm, nbWxDays, BUL_ATLA, bulGun };
+module.exports = { createPush, encrypt, CATS, nbIn, nbIzKgm, nbWxDays, BUL_ATLA, bulGun, hbEsles, hbBikeList };
