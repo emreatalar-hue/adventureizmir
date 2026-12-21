@@ -53,7 +53,26 @@ test('Perşembe buluşması: 3-2-1 gün kala ve buluşma günü bir kez; mekan d
   P.checkBul(at('2026-12-14'));   // aynı gün ikinci kez gönderilmez
   assert.deepStrictEqual(bl(), ['bl|2026-12-14|3|288 Pub & Kitchen', 'bl|2026-12-15|2|288 Pub & Kitchen', 'bl|2026-12-16|1|288 Pub & Kitchen', 'bl|2026-12-17|0|288 Pub & Kitchen']);
   S.data.pub = { bilgi: { data: { yer: 'Kordon Motor Cafe', saat: '20:00', yerEski: '288 Pub & Kitchen', yerT: Date.parse('2026-12-10T12:00:00+03:00') } } };
-  P.checkBul(at('2026-12-28'));
-  assert.ok(bl().includes('bl|2026-12-28|3|Kordon Motor Cafe'));
+  // 31.12.2026 atlanır (Emre'nin kararı, 2026-12-21): 28–31 Aralık'ta bildirim yok, 11–14 Ocak'ta var
+  for (const ds of ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-10']) P.checkBul(at(ds));
+  assert.ok(!bl().some(k => k > 'bl|2026-12-18'), '28.12–10.01 arası buluşma bildirimi yok');
+  for (const ds of ['2027-01-11', '2027-01-12', '2027-01-13', '2027-01-14']) P.checkBul(at(ds));
+  // mekan 10.12'de değişti; önceki gerçek buluşma 17.12 olduğundan (31.12 atlandı) değişiklik artık "yeni" sayılmaz
+  assert.deepStrictEqual(bl().filter(k => k > 'bl|2027'), ['bl|2027-01-11|3|Kordon Motor Cafe', 'bl|2027-01-12|2|Kordon Motor Cafe', 'bl|2027-01-13|1|Kordon Motor Cafe', 'bl|2027-01-14|0|Kordon Motor Cafe']);
+  // 17.12'den sonra değişen mekan 14.01 bildiriminde "değişti" olarak çıkar
+  S.data.pub.bilgi.data.yerT = Date.parse('2026-12-20T12:00:00+03:00'); S.data.pub.bilgi.data.yer = 'Alsancak Garaj';
+  P.checkBul(at('2027-01-13'));
+  assert.ok(bl().includes('bl|2027-01-13|1|Alsancak Garaj'));
   const { CATS } = require('../api/push'); assert.ok(CATS.includes('bul'));
+});
+
+test('Perşembe buluşması: bulGun atlanan günü geçer, önceki buluşma atlanmamış son buluşmadır', () => {
+  const { bulGun, BUL_ATLA } = require('../api/push');
+  assert.deepStrictEqual(BUL_ATLA, ['2026-12-31']);
+  const g = ds => bulGun(ds, '2026-12-03', BUL_ATLA);
+  assert.deepStrictEqual(g('2026-12-14'), { n: '2026-12-17', p: '2026-12-03' });
+  assert.deepStrictEqual(g('2026-12-17'), { n: '2026-12-17', p: '2026-12-03' });
+  for (const ds of ['2026-12-18', '2026-12-21', '2026-12-28', '2026-12-31', '2027-01-01', '2027-01-14']) assert.deepStrictEqual(g(ds), { n: '2027-01-14', p: '2026-12-17' }, ds);
+  assert.deepStrictEqual(g('2027-01-15'), { n: '2027-01-28', p: '2027-01-14' });
+  assert.deepStrictEqual(bulGun('2026-12-28', '2026-12-03', []), { n: '2026-12-31', p: '2026-12-17' });
 });

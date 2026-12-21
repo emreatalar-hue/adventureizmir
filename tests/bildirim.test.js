@@ -45,3 +45,18 @@ test('live.json hava dizisinde İzmir 34. sırada (tr.json il listesi)', () => {
   assert.strictEqual(TR.n[34][0], 'İzmir');
   assert.ok(s.includes('LV.tw[34]'));
 });
+
+test('Perşembe buluşması zili: 31.12.2026 atlanır, 14.01.2027 bildirilir, 17.12 etkilenmez (BUL_ATLA)', () => {
+  const bl = /const BUL=\{[^\n]*?\};/.exec(s)[0], at = /const BUL_ATLA=\[[^\]]*\];/.exec(s)[0];
+  const RD = Date; class FD extends RD { constructor(...a) { if (a.length) super(...a); else super(RD.parse('2026-12-28T09:00:00+03:00')); } static now() { return RD.parse('2026-12-28T09:00:00+03:00'); } }
+  const CL = { pub: { bilgi: { yer: 'Kordon Motor Cafe', yerEski: '288 Pub & Kitchen', yerT: RD.parse('2026-12-10T12:00:00+03:00') } } };
+  const B = new Function('Date', 'CL', bl + at + "const bulURL='';const nbTxD=x=>x;" + grab('bulGun') + grab('bulNextDs') + grab('bulPrevEnd') + grab('nbBul') + ';return {nbBul,bulNextDs,BUL_ATLA}')(FD, CL);
+  assert.deepStrictEqual(B.BUL_ATLA, ['2026-12-31']);
+  for (const ds of ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-10']) assert.strictEqual(B.nbBul(ds), null, ds + ' bildirim olmamalı');
+  const k = ['2027-01-11', '2027-01-12', '2027-01-13', '2027-01-14'].map(ds => { const r = B.nbBul(ds); assert.ok(r, ds + ' bildirim olmalı'); return r.k; });
+  // mekan 10.12'de değişti, önceki gerçek buluşma 17.12: 14.01 için "değişti" değil
+  assert.deepStrictEqual(k, ['bl|2027-01-11|3|Kordon Motor Cafe', 'bl|2027-01-12|2|Kordon Motor Cafe', 'bl|2027-01-13|1|Kordon Motor Cafe', 'bl|2027-01-14|0|Kordon Motor Cafe']);
+  assert.deepStrictEqual(['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17'].map(ds => B.nbBul(ds).k.split('|').slice(1, 3).join('|')), ['2026-12-14|3', '2026-12-15|2', '2026-12-16|1', '2026-12-17|0']);
+  assert.ok(B.nbBul('2026-12-17').red, '17.12 için mekan değişikliği uyarısı korunur');
+  for (const ds of ['2026-12-18', '2026-12-21', '2026-12-31']) assert.strictEqual(B.bulNextDs(ds).toLocaleDateString('sv'), '2027-01-14', ds);
+});

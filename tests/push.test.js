@@ -47,7 +47,9 @@ test('şifreleme: alıcı anahtarıyla çözülür', () => {
 test('sitedeki ve sunucudaki İzmir uyarı işlevleri aynı', () => {
   const s = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8'), p = fs.readFileSync(path.join(__dirname, '../api/push.js'), 'utf8');
   const grab = (src, n) => { const i = src.indexOf('function ' + n + '('); let d = 0; const j = src.indexOf('{', i); for (let k = j; k < src.length; k++) { if (src[k] === '{') d++; else if (src[k] === '}') { d--; if (!d) return src.slice(i, k + 1); } } };
-  for (const n of ['nbIn', 'nbIzKgm', 'nbWxDays']) assert.strictEqual(grab(p, n), grab(s, n), n + ' iki yerde farklı');
+  for (const n of ['nbIn', 'nbIzKgm', 'nbWxDays', 'bulGun']) assert.strictEqual(grab(p, n), grab(s, n), n + ' iki yerde farklı');
+  const atla = src => (/const BUL_ATLA=(\[[^\]]*\]);/.exec(src) || [])[1];
+  assert.ok(atla(s), 'index.html BUL_ATLA'); assert.strictEqual(atla(p), atla(s), 'BUL_ATLA iki yerde farklı');
 });
 
 test('abonelik, tercihler ve olay bildirimleri', async () => {

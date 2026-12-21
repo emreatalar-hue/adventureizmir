@@ -917,7 +917,7 @@ g.cv .cvbk,g.cv .cvbk *{pointer-events:auto;cursor:pointer}
 {
 
 /* ---------- hata raporlayıcı: üyelerin tarayıcısındaki hatalar 'kan' koleksiyonuna (eski, artık kullanılmayan; yalnızca yönetici okur) yazılır ---------- */
-const HE=[];let HEt=0,HEq=0;const HEV='2026-12-06a';
+const HE=[];let HEt=0,HEq=0;const HEV='2026-12-21a';
 function heAdd(msg,src){msg=String(msg||'').slice(0,300);if(!msg||/ResizeObserver loop|Script error\.?$/.test(msg))return;const w=(location.hash||'#').slice(0,40)+(src?' · '+String(src).slice(0,120):'');const k=msg+'|'+w;const o=HE.find(x=>x.k===k);if(o){o.n++;o.t=Date.now()}else{HE.push({k,m:msg,w,n:1,t:Date.now()});if(HE.length>20)HE.shift()}heFlush()}
 function heFlush(){try{if(typeof CL==='undefined'||!CL.db||!CL.uid||!HE.length||CL.canW===false)return;const now=Date.now();if(now-HEt<30000){if(!HEq)HEq=setTimeout(()=>{HEq=0;heFlush()},30000-(now-HEt)+50);return}HEt=now;
  CL.db.doc('kan/'+CL.uid).set({tip:'hata',items:HE.map(x=>({m:x.m,w:x.w,n:x.n,t:x.t})),ua:navigator.userAgent.slice(0,160),v:HEV,t:now}).catch(()=>{})}catch(e){}}
@@ -1840,7 +1840,11 @@ document.addEventListener('click',async e=>{if(!window.advAuth)return;
  if(e.target.closest('[data-cikis]')){await pshDrop();try{await advAuth.logout()}catch(x){}location.hash='anasayfa';location.reload();return}
  if(e.target.closest('[data-adim]')){const cur=e.target.closest('[data-adim]').dataset.adim||'';const n=prompt('Diğer üyelerin göreceği adın:',cur);if(n==null)return;try{await advAuth.rename(n.trim());toast('Adın güncellendi.');setTimeout(()=>location.reload(),600)}catch(x){toast(x.message)}}});
 const BUL={yer:'288 Pub & Kitchen',adr:'Mansuroğlu Mah., 288/10. Sk. 1A, Bayraklı',id:'ChIJYyibiUpjuRQRs0yTdUzBk1U',lat:38.4525,lon:27.1826,base:'2026-12-03'};
-function bulNext(){const t=new Date(new Date().toLocaleDateString('sv',{timeZone:'Europe/Istanbul'})+'T12:00:00'),b=new Date(BUL.base+'T12:00:00');let d=Math.round((t-b)/864e5);const k=d<=0?0:Math.ceil(d/14)*14;const n=new Date(b);n.setDate(b.getDate()+k);return {date:n,today:Math.round((n-t)/864e5)===0,txt:n.toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'})}}
+/* Atlanan buluşmalar (Emre'nin kararı, 2026-12-21): bu günlerde buluşma yok, zil ve telefon bildirimi gitmez; sıradaki buluşma iki hafta sonrasıdır.
+   api/push.js'deki BUL_ATLA ve bulGun ile birebir aynı (test denetler). Yeni atlama ya da buluşma Emre yazmadan eklenmez. */
+const BUL_ATLA=['2026-12-31'];
+function bulGun(ds,base,atla){const A=Array.isArray(atla)?atla:[],U=x=>Date.UTC(+x.slice(0,4),+x.slice(5,7)-1,+x.slice(8,10)),D=864e5,F=t=>new Date(t).toISOString().slice(0,10),b=U(base),d=Math.round((U(ds)-b)/D);let k=d<=0?0:Math.ceil(d/14)*14;while(A.includes(F(b+k*D)))k+=14;let j=k-14;while(j>=0&&A.includes(F(b+j*D)))j-=14;return {n:F(b+k*D),p:F(b+j*D)}}
+function bulNext(){const t=new Date(new Date().toLocaleDateString('sv',{timeZone:'Europe/Istanbul'})+'T12:00:00');const n=bulNextDs(t.toLocaleDateString('sv'));return {date:n,today:Math.round((n-t)/864e5)===0,txt:n.toLocaleDateString('tr-TR',{day:'numeric',month:'long',weekday:'long'})}}
 const bulURL='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent('288 Pub & Kitchen Bayraklı')+'&query_place_id=ChIJYyibiUpjuRQRs0yTdUzBk1U';
 function bilgiRender(){const el=document.getElementById('kBilgi');if(!el)return;const b=(CL.pub&&CL.pub.bilgi)||{};const S=x=>String(x||'').slice(0,160);
  const yer=S(b.yer),saat=S(b.saat),harita=/^https:\/\//.test(b.harita||'')?S(b.harita):'',ep=/^[^@\s<>]+@[^@\s<>]+\.[a-z]{2,}$/i.test(b.eposta||'')?S(b.eposta):'',wa=String(b.wa||'').replace(/[^\d]/g,'').slice(0,15),wag=/^https:\/\/chat\.whatsapp\.com\//.test(b.wag||'')?S(b.wag):'';
@@ -2032,8 +2036,9 @@ function nbDeep(spec){const my=++NBSEQ,P=spec.split('/').slice(1).map(x=>{try{re
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{const u=e.data&&e.data.nbgo;if(typeof u!=='string')return;try{if(e.ports&&e.ports[0])e.ports[0].postMessage({nbok:1})}catch(_){}try{const x=new URL(u,location.href);if(x.origin!==location.origin)return;if(location.hash===x.hash)route();else location.hash=x.hash}catch(_){}});
 /* Perşembe buluşması bildirimi. Mekan son buluşmadan sonra değiştiyse kırmızıyla belirtilir (pub/bilgi.yerEski, yerT; yönetici kaydederken yazılır). */
 /* sıradaki buluşma günü (bugün buluşmaysa bugün) ve ondan önceki buluşmanın bitişi */
-function bulNextDs(today){const t=new Date(today+'T12:00:00'),b0=new Date(BUL.base+'T12:00:00'),d=Math.round((t-b0)/864e5),k=d<=0?0:Math.ceil(d/14)*14,n=new Date(b0);n.setDate(b0.getDate()+k);return n}
-function bulPrevEnd(today){const n=bulNextDs(today);return Date.parse(new Date(n.getTime()-14*864e5).toLocaleDateString('sv')+'T23:59:59+03:00')}
+/* BUL_ATLA'daki günler atlanır; önceki buluşma da atlanmamış son buluşmadır (yerEski kuralı) */
+function bulNextDs(today){return new Date(bulGun(today,BUL.base,BUL_ATLA).n+'T12:00:00')}
+function bulPrevEnd(today){return Date.parse(bulGun(today,BUL.base,BUL_ATLA).p+'T23:59:59+03:00')}
 function nbBul(today){const t=new Date(today+'T12:00:00'),b0=new Date(BUL.base+'T12:00:00'),d=Math.round((t-b0)/864e5);if(!(d>=-3))return null;const n=bulNextDs(today);const left=Math.round((n-t)/864e5);if(left>3)return null;
  const hr=+new Date().toLocaleString('en-GB',{timeZone:'Europe/Istanbul',hour:'2-digit',hourCycle:'h23'});if(hr<7)return null;
  const bi=(CL.pub&&CL.pub.bilgi)||{},S=x=>String(x||'').slice(0,160),yer=S(bi.yer)||BUL.yer,saat=S(bi.saat),ds=n.toLocaleDateString('sv'),harita=/^https:\/\//.test(bi.harita||'')?S(bi.harita):'';
@@ -2452,7 +2457,7 @@ function icsFold(l){const te=new TextEncoder(),o=[];let cur='',n=0,lim=75;for(co
 function icsUTC(date,min){const d=new Date(date+'T00:00:00Z');d.setUTCMinutes(min-180);return d.toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'')}
 function icsMake(ev){const now=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
  const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Adventure Izmir//Turlar//TR','CALSCALE:GREGORIAN','METHOD:PUBLISH','BEGIN:VEVENT','UID:'+ev.uid+'@adventureizmir','DTSTAMP:'+now,'DTSTART:'+icsUTC(ev.date,ev.s),'DTEND:'+icsUTC(ev.date,ev.e)];
- if(ev.rr)L.push('RRULE:'+ev.rr);
+ if(ev.rr)L.push('RRULE:'+ev.rr);if(Array.isArray(ev.ex))ev.ex.forEach(x=>L.push('EXDATE:'+icsUTC(x,ev.s)));
  L.push('SUMMARY:'+icsEsc(ev.t),'LOCATION:'+icsEsc(ev.loc),'DESCRIPTION:'+icsEsc(ev.d));if(ev.url)L.push('URL:'+ev.url);
  L.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsEsc(ev.t),'TRIGGER:-PT'+(ev.al||12)+'H','END:VALARM','END:VEVENT','END:VCALENDAR');
  return L.map(icsFold).join('\r\n')+'\r\n'}
@@ -2463,7 +2468,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-ics]');if(
  if(k==='pz'){ev=icsTour(PZ);fn='adventure-izmir-'+PZ.date+'.ics'}
  else if(k==='pz2'){ev=icsTour(PZ2,'Pazar 2. tur');fn='adventure-izmir-'+PZ2.date+'-2-tur.ics'}
  else if(k==='bul'){const bi=(CL.pub&&CL.pub.bilgi)||{};const s=toM(bi.saat)??1200;const n=bulNext().date;const ds=n.toLocaleDateString('sv');
-  ev={uid:'persembe-bulusmasi',date:ds,s,e:s+180,rr:'FREQ=WEEKLY;INTERVAL=2',t:'Adventure İzmir · Perşembe buluşması',loc:(bi.yer||BUL.yer)+', '+(bi.adr||BUL.adr),d:'İki haftada bir Perşembe akşamı kulüp buluşması.'+(bi.saat?'':' Saat duyuruya göre değişebilir.'),url:bulURL,al:3};fn='adventure-izmir-persembe-bulusmasi.ics'}
+  ev={uid:'persembe-bulusmasi',date:ds,s,e:s+180,rr:'FREQ=WEEKLY;INTERVAL=2',ex:BUL_ATLA.filter(x=>x>ds),t:'Adventure İzmir · Perşembe buluşması',loc:(bi.yer||BUL.yer)+', '+(bi.adr||BUL.adr),d:'İki haftada bir Perşembe akşamı kulüp buluşması.'+(bi.saat?'':' Saat duyuruya göre değişebilir.'),url:bulURL,al:3};fn='adventure-izmir-persembe-bulusmasi.ics'}
  if(ev)saveData(fn,icsMake(ev),'text/calendar')});
 /* ---------- festivaller ve kortej sürüşleri ---------- */
 let ETK=null,ETKP=null,ETKF='hepsi';
