@@ -18,9 +18,7 @@
           "marka": "Honda",
           "model": [
             "nc750x",
-            "nc 750 x",
-            "nc750",
-            "nc 750"
+            "nc 750 x"
           ],
           "yil": [
             2024,
@@ -86,7 +84,9 @@
             "street glide",
             "road glide",
             "flhx",
-            "fltrx"
+            "fltrx",
+            "street glide st",
+            "road glide st"
           ],
           "yil": [
             2026,
@@ -152,7 +152,8 @@
         {
           "marka": "KTM",
           "model": [
-            "super duke"
+            "super duke",
+            "super duke r"
           ],
           "yil": [
             2020,
@@ -646,7 +647,12 @@
             "s 1000 r",
             "s1000r",
             "r 1300 rs",
-            "r1300rs"
+            "r1300rs",
+            "f 900 xr",
+            "f 900 gs",
+            "f 900 r",
+            "s 1000 rr",
+            "s1000rr"
           ],
           "yil": [
             2026,
@@ -741,7 +747,9 @@
           "marka": "Ducati",
           "model": [
             "panigale v4",
-            "streetfighter v4"
+            "streetfighter v4",
+            "panigale v4 s",
+            "streetfighter v4 s"
           ],
           "yil": [
             2025,

@@ -65,6 +65,36 @@ test('yanlış pozitif yok: kısa anahtarlar yalnız tam sözcük', () => {
   assert.deepStrictEqual(ids({ marka: '', model: 'CF Moto 1000MT-X', yil: '2025' }), ['cfmoto-1000mtx-yakit-hortumu-2026']);
 });
 
+test('yazıda başka bir marka geçiyorsa o markanın haberi yoksa eşleşme yok (genel sözcükler marka tahminine yetmez)', () => {
+  const L = ['Peugeot Django Heritage', 'Benelli Imperiale 400 Heritage', 'Peugeot Django', 'Benelli Imperiale', 'Kymco AK550', 'Suzuki V-Strom 800 Street', 'Aprilia Tuareg 660', 'Vespa GTS 300 Super', 'Royal Enfield Classic 350', 'Voge 525DSX', 'Zontes 350T', 'Bajaj Dominar', 'Keeway Superlight 200 Classic', 'Mondial Drift L 125 Street', 'CF Moto 800MT Touring', 'Hyosung GT250R Sport'];
+  for (const m of L) {
+    assert.deepStrictEqual(ids({ marka: '', model: m, yil: '2025' }), [], m + ' (marka boş)');
+    assert.deepStrictEqual(ids({ marka: '', model: m + ' 2025' }), [], m + ' (yıl yazıda)');
+    assert.deepStrictEqual(ids({ marka: '', model: m }), [], m + ' (yılsız)');
+  }
+  assert.deepStrictEqual(ids({ marka: 'Peugeot', model: 'Django Heritage', yil: '2025' }), [], 'marka alanında başka marka');
+  // yazıda marka yoksa genel sözcükler (heritage, street glide, chief, sportster…) tahmine yetmez
+  for (const m of ['Heritage Classic 2025', 'Street Glide 2026', 'Chief 2025', 'Sportster S 2022', 'Super Duke R 2022', 'Tiger Sport 2023', 'Shadow 2024']) assert.deepStrictEqual(ids({ marka: '', model: m }), [], m);
+  // ayırt edici kod (rakam içeren, en az 4 karakter) tek markaya aitse yeter
+  assert.deepStrictEqual(ids({ marka: '', model: 'K1600 GTL 2020' }), ['bmw-k1600-geri-vites-2026']);
+  assert.deepStrictEqual(ids({ marka: '', model: 'R18 2022' }), [], '3 karakterlik kod tahmine yetmez');
+  assert.deepStrictEqual(ids({ marka: 'BMW', model: 'R18', yil: '2022' }), ['bmw-r18-geri-vites-2026'], 'marka yazılınca kısa kod yeter');
+});
+
+test('model ekleri: anahtarın ardından kısa harf eki gelirse kesin değil; NC750X haberi NC750S/Integra kapsamaz', () => {
+  const k = u => hbEsles(H, u).map(x => [x.it.id, x.kesin]);
+  assert.deepStrictEqual(k({ marka: '', model: 'Honda CB 1000 R 2025' }), [['honda-cb1000-hornet-yakit-2026', false]]);
+  assert.deepStrictEqual(k({ marka: 'Honda', model: 'CB1000R', yil: '2025' }), [], 'bitişik yazılmış başka model');
+  assert.deepStrictEqual(k({ marka: 'Honda', model: 'CB1000 Hornet SP', yil: '2025' }), [['honda-cb1000-hornet-yakit-2026', true]]);
+  assert.deepStrictEqual(k({ marka: '', model: 'Honda NC 750 S 2025' }), []);
+  assert.deepStrictEqual(k({ marka: '', model: 'Honda NC 750 D Integra 2025' }), []);
+  assert.deepStrictEqual(k({ marka: 'Honda', model: 'NC750S', yil: '2025' }), []);
+  assert.deepStrictEqual(k({ marka: '', model: 'Honda NC 750 X 2025' }), [[NC, true]]);
+  assert.deepStrictEqual(k({ marka: 'Ducati', model: 'Panigale V4 S', yil: '2025' }), [['ducati-v4-arka-fren-2026', true]], 'kapsamdaki V4 S anahtarı');
+  assert.deepStrictEqual(k({ marka: 'Ducati', model: 'Panigale V4 R', yil: '2025' }), [['ducati-v4-arka-fren-2026', false]]);
+  const nc = H.find(x => x.id === NC).eslesme[0].model; assert.ok(!nc.includes('nc750') && !nc.includes('nc 750'), 'haber.json: yalnız NC750X anahtarları');
+});
+
 test('sayfa: zil, Haberler ve Hesabım aynı eşleştirmeyi kullanır; haber bildirimi #git/haber açar', () => {
   assert.match(SITE, /function hbMyBikes\(\)\{return \(typeof CL!=='undefined'&&CL\.uid\)\?hbBikeList\(/);
   assert.match(grab(SITE, 'nbItems'), /hbNb\(today\)/);
