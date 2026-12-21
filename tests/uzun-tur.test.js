@@ -54,6 +54,7 @@ test('ilk 70 rota ve mevcut lokanta listesi değişmedi', () => {
 });
 
 test('yeni 6 rota: yu01–yu06, no 71–76, aynı yayın günü, uzun kademede, farklı il, halka ve not', () => {
+  assert.strictEqual(D.routes.length, 76);
   const N = Array.from(D.routes.slice(70));
   assert.deepStrictEqual(Array.from(N, r => r.id), YENI);
   assert.deepStrictEqual(Array.from(N, r => r.no), ['71', '72', '73', '74', '75', '76']);
@@ -69,6 +70,10 @@ test('yeni 6 rota: yu01–yu06, no 71–76, aynı yayın günü, uzun kademede, 
     assert.ok(D.lunch[r.plan.lunchKey] && D.lunch[r.plan.lunchKey].length >= 3, r.id + ' lokanta');
   });
   const iller = [['Bursa', 'İznik'], ['Balıkesir', 'Altınoluk'], ['Aizanoi'], ['Uşak'], ['Pamukkale'], ['Akyaka']];
+  // adın başındaki il/yer başlığı ("Uşak: …", "Muğla: …") rotanın gerçekten geçtiği bir durak olmalı
+  N.forEach(r => { const m = /^([^:]+):/.exec(r.name); if (m && !/ /.test(m[1])) assert.ok(r.pts.some(p => p[0].includes(m[1])), r.id + ' başlık ' + m[1]); });
+  assert.strictEqual(N[3].name, 'Uşak: Ulubey Kanyonu ve Nysa');
+  assert.ok(N.every(r => !/Kaz Dağı(?!ları)/.test(JSON.stringify(r))), 'Kaz Dağları');
   N.forEach((r, i) => assert.ok(iller[i].every(n => r.pts.some(p => p[0].includes(n))), r.id + ' ' + iller[i]));
 });
 
@@ -86,10 +91,21 @@ test('yeni lokantalar: kaynak (OpenStreetMap), konum, ilçe; Google kimliği/pua
     assert.ok(Array.isArray(x.p) && x.p.length === 2 && x.ilce, k + ' ' + x.n);
     assert.ok(!('id' in x) && !('r' in x) && !('c' in x), k + ' ' + x.n);
     // Pazar saati kaynakla doğrulananlar open:true ve "Pazar HH:MM–HH:MM"; doğrulanamayanlar teyit notuyla kalır.
-    if (x.open === true) assert.match(x.sunTxt, /^Pazar \d\d:\d\d–\d\d:\d\d$/, k + ' ' + x.n);
+    // kaynak ve tarih (Google Haritalar, GG.AA.YYYY); doğrulanan saat 13:00–14:00 öğle yemeğini kapsamalı
+    assert.match(x.src || '', /^Google Haritalar.*, \d\d\.\d\d\.\d{4}$/, k + ' ' + x.n + ' kaynak');
+    if (x.open === true) {
+      assert.match(x.sunTxt, /^Pazar (\d\d:\d\d–\d\d:\d\d|24 saat açık)$/, k + ' ' + x.n);
+      assert.ok(/^Google Haritalar, /.test(x.src), k + ' ' + x.n);
+      const h = /(\d\d):(\d\d)–(\d\d):(\d\d)/.exec(x.sunTxt);
+      if (h) { const a = +h[1] * 60 + +h[2], b = +h[3] * 60 + +h[4]; assert.ok(a <= 780 && (b <= a || b >= 840), k + ' ' + x.n + ' 13:00–14:00 açık olmalı: ' + x.sunTxt); }
+    }
     else { assert.strictEqual(x.open, null); assert.strictEqual(x.sunTxt, 'Pazar saati teyit edilmeli'); }
   }));
   ['İznik', 'Altınoluk', 'Simav'].forEach(k => assert.ok(D.lunch[k].some(x => x.open === true), k + ': Pazar açık doğrulanmış lokanta olmalı'));
+  const saat = Object.fromEntries(['İznik', 'Altınoluk', 'Simav'].flatMap(k => D.lunch[k].map(x => [x.n, x.sunTxt])));
+  assert.strictEqual(saat['Köfteci Yusuf'], 'Pazar 06:00–02:00'); assert.strictEqual(saat['Tadım Köfte'], 'Pazar 11:00–00:00');
+  assert.strictEqual(saat['Umut Restaurant'], 'Pazar 08:00–00:00');
+  assert.ok(!('Angel Restaurant' in saat) && !('Altınoluk Balıkçısı' in saat), 'Pazar 13:00\'te kapalı lokanta listede olmamalı');
   const gmPlace = new Function(line('const gmPlace=') + ';return gmPlace')();
   const u = new URL(gmPlace(D.lunch['İznik'][0]));
   assert.strictEqual(u.searchParams.get('query'), 'Köfteci Yusuf İznik, Bursa'); assert.strictEqual(u.searchParams.get('query_place_id'), null);
@@ -112,6 +128,7 @@ test('sayfa yardımcıları: rDep/rEnd, rozet ve saat metinleri rotaya özgü', 
 });
 
 test('updater: yeni rotaların ara durakları PTS.routes ile birebir', () => {
+  assert.strictEqual(D.routes.length, 76);
   const u = fs.readFileSync(path.join(__dirname, '../updater/live-update.js'), 'utf8');
   const i = u.indexOf('const PTS=') + 10; const P = JSON.parse(u.slice(i, u.indexOf('\n', i)).replace(/;$/, ''));
   D.routes.slice(70).forEach(r => assert.deepStrictEqual(P.routes[r.id], JSON.parse(JSON.stringify(r.pts.slice(1, -1))), r.id));
@@ -130,6 +147,7 @@ test('saatDe: saatin okunuşuna göre doğru ek', () => {
 // eski 70 rotanın zorluk/tempo sonuçlarının değişiklik öncesi özeti
 const ESKIZOR = '95ea0064b2803345bbeaf2c08a522e28e3c7d355de9a81ec9aa92baeea9621dd';
 test('zorluk: eski 70 rota değişmedi; 07:00–19:00 ya da 750 km üstü en az Zor', () => {
+  assert.strictEqual(D.routes.length, 76);
   const F = new Function([line('const RKADEME='), line('const rDep='), line('const rEnd='), line('const UZUN='), line('const LVTAG='), grab('LVL'), 'return LVL;'].join('\n'))();
   const out = Array.from(D.routes.slice(0, 70), r => { const L = F(r); return [r.id, L.k, L.tempo, L.kim, L.tx]; });
   assert.strictEqual(sha(out), ESKIZOR);
@@ -138,6 +156,7 @@ test('zorluk: eski 70 rota değişmedi; 07:00–19:00 ya da 750 km üstü en az 
 });
 
 test('program: adı ve notu geçen görülecek yerlere süre ayrılmış; boş süre anlamsız molaya yığılmamış', () => {
+  assert.strictEqual(D.routes.length, 76);
   const T = t => { const m = /(\d\d):(\d\d)(?:–(\d\d):(\d\d))?/.exec(t); return m[3] ? (+m[3] * 60 + +m[4]) - (+m[1] * 60 + +m[2]) : 0; };
   const need = { yu01: { Bursa: 20, 'Ayasofya ve İznik surları': 30 }, yu02: { 'Ayvalık': 60 }, yu03: { 'Aizanoi · Çavdarhisar': 45 }, yu04: { Ulubey: 40 }, yu05: { Pamukkale: 60, Laodikeia: 20, Sardes: 60 }, yu06: { Akyaka: 60, 'Selçuk': 30 } };
   D.routes.slice(70).forEach(r => {
@@ -148,6 +167,7 @@ test('program: adı ve notu geçen görülecek yerlere süre ayrılmış; boş s
 });
 
 test('uzun turda zorluk metni gerçeğe uygun; eski rotalarda aynı', () => {
+  assert.strictEqual(D.routes.length, 76);
   const F = new Function([line('const RKADEME='), line('const rDep='), line('const rEnd='), line('const UZUN='), line('const LVTAG='), grab('LVL'), 'return LVL;'].join('\n'))();
   D.routes.slice(70).forEach(r => assert.strictEqual(F(r).tx, 'Uzun gün: erken çıkış, gezi süreleri programda.', r.id));
 });
@@ -160,6 +180,7 @@ const KART = { yu01: { 'Ayasofya ve İznik surları': ['İznik Ayasofya', 'İzni
   yu06: { Akyaka: ['Akyaka Plajı', 'Azmak Çayı'], 'Selçuk': ['Ayasuluk Kalesi', 'St. Jean Bazilikası'] } };
 const ADNOT = { 'Ayasofya ve İznik surları': 'İznik', 'Aizanoi · Çavdarhisar': 'Aizanoi', Akhisar: 'Akhisar Müzesi' };
 test('uzun gezi: adda/notta geçer, kartı var, açılış saatleriyle çelişmez', () => {
+  assert.strictEqual(D.routes.length, 76);
   const tm = t => +t.slice(0, 2) * 60 + +t.slice(3, 5);
   D.routes.slice(70).forEach(r => {
     r.plan.rows.forEach(x => {
@@ -201,6 +222,7 @@ test('eski rotalarda Program sekmesi metni 9f1c982 ile birebir aynı', () => {
 });
 
 test('yeni rotalarda nottaki dakika gösterilen saat aralığıyla aynı; 0 km bacak yok', () => {
+  assert.strictEqual(D.routes.length, 76);
   const tm = t => +t.slice(0, 2) * 60 + +t.slice(3, 5);
   D.routes.slice(70).forEach(r => {
     assert.ok(r.legs.every(l => l >= 1), r.id + ' 0 km bacak');
@@ -219,6 +241,7 @@ test('yeni rotalarda nottaki dakika gösterilen saat aralığıyla aynı; 0 km b
 });
 
 test('kart saatleri: St. Jean ve Ayasuluk ayrı resmi kayıtlarından; Koza Han lokanta notu taşımaz', () => {
+  assert.strictEqual(D.routes.length, 76);
   const y6 = D.routes.find(r => r.id === 'yu06').poi, y1 = D.routes.find(r => r.id === 'yu01').poi;
   assert.strictEqual(y6.find(p => p.n === 'St. Jean Bazilikası').saat, 'Her gün 08:00–18:00 (gişe 17:30) · muze.gov.tr, 20.12.2026');
   assert.match(y6.find(p => p.n === 'Ayasuluk Kalesi').saat, /Ayasuluk Ören Yeri · Her gün 09:00–16:30 \(gişe 16:00\)/);
