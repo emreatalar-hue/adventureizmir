@@ -83,7 +83,8 @@ test('yazıda başka bir marka geçiyorsa o markanın haberi yoksa eşleşme yok
 
 test('model ekleri: anahtarın ardından kısa harf eki gelirse kesin değil; NC750X haberi NC750S/Integra kapsamaz', () => {
   const k = u => hbEsles(H, u).map(x => [x.it.id, x.kesin]);
-  assert.deepStrictEqual(k({ marka: '', model: 'Honda CB 1000 R 2025' }), [['honda-cb1000-hornet-yakit-2026', false]]);
+  assert.deepStrictEqual(k({ marka: '', model: 'Honda CB 1000 R 2025' }), [], 'CB1000R haberin kapsamında değil (haric)');
+  assert.deepStrictEqual(k({ marka: 'Honda', model: 'CB 1000 X', yil: '2025' }), [['honda-cb1000-hornet-yakit-2026', false]], 'bilinmeyen harf eki: kesin değil');
   assert.deepStrictEqual(k({ marka: 'Honda', model: 'CB1000R', yil: '2025' }), [], 'bitişik yazılmış başka model');
   assert.deepStrictEqual(k({ marka: 'Honda', model: 'CB1000 Hornet SP', yil: '2025' }), [['honda-cb1000-hornet-yakit-2026', true]]);
   assert.deepStrictEqual(k({ marka: '', model: 'Honda NC 750 S 2025' }), []);
@@ -91,8 +92,51 @@ test('model ekleri: anahtarın ardından kısa harf eki gelirse kesin değil; NC
   assert.deepStrictEqual(k({ marka: 'Honda', model: 'NC750S', yil: '2025' }), []);
   assert.deepStrictEqual(k({ marka: '', model: 'Honda NC 750 X 2025' }), [[NC, true]]);
   assert.deepStrictEqual(k({ marka: 'Ducati', model: 'Panigale V4 S', yil: '2025' }), [['ducati-v4-arka-fren-2026', true]], 'kapsamdaki V4 S anahtarı');
-  assert.deepStrictEqual(k({ marka: 'Ducati', model: 'Panigale V4 R', yil: '2025' }), [['ducati-v4-arka-fren-2026', false]]);
+  assert.deepStrictEqual(k({ marka: 'Ducati', model: 'Panigale V4 R', yil: '2025' }), [], 'V4 R kapsam dışı');
   const nc = H.find(x => x.id === NC).eslesme[0].model; assert.ok(!nc.includes('nc750') && !nc.includes('nc 750'), 'haber.json: yalnız NC750X anahtarları');
+});
+
+test('kapsam dışı sürümler (haric) ve eşleşme nedeni', () => {
+  const k = u => hbEsles(H, u).map(x => [x.it.id.replace(/-2026$/, ''), x.neden]);
+  const no = (mk, md, y, m) => assert.deepStrictEqual(k({ marka: mk, model: md, yil: y }), [], m || (mk + ' ' + md));
+  // Indian: TFT ekranlı sürümler kapsam dışı
+  no('Indian', 'Chief Dark Horse', '2025'); no('Indian', 'Super Chief Limited', '2025'); no('Indian', 'Sport Chief', '2025'); no('Indian', 'Chief Vintage', '2025'); no('Indian', 'Chieftain', '2025');
+  assert.deepStrictEqual(k({ marka: 'Indian', model: 'Chief Bobber', yil: '2025' }), [['indian-chief-abs-lambasi', 'kesin']]);
+  // KTM: yalnız 1290/1390 Super Duke R ve Evo
+  no('KTM', '990 Super Duke', '2025'); no('KTM', '990 Super Duke R', '2025'); no('KTM', '1290 Super Duke GT', '2022'); no('KTM', '890 Duke R', '2022');
+  assert.deepStrictEqual(k({ marka: 'KTM', model: '1390 Super Duke R Evo', yil: '2025' }), [['ktm-direksiyon-amortisoru', 'kesin']]);
+  assert.deepStrictEqual(k({ marka: 'KTM', model: '1290 Super Duke R', yil: '2021' }), [['ktm-direksiyon-amortisoru', 'kesin']]);
+  // Yamaha: yalnız Y-AMT kesin; vites tipi yazmayan MT-09 / Tracer 9 GT+ "ek"; manuel ve SP eşleşmez
+  assert.deepStrictEqual(k({ marka: '', model: 'MT-09 Y-AMT', yil: '2025' }), [['yamaha-yamt-vites-mili', 'kesin']], 'markasız Y-AMT');
+  assert.deepStrictEqual(k({ marka: 'Yamaha', model: 'MT-09 YAMT', yil: '2024' }), [['yamaha-yamt-vites-mili', 'kesin']]);
+  assert.deepStrictEqual(k({ marka: 'Yamaha', model: 'Tracer 9 GT+ Y-AMT', yil: '2025' }), [['yamaha-yamt-vites-mili', 'kesin']]);
+  assert.deepStrictEqual(k({ marka: 'Yamaha', model: 'MT-09', yil: '2025' }), [['yamaha-yamt-vites-mili', 'ek']]);
+  assert.deepStrictEqual(k({ marka: 'Yamaha', model: 'Tracer 9 GT+', yil: '2025' }), [['yamaha-yamt-vites-mili', 'ek']]);
+  no('Yamaha', 'MT-09 manuel', '2025'); no('Yamaha', 'MT-09 SP', '2025'); no('Yamaha', 'Tracer 7 GT', '2025'); no('Yamaha', 'MT-09 Y-AMT', '2023', 'yıl dışı');
+  // Ducati: SP2, R, Tricolore, Lamborghini kapsam dışı
+  no('Ducati', 'Streetfighter V4 SP2', '2025'); no('Ducati', 'Panigale V4 R', '2025'); no('Ducati', 'Panigale V4 Tricolore', '2025'); no('Ducati', 'Streetfighter V4 Lamborghini', '2025'); no('Ducati', 'Panigale V4 SP', '2025');
+  assert.deepStrictEqual(k({ marka: 'Ducati', model: 'Streetfighter V4 S', yil: '2026' }), [['ducati-v4-arka-fren', 'kesin']]);
+  // Harley Touring: Road Glide 3 (trike) ve Street Glide Ultra kapsam dışı; Softail'de Low Rider S/ST
+  no('Harley-Davidson', 'Road Glide 3', '2026'); no('Harley-Davidson', 'Street Glide Ultra', '2026'); no('Harley-Davidson', 'Tri Glide Ultra', '2026');
+  assert.deepStrictEqual(k({ marka: 'Harley-Davidson', model: 'Road Glide Limited', yil: '2026' }), [['harley-touring-vites-sensoru', 'kesin']]);
+  assert.deepStrictEqual(k({ marka: 'Harley-Davidson', model: 'CVO Street Glide ST', yil: '2026' }), [['harley-touring-vites-sensoru', 'kesin']]);
+  assert.deepStrictEqual(k({ marka: 'Harley-Davidson', model: 'Low Rider ST', yil: '2025' }), [['harley-softail-arka-fren', 'kesin']]);
+  assert.deepStrictEqual(k({ marka: 'Harley-Davidson', model: 'Low Rider S', yil: '2026' }), [['harley-softail-arka-fren', 'kesin']]);
+  no('Harley-Davidson', 'Fat Boy', '2025'); no('Harley-Davidson', 'Breakout', '2025');
+  // BMW sol kumanda: F 900 GS Adventure kapsam dışı
+  no('BMW', 'F 900 GS Adventure', '2026');
+  assert.deepStrictEqual(k({ marka: 'BMW', model: 'F 900 GS', yil: '2026' }), [['bmw-sol-kumanda', 'kesin']]);
+  // Honda Rebel ve Triumph: yıl aralıkları sürüme göre
+  no('Honda', 'Rebel 500', '2024', 'Rebel 500 2024 kapsam dışı'); no('Honda', 'Rebel 300', '2024');
+  assert.deepStrictEqual(k({ marka: 'Honda', model: 'Rebel 300', yil: '2025' }), [['honda-rebel-gidon', 'kesin']]);
+  no('Triumph', 'Street Twin', '2023', 'Street Twin yalnız 2022'); no('Triumph', 'Bonneville Bobber', '2023');
+  assert.deepStrictEqual(k({ marka: 'Triumph', model: 'Bonneville T120', yil: '2023' }), [['triumph-bonneville-alternator', 'kesin']]);
+  // neden: yıl eksik
+  assert.deepStrictEqual(k({ marka: '', model: 'honda nc 750 x dct' }), [['honda-nc750x-stator', 'yilYok']]);
+  // haric alanı olmayan eski kayıtlar çalışmaya devam eder
+  assert.deepStrictEqual(hbEsles([{ id: 'x', tur: 'geri', eslesme: [{ marka: 'Honda', model: ['nc750x'], yil: [2024, 2026] }] }], { marka: 'Honda', model: 'NC750X', yil: '2025' }).map(m => m.neden), ['kesin']);
+  // haric kartta görünmez: hbCard yalnız bilinen alanları yazar
+  assert.ok(!/haric/.test(grab(SITE, 'hbCard')), 'haber kartı haric alanını kullanmaz');
 });
 
 test('sayfa: zil, Haberler ve Hesabım aynı eşleştirmeyi kullanır; haber bildirimi #git/haber açar', () => {
@@ -155,7 +199,7 @@ test('push: 14 gün kuralı, bir kez, yalnız onaylı ve motoru eşleşen üye, 
   assert.deepStrictEqual(Object.keys(S.hbs), ['yeni|can']);
   await wait(50);
   const m = got('can'); assert.strictEqual(m.length, 1);
-  assert.deepStrictEqual(m[0], { title: '⚠ Geri çağırma: honda nc 750 x dct', body: 'NC750X: stator soketi · ⛔ Onarımdan önce sürmeyin uyarısı (ABD/Kanada)', url: '/#git/haber/yeni', tag: 'hb-yeni' });
+  assert.deepStrictEqual(m[0], { title: '⚠ Geri çağırma: honda nc 750 x dct', body: 'NC750X: stator soketi · ⛔ Onarımdan önce sürmeyin uyarısı (ABD/Kanada) · Model yılın yazılı değil: motorun kapsamda olabilir, şasi numaranla yetkili servise sor.', url: '/#git/haber/yeni', tag: 'hb-yeni' });
   for (const u of ['ali', 'kapali', 'onaysiz', 'bos']) assert.strictEqual(got(u).length, 0, u + ' almaz');
   assert.strictEqual(P.checkHaber(at('12:05')), 0, 'ikinci kez gönderilmez');
   // tercih açılınca kapalı olan üye alır (kaydı olmayan tür açık sayılır)
@@ -166,6 +210,20 @@ test('push: 14 gün kuralı, bir kez, yalnız onaylı ve motoru eşleşen üye, 
   S.push.bos.subs = subs; await wait(10); sent.length = 0;
   assert.strictEqual(P.checkHaber(at('12:20')), 1); await wait(50);
   assert.strictEqual(got('bos')[0].title, '⚠ Geri çağırma: Honda NC750X 2025');
+});
+
+test('push: sürümü belirsiz (ek) eşleşme telefona gitmez, yalnız yıl eksik (yilYok) gider', async () => {
+  process.env.PUSH_QUIET = 'off'; sent.length = 0;
+  const items = [{ id: 'yamt', t: day(2), tur: 'geri', marka: 'Yamaha', baslik: 'Y-AMT', eslesme: [{ marka: 'Yamaha', model: ['mt 09 y amt'], yil: [2024, 2026] }, { marka: 'Yamaha', model: ['mt 09'], yil: [2024, 2026], ek: true }] }];
+  const { S, P, got } = mk({ users: ['manuel', 'yamt', 'yilsiz'], items,
+    uye: { manuel: { marka: 'Yamaha', model: 'MT-09', yil: '2025' }, yamt: { marka: 'Yamaha', model: 'MT-09 Y-AMT', yil: '2025' } }, reg: { yilsiz: { bike: 'Yamaha MT-09 Y-AMT' } } });
+  assert.strictEqual(P.checkHaber(), 2);
+  assert.deepStrictEqual(Object.keys(S.hbs).sort(), ['yamt|yamt', 'yamt|yilsiz']);
+  await wait(50);
+  assert.strictEqual(got('manuel').length, 0, 'ek: telefona gitmez');
+  assert.ok(!/kapsamda olabilir/.test(got('yamt')[0].body), 'kesin');
+  assert.match(got('yilsiz')[0].body, /motorun kapsamda olabilir, şasi numaranla yetkili servise sor/, 'yilYok gövdesi');
+  assert.strictEqual(P.checkHaber(), 0, 'ek sonradan da gitmez');
 });
 
 test('push: gece 22:30–07:00 bekletilir; üye başına günde en çok 3', () => {

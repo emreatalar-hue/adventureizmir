@@ -36,11 +36,14 @@ function hbEsles(H,u){if(!Array.isArray(H)||!u||typeof u!=='object')return [];co
  for(const a of [...MK,...H.flatMap(it=>ES(it).map(e=>[N(e.marka)]))])if(a[0]&&a.some(k=>has(tx,k)))B.add(cn(a[0]));
  /* marka tahmininde yalnız ayırt edici kodlar: rakam içeren, boşluksuz en az 4 karakter */
  let tah=false;const ayirt=k=>{const s=N(k).replace(/ /g,'');return /\d/.test(s)&&s.length>=4};
- const hit=e=>{let r=0;for(const k of (Array.isArray(e.model)?e.model:[])){if(tah&&!ayirt(k))continue;const h=has(tx,k);if(h===1)return 1;if(h)r=2}return r};
+ const hit=e=>{if((Array.isArray(e.haric)?e.haric:[]).some(k=>has(tx,k)))return 0;let r=0;for(const k of (Array.isArray(e.model)?e.model:[])){if(tah&&!ayirt(k))continue;const h=has(tx,k);if(h===1)return 1;if(h)r=2}return r};
  if(!B.size){tah=true;const C=new Set();H.forEach(it=>ES(it).forEach(e=>{if(hit(e)===1)C.add(cn(e.marka))}));if(C.size===1)C.forEach(x=>B.add(x))}
  if(!B.size)return [];
  let y=parseInt(u.yil,10);if(!(y>=1950&&y<=2100)){const m=/(?:^| )(199\d|20[0-4]\d)(?= |$)/.exec(tx);y=m?+m[1]:0}
- return H.map(it=>{for(const e of ES(it)){if(!B.has(cn(e.marka)))continue;const h=hit(e);if(!h)continue;const Y=Array.isArray(e.yil)?e.yil:null;if(y&&Y&&(y<Y[0]||y>Y[1]))continue;return {it,kesin:!!(y&&Y&&h===1)}}return null}).filter(Boolean)}
+ /* bir haberin birden çok kaydı varsa en kesin sonuç alınır: kesin > yilYok > ek */
+ const RK={kesin:3,yilYok:2,ek:1};
+ return H.map(it=>{let best=null;for(const e of ES(it)){if(!B.has(cn(e.marka)))continue;const h=hit(e);if(!h)continue;const Y=Array.isArray(e.yil)?e.yil:null;if(y&&Y&&(y<Y[0]||y>Y[1]))continue;
+  const neden=h===2||e.ek===true?'ek':(Y&&!y)?'yilYok':'kesin';if(!best||RK[neden]>RK[best.neden])best={it,kesin:neden==='kesin',neden}}return best}).filter(Boolean)}
 function hbBikeList(u,rb){const a=[],S=(v,n)=>String(v||'').slice(0,n);if(u&&typeof u==='object'){if(u.marka||u.model)a.push({marka:S(u.marka,30),model:S(u.model,40),yil:S(u.yil,4)});(Array.isArray(u.diger)?u.diger:[]).slice(0,4).forEach(b=>{if(b&&(b.marka||b.model))a.push({marka:S(b.marka,30),model:S(b.model,40),yil:S(b.yil,4)})})}
  if(!a.length&&typeof rb==='string'&&rb.trim())a.push({marka:'',model:rb.trim().slice(0,80),yil:'',reg:1});return a}
 const wxText = x => { const p = []; if (x.kar) p.push('kar' + (x.sn > 0 ? ' (' + x.sn + ' cm)' : '')); if (x.buz) p.push((x.tn <= 0 ? 'don ve buzlanma' : 'buzlanma riski') + ' (en düşük ' + x.tn + ' °C)'); if (x.yag) p.push((x.gg ? 'gök gürültülü sağanak' : 'yağmur') + ' (' + [x.mm ? x.mm + ' mm' : '', x.pp ? '%' + x.pp : ''].filter(Boolean).join(', ') + ')'); return p.join(' · '); };
@@ -231,7 +234,7 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
   // Geri çağırma (Emre'nin kararı, 2026-12-21; tür: geri): public/data/haber.json'daki geri çağırma haberleri, motoru eşleşen
   // onaylı üyeye (Hesabım'daki motorlar, yoksa tur kaydındaki serbest metin; eşleştirme sitedekiyle aynı: hbEsles) haber × üye başına
   // bir kez gider. Yalnız tarihi son 14 gün içindeki haberler gönderilir (ilk çalışmada eski haberler gönderilmez). Gece beklenir
-  // (sabah 07:00'den sonraki ilk denetimde gider), üye başına günde en çok 3. Gönderilenler S.hbs'de ('haber|uid' → zaman; 30 gün, en çok 5000).
+  // (sabah 07:00'den sonraki ilk denetimde gider), üye başına günde en çok 3. Yalnız neden 'kesin' ya da 'yilYok' olan eşleşmeler gider ('ek' gitmez). Gönderilenler S.hbs'de ('haber|uid' → zaman; 30 gün, en çok 5000).
   if (!S.hbs || typeof S.hbs !== 'object' || Array.isArray(S.hbs)) S.hbs = {};
   const haberFile = path.join(path.dirname(indexFile), 'data', 'haber.json');
   let HBJ = { m: -1, items: [] };
@@ -259,11 +262,12 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
       const done = new Set(); let full = false;
       for (const b of bikes) {
         for (const m of hbEsles(fresh, b)) {
-          const it = m.it, k = it.id + '|' + uid; if (done.has(it.id) || Object.hasOwn(S.hbs, k)) continue;
+          // sürümü belirsiz eşleşme (ek) telefona gitmez; zilde ve sayfada "kesin değil" olarak görünür
+          const it = m.it, k = it.id + '|' + uid; if (m.neden === 'ek' || done.has(it.id) || Object.hasOwn(S.hbs, k)) continue;
           if (!quota(uid, 'geri')) { full = true; break; }
           done.add(it.id); S.hbs[k] = now; save();
           const lb = [b.marka, b.model].filter(Boolean).join(' ').trim(), nm = (hbNorm(lb).includes(hbNorm(it.marka)) ? lb : String(it.marka || '') + ' ' + lb).trim().slice(0, 60);
-          broadcast({ cat: 'geri', title: '⚠ Geri çağırma: ' + nm, body: String(it.baslik || '').slice(0, 140) + (it.surme ? ' · ⛔ Onarımdan önce sürmeyin uyarısı (ABD/Kanada)' : ''), url: '/#git/haber/' + encodeURIComponent(it.id), tag: 'hb-' + it.id, to: uid, now: 1 });
+          broadcast({ cat: 'geri', title: '⚠ Geri çağırma: ' + nm, body: String(it.baslik || '').slice(0, 140) + (it.surme ? ' · ⛔ Onarımdan önce sürmeyin uyarısı (ABD/Kanada)' : '') + (m.neden === 'yilYok' ? ' · Model yılın yazılı değil: motorun kapsamda olabilir, şasi numaranla yetkili servise sor.' : ''), url: '/#git/haber/' + encodeURIComponent(it.id), tag: 'hb-' + it.id, to: uid, now: 1 });
           n++;
         }
         if (full) break;

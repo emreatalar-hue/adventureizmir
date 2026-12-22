@@ -53,6 +53,12 @@
           "yil": [
             2025,
             2026
+          ],
+          "haric": [
+            "dark horse",
+            "sport chief",
+            "super chief",
+            "vintage"
           ]
         }
       ],
@@ -83,14 +89,36 @@
           "model": [
             "street glide",
             "road glide",
-            "flhx",
-            "fltrx",
+            "street glide limited",
+            "road glide limited",
+            "road glide police",
             "street glide st",
-            "road glide st"
+            "road glide st",
+            "flhx",
+            "flhxl",
+            "fltrx",
+            "fltrxl",
+            "fltrxp",
+            "flhxse",
+            "flhxlse",
+            "flhxstse",
+            "fltrxstse"
           ],
           "yil": [
             2026,
             2026
+          ],
+          "haric": [
+            "road glide 3",
+            "fltrt",
+            "tri glide",
+            "trike",
+            "street glide ultra",
+            "ultra",
+            "street glide special",
+            "road glide special",
+            "flhxs",
+            "fltrxs"
           ]
         }
       ],
@@ -152,12 +180,27 @@
         {
           "marka": "KTM",
           "model": [
-            "super duke",
+            "1290 super duke r",
+            "1390 super duke r",
+            "1290 super duke evo",
+            "1390 super duke evo",
+            "1290 super duke",
+            "1390 super duke",
             "super duke r"
           ],
           "yil": [
             2020,
             2026
+          ],
+          "haric": [
+            "990",
+            "890",
+            "790",
+            "690",
+            "390",
+            "200",
+            "125",
+            "gt"
           ]
         }
       ],
@@ -261,15 +304,60 @@
         {
           "marka": "Yamaha",
           "model": [
-            "mt-09",
-            "mt09",
-            "mt 09",
-            "tracer 9",
-            "tracer9"
+            "mt 09 y amt",
+            "mt09 y amt",
+            "mt 09 yamt"
           ],
           "yil": [
             2024,
             2026
+          ]
+        },
+        {
+          "marka": "Yamaha",
+          "model": [
+            "tracer 9 gt y amt",
+            "tracer9 gt y amt",
+            "tracer 9 y amt",
+            "tracer9 y amt"
+          ],
+          "yil": [
+            2025,
+            2026
+          ]
+        },
+        {
+          "marka": "Yamaha",
+          "model": [
+            "mt-09",
+            "mt09",
+            "mt 09"
+          ],
+          "yil": [
+            2024,
+            2026
+          ],
+          "ek": true,
+          "haric": [
+            "sp",
+            "manuel",
+            "manual"
+          ]
+        },
+        {
+          "marka": "Yamaha",
+          "model": [
+            "tracer 9 gt",
+            "tracer9 gt"
+          ],
+          "yil": [
+            2025,
+            2026
+          ],
+          "ek": true,
+          "haric": [
+            "manuel",
+            "manual"
           ]
         }
       ],
@@ -340,19 +428,70 @@
           "marka": "Honda",
           "model": [
             "rebel 300",
-            "rebel 500",
             "cmx300",
+            "cmx 300"
+          ],
+          "yil": [
+            2017,
+            2023
+          ]
+        },
+        {
+          "marka": "Honda",
+          "model": [
+            "rebel 300",
+            "cmx300",
+            "cmx 300"
+          ],
+          "yil": [
+            2025,
+            2026
+          ]
+        },
+        {
+          "marka": "Honda",
+          "model": [
+            "rebel 500",
             "cmx500",
-            "cmx 300",
-            "cmx 500",
+            "cmx 500"
+          ],
+          "yil": [
+            2017,
+            2023
+          ]
+        },
+        {
+          "marka": "Honda",
+          "model": [
+            "rebel 500",
+            "cmx500",
+            "cmx 500"
+          ],
+          "yil": [
+            2025,
+            2025
+          ]
+        },
+        {
+          "marka": "Honda",
+          "model": [
             "cl500",
-            "cl 500",
+            "cl 500"
+          ],
+          "yil": [
+            2023,
+            2025
+          ]
+        },
+        {
+          "marka": "Honda",
+          "model": [
             "scl500",
             "scl 500"
           ],
           "yil": [
-            2017,
-            2026
+            2025,
+            2025
           ]
         }
       ],
@@ -495,12 +634,15 @@
         {
           "marka": "Harley-Davidson",
           "model": [
+            "heritage classic",
             "heritage",
             "street bob",
-            "low rider",
+            "low rider s",
+            "low rider st",
             "flhc",
             "fxbb",
-            "fxlrs"
+            "fxlrs",
+            "fxlrst"
           ],
           "yil": [
             2025,
@@ -605,12 +747,19 @@
         {
           "marka": "Honda",
           "model": [
+            "cb1000 hornet",
+            "cb 1000 hornet",
             "cb1000",
             "cb 1000"
           ],
           "yil": [
             2025,
             2025
+          ],
+          "haric": [
+            "r",
+            "cb1000r",
+            "gt"
           ]
         }
       ],
@@ -639,24 +788,25 @@
         {
           "marka": "BMW",
           "model": [
-            "f 900",
-            "f900",
-            "f 800 gs",
-            "f800gs",
-            "f800 gs",
-            "s 1000 r",
-            "s1000r",
-            "r 1300 rs",
-            "r1300rs",
             "f 900 xr",
             "f 900 gs",
             "f 900 r",
+            "f 800 gs",
+            "f800gs",
+            "s 1000 r",
+            "s1000r",
             "s 1000 rr",
-            "s1000rr"
+            "s1000rr",
+            "r 1300 rs",
+            "r1300rs"
           ],
           "yil": [
             2026,
             2026
+          ],
+          "haric": [
+            "adventure",
+            "gsa"
           ]
         }
       ],
@@ -711,16 +861,39 @@
         {
           "marka": "Triumph",
           "model": [
-            "bonneville t1",
+            "bonneville t100",
+            "bonneville t120",
             "t100",
-            "t120",
+            "t120"
+          ],
+          "yil": [
+            2022,
+            2024
+          ],
+          "haric": [
+            "bobber",
+            "speedmaster"
+          ]
+        },
+        {
+          "marka": "Triumph",
+          "model": [
             "street twin",
-            "street scrambler",
+            "street scrambler"
+          ],
+          "yil": [
+            2022,
+            2022
+          ]
+        },
+        {
+          "marka": "Triumph",
+          "model": [
             "speed twin 900",
             "scrambler 900"
           ],
           "yil": [
-            2022,
+            2023,
             2024
           ]
         }
@@ -754,6 +927,13 @@
           "yil": [
             2025,
             2026
+          ],
+          "haric": [
+            "sp2",
+            "sp",
+            "r",
+            "tricolore",
+            "lamborghini"
           ]
         }
       ],
