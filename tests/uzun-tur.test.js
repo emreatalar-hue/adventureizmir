@@ -229,7 +229,7 @@ test('uzun gezi: adda/notta geçer, kartı var, açılış saatleriyle çelişme
 });
 
 test('özet kutusu: saat aralığı yalnız uzun turda', () => {
-  assert.ok(/aynı gün dönüş\$\{UZUN\(r\)\?` · <span class="sumt">/.test(s));
+  assert.ok(/aynı gün dönüş\$\{UZUN\(r\)\?`&nbsp;· <span class="sumt">/.test(s));
   assert.ok(/\.det \.sum\.sumu strong,\.det \.sum \.sumt\{white-space:nowrap\}/.test(s));
   assert.ok(s.includes('.det .sum.sumu strong{flex:none}'), 'kırılmayan süre yandaki metnin üstüne binmemeli');
   assert.ok(s.includes('<div class="sum${UZUN(r)?\' sumu\':\'\'}">'), 'eski rotalarda özet sınıfı aynı');
