@@ -120,6 +120,10 @@ test('kapsam dışı sürümler (haric) ve eşleşme nedeni', () => {
   no('Harley-Davidson', 'Road Glide 3', '2026'); no('Harley-Davidson', 'Street Glide Ultra', '2026'); no('Harley-Davidson', 'Tri Glide Ultra', '2026');
   assert.deepStrictEqual(k({ marka: 'Harley-Davidson', model: 'Road Glide Limited', yil: '2026' }), [['harley-touring-vites-sensoru', 'kesin']]);
   assert.deepStrictEqual(k({ marka: 'Harley-Davidson', model: 'CVO Street Glide ST', yil: '2026' }), [['harley-touring-vites-sensoru', 'kesin']]);
+  // NHTSA 26V730 yalnız FLHX, FLHXL, FLHXLSE, FLHXSE, FLHXSTSE, FLTRX, FLTRXL, FLTRXP, FLTRXSTSE: CVO Road Glide (FLTRXSE) ve Street Glide 3 Limited (trike) kapsam dışı
+  for (const u of [{ marka: '', model: 'Harley-Davidson CVO Road Glide 2026' }, { marka: 'Harley-Davidson', model: 'CVO Road Glide', yil: '2026' }, { marka: 'Harley', model: 'Road Glide CVO', yil: '2026' }, { marka: 'Harley-Davidson', model: 'FLTRXSE', yil: '2026' }, { marka: '', model: 'Harley-Davidson Street Glide 3 Limited 2026' }, { marka: 'Harley-Davidson', model: 'Street Glide 3 Limited', yil: '2026' }, { marka: 'Harley-Davidson', model: 'Road Glide 3', yil: '2026' }]) assert.deepStrictEqual(k(u), [], JSON.stringify(u) + ' kapsam dışı');
+  for (const u of [{ marka: 'Harley-Davidson', model: 'CVO Road Glide ST', yil: '2026' }, { marka: '', model: 'Harley-Davidson CVO Road Glide ST 2026' }, { marka: 'Harley-Davidson', model: 'CVO Street Glide', yil: '2026' }, { marka: 'Harley-Davidson', model: 'CVO Street Glide Limited', yil: '2026' }, { marka: 'Harley-Davidson', model: 'FLTRXSTSE', yil: '2026' }, { marka: 'Harley-Davidson', model: 'Street Glide', yil: '2026' }, { marka: 'Harley-Davidson', model: 'Road Glide', yil: '2026' }, { marka: 'Harley-Davidson', model: 'Road Glide Police', yil: '2026' }]) assert.deepStrictEqual(k(u), [['harley-touring-vites-sensoru', 'kesin']], JSON.stringify(u) + ' kapsam içi');
+  no('Harley-Davidson', 'CVO Road Glide ST', '2025', 'yalnız 2026');
   assert.deepStrictEqual(k({ marka: 'Harley-Davidson', model: 'Low Rider ST', yil: '2025' }), [['harley-softail-arka-fren', 'kesin']]);
   assert.deepStrictEqual(k({ marka: 'Harley-Davidson', model: 'Low Rider S', yil: '2026' }), [['harley-softail-arka-fren', 'kesin']]);
   no('Harley-Davidson', 'Fat Boy', '2025'); no('Harley-Davidson', 'Breakout', '2025');
@@ -127,8 +131,10 @@ test('kapsam dışı sürümler (haric) ve eşleşme nedeni', () => {
   no('BMW', 'F 900 GS Adventure', '2026');
   assert.deepStrictEqual(k({ marka: 'BMW', model: 'F 900 GS', yil: '2026' }), [['bmw-sol-kumanda', 'kesin']]);
   // Honda Rebel ve Triumph: yıl aralıkları sürüme göre
-  no('Honda', 'Rebel 500', '2024', 'Rebel 500 2024 kapsam dışı'); no('Honda', 'Rebel 300', '2024');
-  assert.deepStrictEqual(k({ marka: 'Honda', model: 'Rebel 300', yil: '2025' }), [['honda-rebel-gidon', 'kesin']]);
+  // NHTSA 26V146 (2023–2025 CMX300/CMX500/CL500) + 26V500: Rebel 300 2017–2026, Rebel 500 2017–2025
+  for (const [md, y] of [['Rebel 500', '2024'], ['Rebel 300', '2024'], ['CMX500', '2024'], ['Rebel 500', '2017'], ['Rebel 300', '2026'], ['Rebel 500', '2025'], ['CL500', '2024']]) assert.deepStrictEqual(k({ marka: 'Honda', model: md, yil: y }), [['honda-rebel-gidon', 'kesin']], md + ' ' + y + ' kapsam içi');
+  assert.deepStrictEqual(k({ marka: '', model: 'Honda Rebel 500 2024' }), [['honda-rebel-gidon', 'kesin']]);
+  no('Honda', 'Rebel 500', '2026', 'Rebel 500 2026 kapsam dışı'); no('Honda', 'Rebel 300', '2016'); no('Honda', 'CL500', '2026');
   no('Triumph', 'Street Twin', '2023', 'Street Twin yalnız 2022'); no('Triumph', 'Bonneville Bobber', '2023');
   assert.deepStrictEqual(k({ marka: 'Triumph', model: 'Bonneville T120', yil: '2023' }), [['triumph-bonneville-alternator', 'kesin']]);
   // neden: yıl eksik
@@ -145,6 +151,10 @@ test('sayfa: zil, Haberler ve Hesabım aynı eşleştirmeyi kullanır; haber bil
   assert.match(grab(SITE, 'hbNb'), /it\.tur!=='geri'/);
   assert.match(grab(SITE, 'hbNb'), /'#git\/haber\/'/);
   assert.match(grab(SITE, 'nbDeep'), /k==='haber'/);
+  // "Tümünü okundu say" geri çağırmayı panelden kaldırmaz (store.nbH'ye yazılmaz, yazılmışsa da gösterilir)
+  assert.match(grab(SITE, 'nbHid'), /startsWith\('hb\|'\)/);
+  assert.match(grab(SITE, 'nbPanelHTML'), /!nbHid\(x\.k\)\|\|!store\.nbH\.includes/);
+  assert.match(SITE, /store\.nbH=\[\.\.\.new Set\(\[\.\.\.store\.nbH,\.\.\.NBL\.filter\(x=>!x\.uid&&nbHid\(x\.k\)\)/);
   assert.match(grab(SITE, 'hbAcct'), /hbBikeList\(/);
   assert.ok(/\['geri','⚠️ Geri çağırma'/.test(SITE), 'bildirim tercihlerinde seçenek');
   assert.ok(CATS.includes('geri'));

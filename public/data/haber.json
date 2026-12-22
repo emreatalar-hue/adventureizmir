@@ -118,7 +118,27 @@
             "street glide special",
             "road glide special",
             "flhxs",
-            "fltrxs"
+            "fltrxs",
+            "street glide 3",
+            "glide 3",
+            "cvo road glide",
+            "road glide cvo",
+            "fltrxse"
+          ]
+        },
+        {
+          "marka": "Harley-Davidson",
+          "model": [
+            "cvo road glide st",
+            "road glide cvo st",
+            "fltrxstse"
+          ],
+          "yil": [
+            2026,
+            2026
+          ],
+          "haric": [
+            "trike"
           ]
         }
       ],
@@ -419,7 +439,7 @@
       "marka": "Honda",
       "tur": "geri",
       "baslik": "Rebel 300, Rebel 500, CL500 ve SCL500: gidon kilit vidası gevşeyebilir",
-      "modeller": "Rebel 300 / CMX300 (2017–2023, 2025–2026), Rebel 500 / CMX500 (2017–2023, 2025), CL500 (2023–2025), SCL500 (2025)",
+      "modeller": "Rebel 300 / CMX300 (2017–2026), Rebel 500 / CMX500 (2017–2025), CL500 (2023–2025), SCL500 (2025)",
       "ozet": "Gidon kilidinin vidası gevşeyip düşebilir ve şasi ile maşa arasına sıkışarak direksiyonu engelleyebilir. Mart 2026'daki kampanya Temmuz'da 2017'ye kadar uzanan modellerle genişletildi; ABD'de yaklaşık 44 bin motosiklet kapsamda.",
       "cozum": "Bayi yeni vida ve vida sabitleyici ile ücretsiz onarır.",
       "pazar": "ABD (NHTSA 26V146, genişletme 26V500)",
@@ -433,18 +453,6 @@
           ],
           "yil": [
             2017,
-            2023
-          ]
-        },
-        {
-          "marka": "Honda",
-          "model": [
-            "rebel 300",
-            "cmx300",
-            "cmx 300"
-          ],
-          "yil": [
-            2025,
             2026
           ]
         },
@@ -457,18 +465,6 @@
           ],
           "yil": [
             2017,
-            2023
-          ]
-        },
-        {
-          "marka": "Honda",
-          "model": [
-            "rebel 500",
-            "cmx500",
-            "cmx 500"
-          ],
-          "yil": [
-            2025,
             2025
           ]
         },
