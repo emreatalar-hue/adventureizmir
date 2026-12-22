@@ -70,11 +70,37 @@ test('yeni 6 rota: yu01–yu06, no 71–76, aynı yayın günü, uzun kademede, 
     assert.ok(D.lunch[r.plan.lunchKey] && D.lunch[r.plan.lunchKey].length >= 3, r.id + ' lokanta');
   });
   const iller = [['Bursa', 'İznik'], ['Balıkesir', 'Altınoluk'], ['Aizanoi'], ['Uşak'], ['Pamukkale'], ['Akyaka']];
-  // adın başındaki il/yer başlığı ("Uşak: …", "Muğla: …") rotanın gerçekten geçtiği bir durak olmalı
-  N.forEach(r => { const m = /^([^:]+):/.exec(r.name); if (m && !/ /.test(m[1])) assert.ok(r.pts.some(p => p[0].includes(m[1])), r.id + ' başlık ' + m[1]); });
-  assert.strictEqual(N[3].name, 'Uşak: Ulubey Kanyonu ve Nysa');
+  assert.deepStrictEqual(Array.from(N, r => r.name), ['Bursa ve İznik: Ulu Cami, Ayasofya ve surlar', "Ayvalık'tan Kaz Dağları eteğine: Altınoluk ve Zeytinli",
+    'Kula, Gediz ve Simav yollarından Aizanoi', 'Ulubey Kanyonu ve Nysa', 'Pamukkale, Laodikeia ve Sardes', 'Muğla: Akyaka ve Gökova Körfezi']);
   assert.ok(N.every(r => !/Kaz Dağı(?!ları)/.test(JSON.stringify(r))), 'Kaz Dağları');
   N.forEach((r, i) => assert.ok(iller[i].every(n => r.pts.some(p => p[0].includes(n))), r.id + ' ' + iller[i]));
+});
+
+// "İl: A, B ve C" kalıbındaki adda iki noktadan sonra sayılan her yer o ilde olmalı (Nysa Aydın'da, Ulubey Uşak'ta…)
+const YER_IL = { Akyaka: 'Muğla', 'Gökova Körfezi': 'Muğla', 'Ulubey Kanyonu': 'Uşak', Nysa: 'Aydın', Aizanoi: 'Kütahya', Simav: 'Kütahya', Gediz: 'Kütahya', Kula: 'Manisa',
+  Sardes: 'Manisa', Pamukkale: 'Denizli', Laodikeia: 'Denizli', Ayvalık: 'Balıkesir', Altınoluk: 'Balıkesir', Zeytinli: 'Balıkesir', Bursa: 'Bursa', İznik: 'Bursa' };
+const ILLER = new Set(Object.values(YER_IL).concat(['İzmir']));
+// adda gezilecek yer gibi geçen her yerin programda süresi (dk) ayrılmış satırı (ya da öğle durağı)
+const ADYER = { yu01: { Bursa: 'Bursa', 'Ulu Cami': 'Bursa', 'Ayasofya': 'Ayasofya ve İznik surları', surlar: 'Ayasofya ve İznik surları', İznik: 'İznik' },
+  yu02: { Ayvalık: 'Ayvalık', Altınoluk: 'Altınoluk', Zeytinli: 'Zeytinli' }, yu03: { Aizanoi: 'Aizanoi · Çavdarhisar', Simav: 'Simav' },
+  yu04: { 'Ulubey Kanyonu': 'Ulubey', Nysa: 'Nysa' }, yu05: { Pamukkale: 'Pamukkale', Laodikeia: 'Laodikeia', Sardes: 'Sardes' }, yu06: { Akyaka: 'Akyaka', 'Gökova Körfezi': 'Akyaka' } };
+test('ad: il başlığındaki yerler o ilde; adda geçen yerlere programda süre ayrılmış', () => {
+  assert.strictEqual(D.routes.length, 76);
+  const T = t => { const m = /(\d\d):(\d\d)–(\d\d):(\d\d)/.exec(t); return m ? (+m[3] * 60 + +m[4]) - (+m[1] * 60 + +m[2]) : 0; };
+  let il = 0;
+  D.routes.slice(70).forEach(r => {
+    const m = /^([^:]+): (.+)$/.exec(r.name);
+    if (m && !/ /.test(m[1])) {
+      assert.ok(ILLER.has(m[1]), r.id + ' adın başı il olmalı: ' + m[1]); il++;
+      m[2].split(/, | ve /).forEach(y => assert.strictEqual(YER_IL[y], m[1], r.id + ' ' + y + ' ' + m[1] + ' ilinde değil'));
+    }
+    Object.entries(ADYER[r.id]).forEach(([ad, sat]) => {
+      assert.ok(r.name.includes(ad), r.id + ' adda ' + ad);
+      const row = r.plan.rows.find(x => x[1] === sat); assert.ok(row && (row[2] === 'lunch' || T(row[0]) >= 15), r.id + ' ' + ad + ': süre yok');
+    });
+  });
+  assert.strictEqual(il, 1, 'yalnız yu06 il başlıklı');
+  assert.ok(!/Uşak'tan/.test(D.routes.find(r => r.id === 'yu04').note), "yu04 notu Uşak'ta gezi izlenimi vermemeli");
 });
 
 test('kademe: rotaya sığan en erken dönüş kademesi seçilmiş', () => {
