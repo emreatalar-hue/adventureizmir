@@ -22,7 +22,7 @@ function kur() {
   const el = Object.assign(olaylar(), {
     id: 'harita', classList: cls(), style: {}, querySelector: s => (s === 'svg' ? svg : null), querySelectorAll: () => [], appendChild: c => { el._ctl = c; },
     getBoundingClientRect: () => { el._rect = (el._rect || 0) + 1; return { left: 0, top: 0, width: 400, height: 300, right: 400, bottom: 300 }; },
-    closest: () => null, setPointerCapture() {}, contains: () => true
+    closest: () => null, setPointerCapture() {}, contains: () => true, isConnected: true
   });
   const buttons = [0, 1, 2].map(() => ({ onclick: null }));
   const ctx = {
@@ -51,7 +51,7 @@ test('sürükleme ve atalet sırasında drawMap çağrılmaz, bitince bir kez ç
   for (let i = 1; i <= 40; i++) { k.el.fire('pointermove', k.pe('pointermove', 1, 100 + i * 12, 100 + i * 5)); k.kare(); }
   assert.strictEqual(k.ctx.drawn, 0, 'kenardan çok uzağa kayınca da hareket sırasında çizim yok');
   assert.ok(k.svg.style.transform.includes('translate'), 'hareket CSS dönüşümüyle');
-  assert.ok(k.el.classList.contains('mv'), 'hareket sınıfı (will-change) yalnız hareket sırasında');
+  assert.ok(k.el.classList.contains('mv'), 'hareket sınıfı hareket sırasında');
   assert.ok(k.el._rect <= 1, 'kutu ölçüsü hareket başında bir kez alınır');
   k.win.fire('pointerup', k.pe('pointerup', 1, 580, 300));
   for (let i = 0; i < 200 && k.ctx.drawn === 0; i++) k.kare();
@@ -124,4 +124,35 @@ test('planlayıcı: hareket sırasında viewBox değişmez, plMap çağrılmaz; 
   assert.ok(html.slice(p, q).includes('function plMvEnd()'), 'hareket sonu tek çizim');
   const m = html.indexOf('function plMap(){');
   assert.ok(html.slice(m, m + 200).includes('if(plBusy()){PL._dq=1;return}'), 'plMap hareket sırasında bekletir');
+});
+
+test('işaret katmanı: mz sırasında extra simgeleri de gizlenir; hayalet katman yok', () => {
+  const css = html.match(/\.fig\.pz\.mz>svg[^{]*\{visibility:hidden\}/);
+  assert.ok(css, 'mz gizleme kuralı');
+  for (const k of ['.mko', 'text', 'g[transform]', '.xmk']) assert.ok(css[0].includes(k), 'gizlenir: ' + k);
+  const he = html.slice(html.indexOf('function heroExtra('), html.indexOf('function pzW('));
+  assert.ok(/<path class="xmk"/.test(he), 'dağ simgesi işaretli');
+  assert.ok(/<g transform="translate\(\$\{W-30\},70\)">/.test(he), 'pusula g[transform] ile gizlenir');
+  const gr = html.indexOf('extra:({P})=>{let h=\'\';pp.forEach');
+  assert.ok(gr > 0 && /<g transform="translate\(/.test(html.slice(gr, gr + 300)), 'grup turu durma halkası g[transform]');
+  assert.ok(!/mapGhost|\.mgh\b|svg\.mgh/.test(html), 'mapGhost / .mgh yok');
+  assert.ok(!/animation:mzin/.test(html), 'bırakınca boyama uzatan belirme geçişi yok');
+});
+
+test('harita dokunma sürerken sayfadan kaldırılırsa pencere touchmove dinleyicisi bırakılır', () => {
+  const k = kur(); k.ctx.ontouchstart = null; k.ctx.enablePanZoom(k.el);
+  const t = (id, x, y) => ({ identifier: id, clientX: x, clientY: y });
+  const two = [t(0, 150, 150), t(1, 250, 150)];
+  k.el.fire('touchstart', { touches: [two[0]], changedTouches: [two[0]] });
+  k.el.fire('touchstart', { touches: two, changedTouches: [two[1]] });
+  assert.strictEqual((k.win.h.touchmove || []).length, 1, 'iki parmakta pencere touchmove eklendi');
+  const mk = () => ({ touches: [t(0, 140, 150), t(1, 260, 150)], changedTouches: [], cancelable: true, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } });
+  const e1 = mk(); k.win.fire('touchmove', e1); assert.ok(e1.defaultPrevented, 'bağlıyken engellenir');
+  k.el.isConnected = false;
+  const e2 = mk(); k.win.fire('touchmove', e2);
+  assert.strictEqual(e2.defaultPrevented, false, 'kaldırılınca engellenmez');
+  assert.strictEqual((k.win.h.touchmove || []).length, 0, 'pencere touchmove kaldırıldı');
+  assert.strictEqual((k.win.h.touchend || []).length, 0, 'pencere touchend kaldırıldı');
+  const e3 = mk(); k.win.fire('touchmove', e3); assert.strictEqual(e3.defaultPrevented, false, 'sonraki touchmove serbest');
+  assert.ok(!k.ctx.mvBusy(k.el), 'hareket durumu sıfırlandı');
 });
