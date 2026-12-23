@@ -10,8 +10,8 @@ const line = p => { const i = s.indexOf(p); assert.ok(i >= 0, p); return s.slice
 const grab = n => { const i = s.indexOf('function ' + n + '('); assert.ok(i >= 0, n); let d = 0; const j = s.indexOf('{', i); for (let k = j; k < s.length; k++) { if (s[k] === '{') d++; else if (s[k] === '}') { d--; if (!d) return s.slice(i, k + 1); } } };
 const D = (() => { const i = s.indexOf('<script>window.D='), j = s.indexOf('</script>', i); const c = { window: {} }; vm.createContext(c); vm.runInContext(s.slice(i + 8, j), c); return c.window.D; })();
 D.hosp = JSON.parse(fs.readFileSync(path.join(__dirname, '../public/data/osm.json'), 'utf8')).hosp;
-const F = new Function('D', [line('const kmD='), 'const GSC=new WeakMap();' + grab('geoSample'), grab('along'), line('const hospNm='), line('const HL='), line('const HOSPV='), line('const HOSPU='), line('const hospLo='), grab('hospUz'), grab('hospKind'), line('const hospIn='), line('const hospRank='),line('const HOSPE='), grab('hospPick'), 'return {along,hospNm,hospKind,hospUz,hospIn,hospPick}'].join('\n'))(D);
-const { along, hospNm, hospKind, hospUz, hospIn, hospPick } = F;
+const F = new Function('D', [line('const kmD='), 'const GSC=new WeakMap();' + grab('geoSample'), grab('along'), line('const hospNm='), line('const hospAs='), line('const HL='), line('const HOSPV='), line('const HOSPU='),line('const HOSPG='),line('const HOSPAD='), line('const hospLo='), grab('hospUz'), grab('hospKind'), line('const hospIn='), line('const hospRank='),line('const HOSPE='), grab('hospPick'), 'return {along,hospNm,hospAs,HOSPAD,hospKind,hospUz,hospIn,hospPick}'].join('\n'))(D);
+const { along, hospNm, hospAs, HOSPAD, hospKind, hospUz, hospIn, hospPick } = F;
 const K = n => F.hospKind([0, 0, n, '', '']);
 
 // 1bac9d4'teki liste: uzmanlık süzgeci (Göztepe/Gözde/Saruhanlı'yı da yanlışlıkla eliyordu), dilim başına km'si en küçük kayıt.
@@ -23,14 +23,35 @@ function oldPick(geo) {
 const nm = x => hospNm(x.x[2]).toLocaleLowerCase('tr'), bk = x => Math.floor(x.km / 60);
 
 test('hospKind: türler', () => {
-  for (const n of ['Göztepe Prof. Dr. Süleyman Yalçın Şehir Hastanesi', 'Medical Park Göztepe', 'Aksu Özel Göztepe Hastanesi', 'Özel Gözde İzmir Hastanesi', 'Gözde Hastanesi Kuşadası', 'Söke Fehime Faik Kocagöz Devlet Hastanesi', 'Saruhanlı Devlet Hastanesi', 'Ruhi Tingiz Devlet Hastanesi', 'Refik Saime Koyuncu Kadınhanı Devlet Hastanesi', 'Medicana İnternational İzmir Hastanesi', 'Acıbadem Eskişehir Hastanesi', 'İzmir Bayraklı Entegre Sağlık Kampüsü', 'Eskişehir Osmangazi Üniversitesi Tıp Fakültesi Hastanesi', 'Acil Girişi', 'Tıbbi Gözlem Kliniği', 'Organ Nakli ve Diyaliz Hastanesi', 'Aile Hastanesi', 'AsMed', 'Urla Devlet Hastanesi Güzelbahçe Polikliniği'])
+  for (const n of ['Göztepe Prof. Dr. Süleyman Yalçın Şehir Hastanesi', 'Medical Park Göztepe', 'Aksu Özel Göztepe Hastanesi', 'Özel Gözde İzmir Hastanesi', 'Gözde Hastanesi Kuşadası', 'Söke Fehime Faik Kocagöz Devlet Hastanesi', 'Saruhanlı Devlet Hastanesi', 'Ruhi Tingiz Devlet Hastanesi', 'Refik Saime Koyuncu Kadınhanı Devlet Hastanesi', 'Medicana İnternational İzmir Hastanesi', 'Acıbadem Eskişehir Hastanesi', 'İzmir Bayraklı Entegre Sağlık Kampüsü', 'Eskişehir Osmangazi Üniversitesi Tıp Fakültesi Hastanesi', 'Acil Girişi', 'Organ Nakli ve Diyaliz Hastanesi', 'Aile Hastanesi', 'Urla Devlet Hastanesi Güzelbahçe Polikliniği'])
     assert.strictEqual(K(n), 'genel', n);
   for (const n of ['Ege Üniversitesi Çocuk Hastanesi', 'Behçet Uz Çocuk Hastanesi', 'Karşıyaka Göz Hastanesi', 'Dünyagöz Hastanesi', 'Dünya Göz', 'Veni Vidi Göz', 'Kuzey Göz Hastalıkları Merkezi', 'Bornova Ağız ve Diş Sağlığı Merkezi (Çınarlı)', 'Diş Hekimi Anıl Aslan', 'Fizik Tedavi ve Rehabilitasyon Hastanesi', 'Manisa Ruh Sağlığı ve Hastalıkları Hastanesi', 'Psikiyatri Kliniği', 'Çınarlı Kadın Doğum Hastanesi', 'Zübeyde Hanım Doğumevi', 'Onkoloji Hastanesi', 'Özel ECM Köroğlu Plastik Estetik ve Rekonstrüktif Cerrahi Me', 'İstanbul Üniversitesi Kardiyoloji enistitusu', 'SÜLEYMANİYE KADIN DOĞUM VE ÇOCUK HASTANESİ'])
     assert.strictEqual(K(n), 'uzman', n);
   for (const n of ['Yazır Aile Sağlığı Merkezi', 'Fatih ASM', 'Erdoğan Şahinoğlu A. S. M', 'Maltepe 4 Nolu Aile Hekimliği', 'Edremit Narlı Sağlık Evi', 'Bozburun sağlık ocağı', 'Yukarı Yenice Sağlıkocağı', 'Orçun Eczanesi', 'Özel Derman Diyaliz Merkezi', 'Atatürk Devlet Hastanesi Hemodiyaliz Ünitesi', 'Akhisar Mustafa Kirazoğlu Devlet Hastahanesi Eski Bina', 'Atatürk Devlet Hastanesi Ek Hizmet Binası'])
     assert.strictEqual(K(n), 'degil', n);
+  for (const n of ['SAGLIK OCAGI', 'Özel Oksijen Sağlık Kabini', 'Enez Çok Programlı Anadolu Lisesi', 'Fatsa İlçe Sağlık Müdürlüğü', 'Özel İzmir Ege Laboratuarı', 'Trakyum Optik', 'İstanbullu OSGB', 'Bergama Toplum Sağlığı Merkezi', 'Kadıköy Verem Savaş Dispanseri', '112 Acil Anadolu Komuta Kontrol Merkezi', 'Uzman Klinik Psikolog Zümrüt Çetin', 'Vize 3 No\'lu Acil Sağlık Hizmetleri İstasyonu', 'Alpha Hair Central', 'Tuzla Termal Tesisleri'])
+    assert.strictEqual(K(n), 'degil', n);
+  for (const n of ['Dunya Goz Hastanesi', 'Dunyagoz Hastanesi', 'Goznuru Goz Hastanesi', 'Dent Halikarnas', 'NGY Med Dental Clinic', 'Eye Surgery Antalya', 'AMATEM', 'Bağcılar Meydan TRSM', 'İstanbul Tüpbebek', 'Kadin Dogum ve Cocuk Hastanesi', 'Agiz ve Dis Sagligi Merkezi', 'Ruh Sagligi Hastanesi'])
+    assert.strictEqual(K(n), 'uzman', n);
+  for (const n of ['Saydam Tıp Merkezi ve Cerrahi Birimi', 'Manisa Şehir Hastanesi', 'Medicana', 'Acıbadem', 'Delice Devlet Hastanesi ve 112 Acil Yardım Merkezi'])
+    assert.strictEqual(K(n), 'genel', n);
+  assert.strictEqual(K('Bilinmeyen Yer'), 'belirsiz');
   for (const n of ['Petcode Hayvan Hastanesi', 'Resul Ülkümen Veteriner Kliniği']) assert.strictEqual(K(n), 'vet', n);
   assert.strictEqual(hospUz([0, 0, 'Ege Üniversitesi Çocuk Hastanesi']), 'Çocuk Hastanesi');
+});
+
+test('olumlu işareti olmayan her kayıt HOSPAD tablosunda karara bağlanmış', () => {
+  const und = D.hosp.filter(h => hospKind(h) === 'belirsiz' && !HOSPAD[hospAs(hospNm(h[2]))]).map(h => h[2]);
+  assert.deepStrictEqual(und, []);
+  assert.ok(D.hosp.length >= 1928);
+  D.hosp.filter(h => hospKind(h) === 'belirsiz').forEach(h => assert.ok(!hospIn(h), h[2]));
+});
+
+test('Oksijen Sağlık Kabini listelerden çıktı', () => {
+  for (const id of ['yk08', 'yk09', 'yk11', 'yk12', 'b37', 'b43', 'e14']) {
+    const r = D.routes.find(r => r.id === id); assert.ok(r, id);
+    assert.ok(!hospPick(r.geo).some(x => /oksijen/i.test(x.x[2])), id);
+  }
 });
 
 test('hospIn: genel her zaman, uzman yalnız acil servisle; değil/vet hiç', () => {
