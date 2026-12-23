@@ -29,28 +29,39 @@ function nbWxDays(w,d0s,today,tourD){const out=[];if(!Array.isArray(w)||!Array.i
 // ---------- geri çağırma eşleştirmesi (index.html'deki hbEsles / hbBikeList ile birebir aynı; test ikisini karşılaştırır) ----------
 function hbEsles(H,u){if(!Array.isArray(H)||!u||typeof u!=='object')return [];
  /* Türkçe ek kesme işaretiyle atılır (NC750X'im, nc750x’in → nc750x); ardından küçük harf, aksansız, yalnız harf/rakam */
- const N=s=>String(s||'').toLocaleLowerCase('tr').replace(/([0-9a-zçğıöşüâîû])['’‘´ʼ`][a-zçğıöşüâîû]*/g,'$1').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]+/g,' ').trim();
- /* SEP: motorları ayıran bağlaçlar; SW: yok sayılan sözcükler; EK: yalnız bu model ekleri "başka sürüm olabilir" sayılır; DON: donanım sözcükleri (DCT, ABS) atlanır */
- const SEP=new Set(['ve','ile','veya','yada','ya','hem']),SW=new Set(['de','da','ki','mi','mu','bir','iki','var','benim','motorum','motorumun','model','modeli','yil','yili','yilli','olan','eskiden','simdi']),
-  EK=new Set(['r','s','rr','sp','gt','gtl','xd','se','st','rs','x','l','c','n','f','v','ra','rx','sx','tr','gs','xr','cx','cs','lc','xt','xe','dx']),DON=new Set(['dct','abs','cbs','tcs']);
+ const AP=/([0-9A-Za-zÇĞİÖŞÜçğıöşüÂÎÛâîû])['’‘´ʼ`][A-Za-zÇĞİÖŞÜçğıöşüÂÎÛâîû]*/g;
+ const N=s=>String(s||'').toLocaleLowerCase('tr').replace(AP,'$1').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]+/g,' ').trim();
+ /* SEP: motorları her zaman ayıran bağlaçlar; SW: yok sayılan sözcükler; HEP: yılı bütün motorlara uygulayan sözcükler; EK: yalnız bu model ekleri "başka sürüm olabilir" sayılır; DON: donanım sözcükleri (DCT, ABS) atlanır */
+ const SEP=new Set(['ve','ile','veya','yada','ya','hem']),HEP=new Set(['ikisi','ikiside','hepsi','hepside','her']),SW=new Set(['de','da','ki','mi','mu','bir','iki','var','benim','motorum','motorumun','model','modeli','yil','yili','yilli','olan','eskiden','simdi',...HEP]),
+  EK=new Set(['r','s','rr','sp','gt','gtl','xd','se','st','rs','x','l','c','n','f','v','ra','rx','sx','tr','gs','xr','cx','cs','lc','xt','xe','dx']),DON=new Set(['dct','abs','cbs','tcs']),YR=/^(199\d|20[0-4]\d)$/;
  /* 0 yok, 1 tam sözcük, 2 ardından model eki var (başka bir model olabilir) */
  const has=(t,k)=>{const ks=N(k).replace(/ /g,'');if(!ks||!t)return 0;const tk=t.split(' ');let r=0;for(let i=0;i<tk.length;i++){let j=i,c='';while(j<tk.length&&c.length<ks.length)c+=tk[j++];if(c===ks){while(DON.has(tk[j]||''))j++;if(!EK.has(tk[j]||''))return 1;r=2}}return r};
  const MK=[['honda'],['yamaha'],['kawasaki'],['suzuki'],['bmw','bmw motorrad'],['ktm'],['ducati'],['triumph'],['harley davidson','harley','h d'],['indian'],['cfmoto','cf moto'],['aprilia'],['moto guzzi','guzzi'],['mv agusta'],['benelli'],['royal enfield','enfield'],['husqvarna'],['gasgas','gas gas'],['voge'],['kymco'],['sym'],['qj motor','qjmotor'],['zontes'],['bajaj'],['tvs'],['hero'],['mondial'],['rks'],['kuba'],['piaggio'],['vespa'],['peugeot'],['hyosung'],['can am','canam'],['polaris'],['bimota'],['beta'],['sherco'],['fantic'],['arora'],['yuki'],['brixton'],['keeway'],['daelim'],['lifan'],['loncin'],['zongshen'],['norton'],['cagiva'],['gilera'],['derbi'],['rieju'],['kanuni'],['super soco'],['moto morini','morini'],['swm'],['ural'],['jawa'],['kove'],['benda'],['colove'],['mash'],['husaberg']];
  const ES=it=>it&&Array.isArray(it.eslesme)?it.eslesme.filter(e=>e&&typeof e==='object'):[],cn=s=>{const t=N(s);for(const a of MK)if(a.some(k=>has(t,k)))return a[0];return t};
- /* birden çok motor ("X ve Y", "X, Y", "X / Y", "X + Y", "X ile Y") ayrı ayrı değerlendirilir; yalnız yıl/dolgu sözcüğü olan parça komşusuna katılır ("NC750X, 2024 model") */
- const pa=[];String(u.model||'').split(/[,;\/|&\n]|\s\+/).forEach(p=>{let c=[];for(const w of N(p).split(' ')){if(SEP.has(w)){pa.push(c.join(' '));c=[]}else if(w)c.push(w)}pa.push(c.join(' '))});
- const sg=[];let cr='';for(const p of pa){if(!p)continue;if(p.split(' ').every(w=>SW.has(w)||/^(199\d|20[0-4]\d)$/.test(w))){if(sg.length)sg[sg.length-1]+=' '+p;else cr+=(cr?' ':'')+p}else{sg.push(cr?cr+' '+p:p);cr=''}}if(!sg.length)sg.push(cr);
- const mf=N(u.marka),M0=mf?cn(mf):'',BR=[...MK,...H.flatMap(it=>ES(it).map(e=>[N(e.marka)]))],yu=parseInt(u.yil,10);
+ const mf=N(u.marka),M0=mf?cn(mf):'',BR=[...MK,...H.flatMap(it=>ES(it).map(e=>[N(e.marka)]))],yu=parseInt(u.yil,10),YU=yu>=1950&&yu<=2100;
+ const KEYS=H.flatMap(it=>ES(it).flatMap(e=>Array.isArray(e.model)?e.model:[])),own=t=>{const B=new Set();for(const a of BR)if(a[0]&&a.some(k=>has(t,k)))B.add(cn(a[0]));return B};
+ /* birden çok motor: "ve/ile/veya/ya da" her zaman ayırır; "," "/" "+" ";" ile ayrılan parça kendi markası, bir haber anahtarı ya da model kodu (harf+rakam) yoksa soldakine katılır ("Panigale V4 / R", "MT-09, Y-AMT");
+    yalnız yıl/dolgu sözcüğünden oluşan parça da soldakine katılır ("NC750X, 2024 model", "NC750X 2023 ve 2025") */
+ const sub=[];String(u.model||'').split(/[,;\/|&\n]|\s\+/).forEach((p,pi)=>{let c={w:[],r:[],f:pi>0};for(const rw of p.split(/\s+/)){const w=N(rw).split(' ').filter(Boolean);if(!w.length)continue;if(w.length===1&&SEP.has(w[0])){sub.push(c);c={w:[],r:[],f:false}}else{c.w.push(...w);c.r.push(rw)}}sub.push(c)});
+ const sg=[];let cr=null;for(const s of sub){if(!s.w.length)continue;const t=s.w.join(' '),triv=s.w.every(w=>SW.has(w)||YR.test(w)),weak=s.f&&!own(t).size&&!KEYS.some(k=>has(t,k))&&!s.w.some(w=>/[a-z]/.test(w)&&/\d/.test(w)&&w.length>=3);
+  if((triv||weak)&&sg.length){const L=sg[sg.length-1];L.w.push(...s.w);L.r.push(...s.r)}else if(triv){cr=cr?{w:[...cr.w,...s.w],r:[...cr.r,...s.r]}:{w:[...s.w],r:[...s.r]}}else{sg.push(cr?{w:[...cr.w,...s.w],r:[...cr.r,...s.r]}:{w:[...s.w],r:[...s.r]});cr=null}}
+ if(!sg.length)sg.push(cr||{w:[],r:[]});
+ /* "ikisi de 2025", "hepsi 2024": yıl, yılı yazılmamış bütün motorlara uygulanır */
+ const yrs=s=>s.w.filter(w=>YR.test(w)).map(Number),G=sg.filter(s=>s.w.some(w=>HEP.has(w))).flatMap(yrs);
  /* marka tahmininde yalnız ayırt edici kodlar: rakam içeren, boşluksuz en az 4 karakter */
  const ayirt=k=>{const s=N(k).replace(/ /g,'');return /\d/.test(s)&&s.length>=4};
  const hit=(e,tx,tah)=>{if((Array.isArray(e.haric)?e.haric:[]).some(k=>has(tx,k)))return 0;let r=0;for(const k of (Array.isArray(e.model)?e.model:[])){if(tah&&!ayirt(k))continue;const h=has(tx,k);if(h===1)return 1;if(h)r=2}return r};
  /* bir haberin birden çok kaydı ya da yazıda birden çok motor varsa en kesin sonuç alınır: kesin > yilYok > ek */
  const RK={kesin:3,yilYok:2,ek:1};
- const one=tx=>{const B=new Set();if(M0)B.add(M0);for(const a of BR)if(a[0]&&a.some(k=>has(tx,k)))B.add(cn(a[0]));let tah=false;
-  if(!B.size){tah=true;const C=new Set();H.forEach(it=>ES(it).forEach(e=>{if(hit(e,tx,true)===1)C.add(cn(e.marka))}));if(C.size===1)C.forEach(x=>B.add(x))}
-  if(!B.size)return null;let y=yu;if(!(y>=1950&&y<=2100)){const m=/(?:^| )(199\d|20[0-4]\d)(?= |$)/.exec(tx);y=m?+m[1]:0}
-  return H.map(it=>{let best=null;for(const e of ES(it)){if(!B.has(cn(e.marka)))continue;const h=hit(e,tx,tah);if(!h)continue;const Y=Array.isArray(e.yil)?e.yil:null;if(y&&Y&&(y<Y[0]||y>Y[1]))continue;
-   const neden=h===2||e.ek===true?'ek':(Y&&!y)?'yilYok':'kesin';if(!best||RK[neden]>RK[best.neden])best={it,kesin:neden==='kesin',neden}}return best})};
+ /* gösterim: yalnız eşleşen parça, markası yazıda yoksa haberdeki marka başta (dolgu sözcükleri ve kesme işaretli ek atılır) */
+ const ad=(s,ob,e)=>{let p=s.r.map(x=>x.replace(AP,'$1').replace(/[()[\]"]/g,'')).filter(x=>{const w=N(x).split(' ').filter(Boolean);return w.length&&!w.every(v=>SW.has(v)||SEP.has(v))}).join(' ');if(!ob)p=String(e.marka||'')+' '+p;if(YU&&!yrs(s).includes(yu))p+=' ('+yu+')';return p.replace(/\s+/g,' ').trim().slice(0,60)};
+ let LB=null;
+ const one=s=>{const tx=s.w.join(' '),OB=own(tx),B=new Set(OB);if(M0)B.add(M0);let tah=false;
+  if(!B.size&&LB)LB.forEach(x=>B.add(x));if(B.size)LB=new Set(B);
+  else{tah=true;const C=new Set();H.forEach(it=>ES(it).forEach(e=>{if(hit(e,tx,true)===1)C.add(cn(e.marka))}));if(C.size===1)C.forEach(x=>B.add(x))}
+  if(!B.size)return null;let ys=YU?[yu]:yrs(s);if(!ys.length)ys=G;
+  return H.map(it=>{let best=null;for(const e of ES(it)){if(!B.has(cn(e.marka)))continue;const h=hit(e,tx,tah);if(!h)continue;const Y=Array.isArray(e.yil)?e.yil:null;if(ys.length&&Y&&!ys.some(y=>y>=Y[0]&&y<=Y[1]))continue;
+   const neden=h===2||e.ek===true?'ek':(Y&&!ys.length)?'yilYok':'kesin';if(!best||RK[neden]>RK[best.neden])best={it,kesin:neden==='kesin',neden,p:ad(s,OB.size>0,e)}}return best})};
  const R=sg.map(one).filter(Boolean);
  return H.map((it,i)=>{let b=null;for(const r of R){const x=r[i];if(x&&(!b||RK[x.neden]>RK[b.neden]))b=x}return b}).filter(Boolean)}
 function hbBikeList(u,rb){const a=[],S=(v,n)=>String(v||'').slice(0,n);if(u&&typeof u==='object'){if(u.marka||u.model)a.push({marka:S(u.marka,30),model:S(u.model,40),yil:S(u.yil,4)});(Array.isArray(u.diger)?u.diger:[]).slice(0,4).forEach(b=>{if(b&&(b.marka||b.model))a.push({marka:S(b.marka,30),model:S(b.model,40),yil:S(b.yil,4)})})}
@@ -275,7 +286,8 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
           const it = m.it, k = it.id + '|' + uid; if (m.neden === 'ek' || done.has(it.id) || Object.hasOwn(S.hbs, k)) continue;
           if (!quota(uid, 'geri')) { full = true; break; }
           done.add(it.id); S.hbs[k] = now; save();
-          const lb = [b.marka, b.model].filter(Boolean).join(' ').trim(), nm = (hbNorm(lb).includes(hbNorm(it.marka)) ? lb : String(it.marka || '') + ' ' + lb).trim().slice(0, 60);
+          // başlıkta yalnız eşleşen motor (m.p, hbEsles), yazının tamamı değil
+          const lb = [b.marka, b.model].filter(Boolean).join(' ').trim(), nm = (m.p || (hbNorm(lb).includes(hbNorm(it.marka)) ? lb : String(it.marka || '') + ' ' + lb)).trim().slice(0, 60);
           broadcast({ cat: 'geri', title: '⚠ Geri çağırma: ' + nm, body: String(it.baslik || '').slice(0, 140) + (it.surme ? ' · ⛔ Onarımdan önce sürmeyin uyarısı (ABD/Kanada)' : '') + (m.neden === 'yilYok' ? ' · Model yılın yazılı değil: motorun kapsamda olabilir, şasi numaranla yetkili servise sor.' : ''), url: '/#git/haber/' + encodeURIComponent(it.id), tag: 'hb-' + it.id, to: uid, now: 1 });
           n++;
         }
