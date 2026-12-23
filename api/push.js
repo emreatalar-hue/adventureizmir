@@ -13,6 +13,10 @@ const unb64u = s => Buffer.from(String(s || ''), 'base64url');
 // yalnız bilinen tarayıcı bildirim servislerine gönderilir (sunucu başka adreslere istek atmasın)
 const PUSH_HOST = /^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com)$/;
 
+// ---------- Perşembe buluşması: atlanan günler (Emre'nin kararı, 2026-12-21; index.html'deki BUL_ATLA / bulGun ile aynı; test ikisini karşılaştırır).
+// Yeni atlama ya da buluşma Emre yazmadan eklenmez.
+const BUL_ATLA=['2026-12-31'];
+function bulGun(ds,base,atla){const A=Array.isArray(atla)?atla:[],U=x=>Date.UTC(+x.slice(0,4),+x.slice(5,7)-1,+x.slice(8,10)),D=864e5,F=t=>new Date(t).toISOString().slice(0,10),b=U(base),d=Math.round((U(ds)-b)/D);let k=d<=0?0:Math.ceil(d/14)*14;while(A.includes(F(b+k*D)))k+=14;let j=k-14;while(j>=0&&A.includes(F(b+j*D)))j-=14;return {n:F(b+k*D),p:F(b+j*D)}}
 // ---------- İzmir uyarıları (index.html'deki nbIn / nbIzKgm / nbWxDays ile aynı; test ikisini karşılaştırır) ----------
 function nbIn(x,y){const P=[[26.8,39.17],[27.0,39.28],[27.15,39.4],[27.5,39.22],[27.5,38.95],[27.25,38.75],[27.35,38.55],[27.5,38.42],[27.75,38.4],[28.0,38.42],[28.2,38.44],[28.45,38.3],[28.4,38.05],[28,38.02],[27.6,37.98],[27.35,37.88],[27,37.95],[26.6,38.05],[26.2,38.25],[26.25,38.75],[26.6,38.85],[26.75,39.1]];let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const [a,b]=P[i],[p,q]=P[j];if((b>y)!==(q>y)&&x<(p-a)*(y-b)/(q-b)+a)c=!c}return c}
 function nbIzKgm(k){const b=Array.isArray(k)&&k[10];if(!Array.isArray(b)||b.length<4||!b.slice(0,4).every(v=>typeof v==='number'&&isFinite(v)))return false;return [[b[0],b[1]],[b[2],b[3]],[b[0],b[3]],[b[2],b[1]],[(b[0]+b[2])/2,(b[1]+b[3])/2]].some(p=>nbIn(p[0],p[1]))}
@@ -176,7 +180,7 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
     if (Array.isArray(L.kgm)) {
       const recs = L.kgm.filter(nbIzKgm), lastT = Math.max(0, ...L.kgm.map(k => Date.parse(k && k[8]) || 0));
       const base = !S.pushKgmBase;
-      if (now - lastT < 48 * 3600e3) for (const k of recs.slice(0, 10)) { const key = 'kgm|' + k[0] + '|' + k[7]; if (base || seen(key)) { S.pushSeen[key] = now; continue; } once(key, { cat: 'kgm', title: '⚠️ KGM uyarısı · İzmir', body: `${String(k[0] || '').trim()}: ${k[1]}${k[6] ? ' – ' + String(k[6]).trim().slice(0, 120) : ''}`, url: 'https://yol.kgm.gov.tr/kapaliyollar', tag: 'kgm' }); }
+      if (now - lastT < 48 * 3600e3) for (const k of recs.slice(0, 10)) { const key = 'kgm|' + k[0] + '|' + k[7]; if (base || seen(key)) { S.pushSeen[key] = now; continue; } once(key, { cat: 'kgm', title: '⚠️ Karayolları uyarısı · İzmir', body: `${String(k[0] || '').trim()}: ${k[1]}${k[6] ? ' – ' + String(k[6]).trim().slice(0, 120) : ''}`, url: 'https://yol.kgm.gov.tr/kapaliyollar', tag: 'kgm' }); }
       if (base && now - lastT < 48 * 3600e3) S.pushKgmBase = now; save();
     }
     const age = L.d0 ? (Date.parse(today) - Date.parse(L.d0)) / 864e5 : 99;
@@ -196,10 +200,10 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
     const B = SITE.bul; if (!B || quiet()) return;
     const today = istDay(now), DAY = 864e5, U = ds => Date.UTC(+ds.slice(0, 4), +ds.slice(5, 7) - 1, +ds.slice(8, 10));
     const d = Math.round((U(today) - U(B.base)) / DAY); if (!(d >= -3)) return;
-    const k = d <= 0 ? 0 : Math.ceil(d / 14) * 14, nT = U(B.base) + k * DAY, left = Math.round((nT - U(today)) / DAY); if (left > 3) return;
+    const bg = bulGun(today, B.base, BUL_ATLA), nT = U(bg.n), left = Math.round((nT - U(today)) / DAY); if (left > 3) return;
     const bi = (S.data && S.data.pub && S.data.pub.bilgi && S.data.pub.bilgi.data) || {}, St = x => String(x || '').trim().slice(0, 160);
     const yer = St(bi.yer) || B.yer, saat = St(bi.saat), eski = St(bi.yerEski);
-    const prevEnd = Date.parse(new Date(nT - 14 * DAY).toISOString().slice(0, 10) + 'T23:59:59+03:00'), ch = !!(eski && eski !== yer && +bi.yerT > prevEnd);
+    const prevEnd = Date.parse(bg.p + 'T23:59:59+03:00'), ch = !!(eski && eski !== yer && +bi.yerT > prevEnd);
     const url = /^https:\/\//.test(bi.harita || '') ? St(bi.harita) : St(bi.yer) ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(yer + ' İzmir') : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(B.yer + ' Bayraklı') + (B.id ? '&query_place_id=' + B.id : '');
     const t0 = left === 0 ? '🎉 Beklenen gün geldi! Bu akşam Perşembe buluşması' : left === 1 ? '🔔 Yarın Perşembe buluşması' : '⏳ Perşembe buluşmasına ' + left + ' gün kaldı';
     const yerTx = yer + (St(bi.yer) ? '' : (B.adr ? ' (' + B.adr + ')' : '')) + (saat ? ' · ' + saat : '');
@@ -294,4 +298,4 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
   return { api, afterWrite, dropAll, groupCreated, groupJoined, groupAdded, broadcast, checkSite, checkLive, checkBul, flushQuiet, publicKey: V.pub, _site: () => SITE, _yer: r => (readSite(), yer(r)) };
 }
 
-module.exports = { createPush, encrypt, CATS, nbIn, nbIzKgm, nbWxDays };
+module.exports = { createPush, encrypt, CATS, nbIn, nbIzKgm, nbWxDays, BUL_ATLA, bulGun };

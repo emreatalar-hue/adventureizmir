@@ -44,9 +44,9 @@ test('aynı pencerede Shell ile Opet varken Shell seçilir; uygun yoksa null', (
   assert.ok(Math.abs(M.molaSec(geo, 1, { m: 100, lo: 80, hi: 120 }).km - 104) < 1.5);
 });
 
-test('76 rota: saatler, satır sayısı, Ödemiş ve pencere kuralları (07:00 ve 08:00 çıkışlılar dahil)', () => {
+test('82 rota: saatler, satır sayısı, Ödemiş ve pencere kuralları (07:00 ve 08:00 çıkışlılar dahil)', () => {
   const M = kur(OSM.fuel, OSM.fb);
-  assert.strictEqual(D.routes.length, 76);
+  assert.strictEqual(D.routes.length, 82);
   const say = {}; let n = 0; const erken = {};
   D.routes.forEach(r => {
     const rows = r.plan.rows, Y = M.molaYakit(r);

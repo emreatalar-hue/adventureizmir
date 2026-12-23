@@ -25,8 +25,8 @@ const ends = u => {
   const seg = x.pathname.split('/').filter(t => ll(t)); return [ll(seg[0]), ll(seg[seg.length - 1])];
 };
 
-test('76 rota Forum Bornova\'da başlar ve biter (pts, geo, ad)', () => {
-  assert.strictEqual(D.routes.length, 76);
+test('82 rota Forum Bornova\'da başlar ve biter (pts, geo, ad)', () => {
+  assert.strictEqual(D.routes.length, 82);
   D.routes.forEach(r => {
     const a = r.pts[0], b = r.pts[r.pts.length - 1];
     assert.strictEqual(a[0], FBN, r.id + ' çıkış adı'); assert.strictEqual(b[0], FBN, r.id + ' varış adı');
