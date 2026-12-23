@@ -10,7 +10,7 @@ const line = p => { const i = s.indexOf(p); assert.ok(i >= 0, p); return s.slice
 const grab = n => { const i = s.indexOf('function ' + n + '('); assert.ok(i >= 0, n); let d = 0; const j = s.indexOf('{', i); for (let k = j; k < s.length; k++) { if (s[k] === '{') d++; else if (s[k] === '}') { d--; if (!d) return s.slice(i, k + 1); } } };
 const D = (() => { const i = s.indexOf('<script>window.D='), j = s.indexOf('</script>', i); const c = { window: {} }; vm.createContext(c); vm.runInContext(s.slice(i + 8, j), c); return c.window.D; })();
 D.hosp = JSON.parse(fs.readFileSync(path.join(__dirname, '../public/data/osm.json'), 'utf8')).hosp;
-const F = new Function('D', [line('const kmD='), 'const GSC=new WeakMap();' + grab('geoSample'), grab('along'), line('const hospNm='), line('const hospAs='), line('const HL='), line('const HOSPV='), line('const HOSPU='),line('const HOSPG='),line('const HOSPAD='), line('const hospLo='), grab('hospUz'), grab('hospKind'), line('const hospIn='), line('const hospRank='),line('const HOSPE='), grab('hospPick'), 'return {along,hospNm,hospAs,HOSPAD,hospKind,hospUz,hospIn,hospPick}'].join('\n'))(D);
+const F = new Function('D', [line('const kmD='), 'const GSC=new WeakMap();' + grab('geoSample'), grab('along'), line('const hospNm='), line('const hospAs='), line('const HL='), line('const HOSPV='), line('const HOSPP='),line('const HOSPU='),line('const HOSPG='),line('const HOSPAD='), line('const hospLo='), grab('hospUz'), line('const HOSPK='), line('const hospIn='), line('const hospRank='),line('const HOSPE='), line('const HOSPEX='), 'return {along,hospNm,hospAs,HOSPAD,hospKind,hospUz,hospIn,hospPick}'].join('\n'))(D);
 const { along, hospNm, hospAs, HOSPAD, hospKind, hospUz, hospIn, hospPick } = F;
 const K = n => F.hospKind([0, 0, n, '', '']);
 
@@ -23,7 +23,7 @@ function oldPick(geo) {
 const nm = x => hospNm(x.x[2]).toLocaleLowerCase('tr'), bk = x => Math.floor(x.km / 60);
 
 test('hospKind: türler', () => {
-  for (const n of ['Göztepe Prof. Dr. Süleyman Yalçın Şehir Hastanesi', 'Medical Park Göztepe', 'Aksu Özel Göztepe Hastanesi', 'Özel Gözde İzmir Hastanesi', 'Gözde Hastanesi Kuşadası', 'Söke Fehime Faik Kocagöz Devlet Hastanesi', 'Saruhanlı Devlet Hastanesi', 'Ruhi Tingiz Devlet Hastanesi', 'Refik Saime Koyuncu Kadınhanı Devlet Hastanesi', 'Medicana İnternational İzmir Hastanesi', 'Acıbadem Eskişehir Hastanesi', 'İzmir Bayraklı Entegre Sağlık Kampüsü', 'Eskişehir Osmangazi Üniversitesi Tıp Fakültesi Hastanesi', 'Acil Girişi', 'Organ Nakli ve Diyaliz Hastanesi', 'Aile Hastanesi', 'Urla Devlet Hastanesi Güzelbahçe Polikliniği'])
+  for (const n of ['Göztepe Prof. Dr. Süleyman Yalçın Şehir Hastanesi', 'Medical Park Göztepe', 'Aksu Özel Göztepe Hastanesi', 'Özel Gözde İzmir Hastanesi', 'Gözde Hastanesi Kuşadası', 'Söke Fehime Faik Kocagöz Devlet Hastanesi', 'Saruhanlı Devlet Hastanesi', 'Ruhi Tingiz Devlet Hastanesi', 'Refik Saime Koyuncu Kadınhanı Devlet Hastanesi', 'Medicana İnternational İzmir Hastanesi', 'Acıbadem Eskişehir Hastanesi', 'İzmir Bayraklı Entegre Sağlık Kampüsü', 'Eskişehir Osmangazi Üniversitesi Tıp Fakültesi Hastanesi', 'Acil Girişi', 'Organ Nakli ve Diyaliz Hastanesi', 'Aile Hastanesi'])
     assert.strictEqual(K(n), 'genel', n);
   for (const n of ['Ege Üniversitesi Çocuk Hastanesi', 'Behçet Uz Çocuk Hastanesi', 'Karşıyaka Göz Hastanesi', 'Dünyagöz Hastanesi', 'Dünya Göz', 'Veni Vidi Göz', 'Kuzey Göz Hastalıkları Merkezi', 'Bornova Ağız ve Diş Sağlığı Merkezi (Çınarlı)', 'Diş Hekimi Anıl Aslan', 'Fizik Tedavi ve Rehabilitasyon Hastanesi', 'Manisa Ruh Sağlığı ve Hastalıkları Hastanesi', 'Psikiyatri Kliniği', 'Çınarlı Kadın Doğum Hastanesi', 'Zübeyde Hanım Doğumevi', 'Onkoloji Hastanesi', 'Özel ECM Köroğlu Plastik Estetik ve Rekonstrüktif Cerrahi Me', 'İstanbul Üniversitesi Kardiyoloji enistitusu', 'SÜLEYMANİYE KADIN DOĞUM VE ÇOCUK HASTANESİ'])
     assert.strictEqual(K(n), 'uzman', n);
@@ -36,6 +36,17 @@ test('hospKind: türler', () => {
   for (const n of ['Saydam Tıp Merkezi ve Cerrahi Birimi', 'Manisa Şehir Hastanesi', 'Medicana', 'Acıbadem', 'Delice Devlet Hastanesi ve 112 Acil Yardım Merkezi'])
     assert.strictEqual(K(n), 'genel', n);
   assert.strictEqual(K('Bilinmeyen Yer'), 'belirsiz');
+  const KA = (n, a) => hospKind([0, 0, n, a, '']);
+  for (const [n, a] of [['İskenderun Devlet Hastanesi İnşaat Alanı', ''], ['Keşan Devlet Hastanesi Baştabipliği', ''], ['Foça Devlet Hastanesi Yenifoça Semt Polikliniği', 'no'], ['Tepecik Eğitim ve Araştırma Hastanesi Bornova Ek Binası', 'no'], ['İzmir Atatürk Eğitim ve Araştırma Hastanesi Hatay Hizmet Bin', 'yes'], ['Akçakoca Eski Devlet Hastanesi', 'yes'], ['75. Yıl Milas Eski Devlet Hastanesi', 'yes'], ['Başkent Üniversitesi Hastanesi Psiko-Sosyal Rehabilitasyon M', ''], ['Diş Hekimliği Fakültesi', '']])
+    assert.strictEqual(KA(n, a), 'degil', n);
+  for (const [n, a] of [['Ento KBB Tıp Merkezi', 'no'], ['Özel EntoKBB Cerrahi Tıp Merkezi', ''], ['Dr. Suat Seren Göğüs Hastalıkları Hastanesi', ''], ['Medicana Böbrek Nakil Merkezi', ''], ['İstanbul Meslek Hastalıkları Hastanesi', ''], ['Kalp ve Aritmi Hastanesi', ''], ['Yavuz Selim Kemik Hastalıkları ve Rehabilitasyon Hastanesi', ''], ['Lösev Losante Hastanesi', ''], ['Diş Hekimliği Fakültesi Hastanesi', '']])
+    assert.strictEqual(KA(n, a), 'uzman', n);
+  assert.strictEqual(hospUz([0, 0, 'Diş Hekimliği Fakültesi Hastanesi', '']), 'Ağız ve Diş Sağlığı');
+  assert.strictEqual(hospUz([0, 0, 'Medicana Böbrek Nakil Merkezi', '']), 'Nakil Merkezi');
+  assert.strictEqual(KA('Manisa Şehzadeler Semt Polikliniği', 'yes'), 'genel');
+  assert.strictEqual(KA('Manisa Şehzadeler Semt Polikliniği', 'no'), 'degil');
+  // acil servisli büyük göğüs kalp damar hastanesi uzman olarak listeye girer
+  assert.ok(hospIn([0, 0, 'Mehmet Akif Ersoy Göğüs Kalp Ve Damar Cerrahisi Eğitim Ve Ar', 'yes', '']));
   for (const n of ['Petcode Hayvan Hastanesi', 'Resul Ülkümen Veteriner Kliniği']) assert.strictEqual(K(n), 'vet', n);
   assert.strictEqual(hospUz([0, 0, 'Ege Üniversitesi Çocuk Hastanesi']), 'Çocuk Hastanesi');
 });
@@ -45,6 +56,27 @@ test('olumlu işareti olmayan her kayıt HOSPAD tablosunda karara bağlanmış',
   assert.deepStrictEqual(und, []);
   assert.ok(D.hosp.length >= 1928);
   D.hosp.filter(h => hospKind(h) === 'belirsiz').forEach(h => assert.ok(!hospIn(h), h[2]));
+});
+
+test('hospKind kayıt başına önbellekte', () => {
+  assert.match(line('const HOSPK='), /new WeakMap\(\)/);
+  const h = [0, 0, 'Ege Üniversitesi Hastanesi', 'yes', ''];
+  assert.strictEqual(hospKind(h), 'genel'); h[2] = 'Orçun Eczanesi'; assert.strictEqual(hospKind(h), 'genel', 'aynı kayıt için önbellek');
+});
+
+test('poliklinik düştüğü dilim boş kalmaz (yk02 120–180 km)', () => {
+  const r = D.routes.find(r => r.id === 'yk02');
+  const N = hospPick(r.geo).filter(x => bk(x) === 2);
+  assert.ok(N.length && N.every(x => hospKind(x.x) === 'genel' && x.off <= 20), JSON.stringify(N.map(x => x.x[2])));
+  assert.ok(!N.some(x => /Güzelbahçe Poli/.test(x.x[2])));
+});
+
+// Planlayıcı İzmir→Antalya rotasının ilk ~75 km'si (tarayıcıda üretilen PL.res.geo'dan, 2026-12-23)
+const PL_IZM_ANT = [[27.143,38.423],[27.156,38.423],[27.173,38.426],[27.19,38.425],[27.207,38.425],[27.222,38.431],[27.234,38.43],[27.238,38.417],[27.232,38.405],[27.23,38.392],[27.23,38.378],[27.231,38.365],[27.234,38.351],[27.235,38.338],[27.237,38.325],[27.23,38.312],[27.224,38.3],[27.226,38.286],[27.223,38.273],[27.222,38.26],[27.229,38.248],[27.238,38.236],[27.249,38.226],[27.262,38.218],[27.277,38.21],[27.291,38.202],[27.305,38.194],[27.311,38.182],[27.315,38.169],[27.321,38.156],[27.329,38.145],[27.338,38.133],[27.346,38.121],[27.353,38.109],[27.366,38.1],[27.381,38.093],[27.395,38.086],[27.406,38.076],[27.416,38.065],[27.426,38.054],[27.429,38.04],[27.435,38.029],[27.45,38.021],[27.465,38.016],[27.482,38.014],[27.494,38.005],[27.504,37.994],[27.502,37.98],[27.504,37.967],[27.518,37.96],[27.522,37.947],[27.525,37.934]];
+test('planlayıcı İzmir→Antalya: ilk satır Atatürk EAH asıl kaydı (Hatay Hizmet Binası değil)', () => {
+  const N = hospPick(PL_IZM_ANT);
+  assert.strictEqual(hospNm(N[0].x[2]), 'İzmir Atatürk Eğitim ve Araştırma Hastanesi');
+  assert.ok(!N.some(x => /Hizmet Bin/.test(x.x[2])));
 });
 
 test('Oksijen Sağlık Kabini listelerden çıktı', () => {
@@ -82,7 +114,7 @@ test('76 rotada eski listeye göre gerileme yok', () => {
     const per = {}; N.forEach(x => { per[bk(x)] = (per[bk(x)] || 0) + 1; }); Object.values(per).forEach(c => assert.ok(c <= 2, r.id + ' dilim başına en çok iki'));
     const nb = new Set(N.map(x => nm(x) + '|' + bk(x)));
     for (const o of O) {
-      if (N.every(x => bk(x) !== bk(o)) && hospIn(o.x)) bad.push([r.id, 'boş dilim', bk(o)]);
+      if (N.every(x => bk(x) !== bk(o))) bad.push([r.id, 'boş dilim', bk(o)]);
       if (nb.has(nm(o) + '|' + bk(o))) continue;
       const k = hospKind(o.x);
       // istisna yok: eski listedeki her genel hastane aynı dilimde yeni listede de bulunur
