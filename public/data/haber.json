@@ -280,7 +280,8 @@
           "marka": "Honda",
           "model": [
             "fury",
-            "vt1300"
+            "vt1300",
+            "vt1300cx"
           ],
           "yil": [
             2023,
@@ -291,7 +292,8 @@
           "marka": "Honda",
           "model": [
             "shadow",
-            "vt750"
+            "vt750",
+            "vt750c"
           ],
           "yil": [
             2024,

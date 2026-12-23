@@ -145,6 +145,28 @@ test('kapsam dışı sürümler (haric) ve eşleşme nedeni', () => {
   assert.ok(!/haric/.test(grab(SITE, 'hbCard')), 'haber kartı haric alanını kullanmaz');
 });
 
+test('Türkçe ekler, bağlaçlar ve birden çok motor: kesme işaretli ek atılır, her motor ayrı değerlendirilir', () => {
+  const k = (m, y = '') => hbEsles(H, { marka: '', model: m, yil: y }).map(x => [x.it.id, x.neden]);
+  for (const m of ['Honda NC750X ve Yamaha MT-07', "Honda NC750X'im", "NC750X'im var", 'nc750x’im', 'nc750x‘in', 'NC750X´ye', 'Honda NC750X, Kawasaki Z900', 'Honda NC750X ile Yamaha MT-07', 'Honda NC750X / Yamaha MT-07', 'Honda NC750X + Yamaha MT-07', 'Honda NC750X ya da CB500X', 'Honda NC750X de var', 'benim motorum bir Honda NC750X']) {
+    assert.deepStrictEqual(k(m), [[NC, 'yilYok']], m + ' (yılsız)');
+    assert.deepStrictEqual(k(m, '2025'), [[NC, 'kesin']], m + ' (yıl alanda)');
+  }
+  for (const m of ['NC 750 X DCT 2024', "Honda NC750X'im 2024", 'Honda NC750X, 2024 model', '2024, Honda NC750X', 'Yamaha MT-07 ve Honda NC750X 2025', "NC750X 2024'lü"]) assert.deepStrictEqual(k(m), [[NC, 'kesin']], m);
+  assert.deepStrictEqual(k('Yamaha Ténéré 700 2025 + Honda NC750X 2022'), [['yamaha-tenere700-sinyal-2026', 'kesin']], 'yıl kendi motorunun parçasında kalır');
+  // Fury / Shadow: haberdeki kodun tek sözcük hâli
+  const FS = 'honda-fury-shadow-yakit-pompasi-2026';
+  assert.deepStrictEqual(k('Honda VT1300CX 2023'), [[FS, 'kesin']]);
+  assert.deepStrictEqual(k('Honda VT750C 2024'), [[FS, 'kesin']]);
+  assert.deepStrictEqual(k('VT1300CX Fury'), [[FS, 'yilYok']], 'ayırt edici kodla marka tahmini');
+  // donanım sözcükleri (DCT, ABS) ek sayılmaz; listede olmayan kısa sözcük eşleşmeyi bozmaz, listedeki ek bozar
+  assert.deepStrictEqual(hbEsles(H, { marka: 'Kawasaki', model: 'W230 ABS', yil: '2025' }).map(x => x.neden), ['kesin']);
+  assert.deepStrictEqual(k('Honda CB 1000 X', '2025'), [['honda-cb1000-hornet-yakit-2026', 'ek']]);
+  // yanlış olumlu yok
+  for (const m of ['Honda NC750S ve NC700X', 'Yamaha MT-07 ve Honda CB650R', 'Ve', 've ile de', "Honda'm", 'Honda Rebel 1100 2024', 'Harley-Davidson Heritage 2022', 'Peugeot Django Heritage ve Benelli Imperiale', 'Honda NC750S, 2024', 'Honda NC 750 S ve Yamaha MT-07 2025']) assert.deepStrictEqual(k(m), [], m);
+  for (const m of ['Heritage Classic 2025', 'Street Glide 2026', 'Shadow 2024']) assert.deepStrictEqual(k(m + ' ve Yamaha MT-07'), [], m + ' (markasız, bağlaçlı)');
+  assert.deepStrictEqual(k('Harley-Davidson CVO Road Glide 2026 ve Honda NC750S'), [], 'CVO Road Glide kapsam dışı');
+});
+
 test('sayfa: zil, Haberler ve Hesabım aynı eşleştirmeyi kullanır; haber bildirimi #git/haber açar', () => {
   assert.match(SITE, /function hbMyBikes\(\)\{return \(typeof CL!=='undefined'&&CL\.uid\)\?hbBikeList\(/);
   assert.match(grab(SITE, 'nbItems'), /hbNb\(today\)/);

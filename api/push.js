@@ -27,23 +27,32 @@ function nbWxDays(w,d0s,today,tourD){const out=[];if(!Array.isArray(w)||!Array.i
   const kar=sn>0||(c>=71&&c<=77)||c===85||c===86,buz=tn!==null&&tn<=1,gg=c>=95,yag=!kar&&(mm>=3||(((c>=51&&c<=67)||(c>=80&&c<=82)||gg)&&pp>=50));
   if(kar||buz||yag)out.push({ds,rel:i-ti,tour:isT,kar,buz,yag,gg,tn,mm,pp,sn})}return out}
 // ---------- geri çağırma eşleştirmesi (index.html'deki hbEsles / hbBikeList ile birebir aynı; test ikisini karşılaştırır) ----------
-function hbEsles(H,u){if(!Array.isArray(H)||!u||typeof u!=='object')return [];const N=s=>String(s||'').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]+/g,' ').trim();
- /* 0 yok, 1 tam sözcük, 2 ardından 1-2 harflik ek var (başka bir model olabilir) */
- const has=(t,k)=>{const ks=N(k).replace(/ /g,'');if(!ks||!t)return 0;const tk=t.split(' ');let r=0;for(let i=0;i<tk.length;i++){let j=i,c='';while(j<tk.length&&c.length<ks.length)c+=tk[j++];if(c===ks){if(!/^[a-z]{1,2}$/.test(tk[j]||''))return 1;r=2}}return r};
+function hbEsles(H,u){if(!Array.isArray(H)||!u||typeof u!=='object')return [];
+ /* Türkçe ek kesme işaretiyle atılır (NC750X'im, nc750x’in → nc750x); ardından küçük harf, aksansız, yalnız harf/rakam */
+ const N=s=>String(s||'').toLocaleLowerCase('tr').replace(/([0-9a-zçğıöşüâîû])['’‘´ʼ`][a-zçğıöşüâîû]*/g,'$1').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]+/g,' ').trim();
+ /* SEP: motorları ayıran bağlaçlar; SW: yok sayılan sözcükler; EK: yalnız bu model ekleri "başka sürüm olabilir" sayılır; DON: donanım sözcükleri (DCT, ABS) atlanır */
+ const SEP=new Set(['ve','ile','veya','yada','ya','hem']),SW=new Set(['de','da','ki','mi','mu','bir','iki','var','benim','motorum','motorumun','model','modeli','yil','yili','yilli','olan','eskiden','simdi']),
+  EK=new Set(['r','s','rr','sp','gt','gtl','xd','se','st','rs','x','l','c','n','f','v','ra','rx','sx','tr','gs','xr','cx','cs','lc','xt','xe','dx']),DON=new Set(['dct','abs','cbs','tcs']);
+ /* 0 yok, 1 tam sözcük, 2 ardından model eki var (başka bir model olabilir) */
+ const has=(t,k)=>{const ks=N(k).replace(/ /g,'');if(!ks||!t)return 0;const tk=t.split(' ');let r=0;for(let i=0;i<tk.length;i++){let j=i,c='';while(j<tk.length&&c.length<ks.length)c+=tk[j++];if(c===ks){while(DON.has(tk[j]||''))j++;if(!EK.has(tk[j]||''))return 1;r=2}}return r};
  const MK=[['honda'],['yamaha'],['kawasaki'],['suzuki'],['bmw','bmw motorrad'],['ktm'],['ducati'],['triumph'],['harley davidson','harley','h d'],['indian'],['cfmoto','cf moto'],['aprilia'],['moto guzzi','guzzi'],['mv agusta'],['benelli'],['royal enfield','enfield'],['husqvarna'],['gasgas','gas gas'],['voge'],['kymco'],['sym'],['qj motor','qjmotor'],['zontes'],['bajaj'],['tvs'],['hero'],['mondial'],['rks'],['kuba'],['piaggio'],['vespa'],['peugeot'],['hyosung'],['can am','canam'],['polaris'],['bimota'],['beta'],['sherco'],['fantic'],['arora'],['yuki'],['brixton'],['keeway'],['daelim'],['lifan'],['loncin'],['zongshen'],['norton'],['cagiva'],['gilera'],['derbi'],['rieju'],['kanuni'],['super soco'],['moto morini','morini'],['swm'],['ural'],['jawa'],['kove'],['benda'],['colove'],['mash'],['husaberg']];
  const ES=it=>it&&Array.isArray(it.eslesme)?it.eslesme.filter(e=>e&&typeof e==='object'):[],cn=s=>{const t=N(s);for(const a of MK)if(a.some(k=>has(t,k)))return a[0];return t};
- const tx=N(u.model),mf=N(u.marka),B=new Set();if(mf)B.add(cn(mf));
- for(const a of [...MK,...H.flatMap(it=>ES(it).map(e=>[N(e.marka)]))])if(a[0]&&a.some(k=>has(tx,k)))B.add(cn(a[0]));
+ /* birden çok motor ("X ve Y", "X, Y", "X / Y", "X + Y", "X ile Y") ayrı ayrı değerlendirilir; yalnız yıl/dolgu sözcüğü olan parça komşusuna katılır ("NC750X, 2024 model") */
+ const pa=[];String(u.model||'').split(/[,;\/|&\n]|\s\+/).forEach(p=>{let c=[];for(const w of N(p).split(' ')){if(SEP.has(w)){pa.push(c.join(' '));c=[]}else if(w)c.push(w)}pa.push(c.join(' '))});
+ const sg=[];let cr='';for(const p of pa){if(!p)continue;if(p.split(' ').every(w=>SW.has(w)||/^(199\d|20[0-4]\d)$/.test(w))){if(sg.length)sg[sg.length-1]+=' '+p;else cr+=(cr?' ':'')+p}else{sg.push(cr?cr+' '+p:p);cr=''}}if(!sg.length)sg.push(cr);
+ const mf=N(u.marka),M0=mf?cn(mf):'',BR=[...MK,...H.flatMap(it=>ES(it).map(e=>[N(e.marka)]))],yu=parseInt(u.yil,10);
  /* marka tahmininde yalnız ayırt edici kodlar: rakam içeren, boşluksuz en az 4 karakter */
- let tah=false;const ayirt=k=>{const s=N(k).replace(/ /g,'');return /\d/.test(s)&&s.length>=4};
- const hit=e=>{if((Array.isArray(e.haric)?e.haric:[]).some(k=>has(tx,k)))return 0;let r=0;for(const k of (Array.isArray(e.model)?e.model:[])){if(tah&&!ayirt(k))continue;const h=has(tx,k);if(h===1)return 1;if(h)r=2}return r};
- if(!B.size){tah=true;const C=new Set();H.forEach(it=>ES(it).forEach(e=>{if(hit(e)===1)C.add(cn(e.marka))}));if(C.size===1)C.forEach(x=>B.add(x))}
- if(!B.size)return [];
- let y=parseInt(u.yil,10);if(!(y>=1950&&y<=2100)){const m=/(?:^| )(199\d|20[0-4]\d)(?= |$)/.exec(tx);y=m?+m[1]:0}
- /* bir haberin birden çok kaydı varsa en kesin sonuç alınır: kesin > yilYok > ek */
+ const ayirt=k=>{const s=N(k).replace(/ /g,'');return /\d/.test(s)&&s.length>=4};
+ const hit=(e,tx,tah)=>{if((Array.isArray(e.haric)?e.haric:[]).some(k=>has(tx,k)))return 0;let r=0;for(const k of (Array.isArray(e.model)?e.model:[])){if(tah&&!ayirt(k))continue;const h=has(tx,k);if(h===1)return 1;if(h)r=2}return r};
+ /* bir haberin birden çok kaydı ya da yazıda birden çok motor varsa en kesin sonuç alınır: kesin > yilYok > ek */
  const RK={kesin:3,yilYok:2,ek:1};
- return H.map(it=>{let best=null;for(const e of ES(it)){if(!B.has(cn(e.marka)))continue;const h=hit(e);if(!h)continue;const Y=Array.isArray(e.yil)?e.yil:null;if(y&&Y&&(y<Y[0]||y>Y[1]))continue;
-  const neden=h===2||e.ek===true?'ek':(Y&&!y)?'yilYok':'kesin';if(!best||RK[neden]>RK[best.neden])best={it,kesin:neden==='kesin',neden}}return best}).filter(Boolean)}
+ const one=tx=>{const B=new Set();if(M0)B.add(M0);for(const a of BR)if(a[0]&&a.some(k=>has(tx,k)))B.add(cn(a[0]));let tah=false;
+  if(!B.size){tah=true;const C=new Set();H.forEach(it=>ES(it).forEach(e=>{if(hit(e,tx,true)===1)C.add(cn(e.marka))}));if(C.size===1)C.forEach(x=>B.add(x))}
+  if(!B.size)return null;let y=yu;if(!(y>=1950&&y<=2100)){const m=/(?:^| )(199\d|20[0-4]\d)(?= |$)/.exec(tx);y=m?+m[1]:0}
+  return H.map(it=>{let best=null;for(const e of ES(it)){if(!B.has(cn(e.marka)))continue;const h=hit(e,tx,tah);if(!h)continue;const Y=Array.isArray(e.yil)?e.yil:null;if(y&&Y&&(y<Y[0]||y>Y[1]))continue;
+   const neden=h===2||e.ek===true?'ek':(Y&&!y)?'yilYok':'kesin';if(!best||RK[neden]>RK[best.neden])best={it,kesin:neden==='kesin',neden}}return best})};
+ const R=sg.map(one).filter(Boolean);
+ return H.map((it,i)=>{let b=null;for(const r of R){const x=r[i];if(x&&(!b||RK[x.neden]>RK[b.neden]))b=x}return b}).filter(Boolean)}
 function hbBikeList(u,rb){const a=[],S=(v,n)=>String(v||'').slice(0,n);if(u&&typeof u==='object'){if(u.marka||u.model)a.push({marka:S(u.marka,30),model:S(u.model,40),yil:S(u.yil,4)});(Array.isArray(u.diger)?u.diger:[]).slice(0,4).forEach(b=>{if(b&&(b.marka||b.model))a.push({marka:S(b.marka,30),model:S(b.model,40),yil:S(b.yil,4)})})}
  if(!a.length&&typeof rb==='string'&&rb.trim())a.push({marka:'',model:rb.trim().slice(0,80),yil:'',reg:1});return a}
 const wxText = x => { const p = []; if (x.kar) p.push('kar' + (x.sn > 0 ? ' (' + x.sn + ' cm)' : '')); if (x.buz) p.push((x.tn <= 0 ? 'don ve buzlanma' : 'buzlanma riski') + ' (en düşük ' + x.tn + ' °C)'); if (x.yag) p.push((x.gg ? 'gök gürültülü sağanak' : 'yağmur') + ' (' + [x.mm ? x.mm + ' mm' : '', x.pp ? '%' + x.pp : ''].filter(Boolean).join(', ') + ')'); return p.join(' · '); };
