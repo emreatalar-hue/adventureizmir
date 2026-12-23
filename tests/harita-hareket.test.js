@@ -135,7 +135,7 @@ test('işaret katmanı: mz sırasında extra simgeleri de gizlenir; hayalet katm
   assert.ok(/<g transform="translate\(\$\{W-30\},70\)">/.test(he), 'pusula g[transform] ile gizlenir');
   const gr = html.indexOf('extra:({P})=>{let h=\'\';pp.forEach');
   assert.ok(gr > 0 && /<g transform="translate\(/.test(html.slice(gr, gr + 300)), 'grup turu durma halkası g[transform]');
-  assert.ok(!/mapGhost|\.mgh\b|svg\.mgh/.test(html), 'mapGhost / .mgh yok');
+  assert.ok(!/mapGhost|\.mgh\b|svg\.mgh|plGhost|plgh/.test(html), 'hayalet katman yok (mapGhost, .mgh, plGhost, .plgh)');
   assert.ok(!/animation:mzin/.test(html), 'bırakınca boyama uzatan belirme geçişi yok');
 });
 
@@ -155,4 +155,31 @@ test('harita dokunma sürerken sayfadan kaldırılırsa pencere touchmove dinley
   assert.strictEqual((k.win.h.touchend || []).length, 0, 'pencere touchend kaldırıldı');
   const e3 = mk(); k.win.fire('touchmove', e3); assert.strictEqual(e3.defaultPrevented, false, 'sonraki touchmove serbest');
   assert.ok(!k.ctx.mvBusy(k.el), 'hareket durumu sıfırlandı');
+});
+
+test('planlayıcı: ölçek değişince yazı ve simgeler gizlenir, bırakınca tek çizimle geri gelir', () => {
+  const css = html.match(/\.plmap\.mz>svg[^{]*\{visibility:hidden\}/);
+  assert.ok(css, 'planlayıcı mz kuralı');
+  for (const k of ['g[transform]', 'text', '.plsel', '.gzm']) assert.ok(css[0].includes(k), 'gizlenir: ' + k);
+  const a = html.indexOf('var PT=null,PG=null;'), b = html.indexOf('function plHalt(', a);
+  assert.ok(a > 0 && b > a);
+  const cls = () => { const s = new Set(); return { s, add: (...c) => c.forEach(x => s.add(x)), remove: (...c) => c.forEach(x => s.delete(x)), contains: c => s.has(c), toggle: (c, v) => (v ? s.add(c) : s.delete(c)) }; };
+  const svg = { style: { transform: '' }, getBoundingClientRect: () => ({ left: 0, top: 0, width: 932, height: 430 }) }, box = { classList: cls() };
+  let draws = 0, mzAtDraw = null;
+  const ctx = { PL: {}, PV: { x: 0, y: 0, w: 932, h: 430 }, scrollX: 0, scrollY: 0, Math, $: q => (q === '#plSvg' ? svg : q === '.plmap' ? box : null),
+    plMap: () => { draws++; mzAtDraw = svg.style.transform; } };
+  vm.createContext(ctx);
+  vm.runInContext(html.slice(a, b) + '\n;this.plPanT=plPanT;this.plZoomT=plZoomT;this.plMvEnd=plMvEnd;', ctx);
+  ctx.plPanT(30, 10);
+  assert.ok(box.classList.contains('mv') && !box.classList.contains('mz'), 'yalnız kaydırmada gizleme yok');
+  ctx.plZoomT(1.1, 400, 200);
+  assert.ok(!box.classList.contains('mz'), '%10 ölçekte gizleme yok');
+  ctx.plZoomT(1.2, 400, 200);
+  assert.ok(box.classList.contains('mz'), '%15 aşılınca gizlenir');
+  assert.strictEqual(draws, 0, 'hareket sırasında çizim yok');
+  ctx.plMvEnd();
+  assert.strictEqual(draws, 1, 'bırakınca tek çizim');
+  assert.ok(!box.classList.contains('mz') && !box.classList.contains('mv'), 'sınıflar kalktı');
+  assert.strictEqual(svg.style.transform, '', 'dönüşüm temizlendi');
+  assert.ok(Math.abs(ctx.PV.w - 932 / 1.32) < 0.5, 'görünüm katıldı: ' + ctx.PV.w);
 });

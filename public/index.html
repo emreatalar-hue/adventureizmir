@@ -357,7 +357,7 @@ footer .brand img{width:56px;height:56px}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.vias{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.via{background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:3px 4px 3px 10px;font-size:13px;display:inline-flex;align-items:center;gap:4px}.via button{border:0;background:none;font-size:16px;cursor:pointer;color:var(--mute);width:24px;height:24px}
 .modes{display:flex;flex-direction:column;gap:6px;margin-top:6px}.mode{text-align:left;border:1.5px solid var(--line);background:var(--bg);border-radius:12px;padding:8px 11px;cursor:pointer;font:inherit;color:var(--ink)}.mode small{display:block;color:var(--mute);font-size:12px}.mode.on{border-color:var(--sun);box-shadow:0 0 0 1px var(--sun) inset;background:color-mix(in srgb,var(--sun) 8%,var(--bg))}
 .go{width:100%;justify-content:center}
-.plmap{position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--line);aspect-ratio:932/430;min-height:300px;background:#7fb9df}.plmap>svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;transform-origin:0 0;overflow:visible}.plmap.mv>svg{will-change:transform}.plmap>svg.plgh{pointer-events:none;transition:opacity .2s ease-out}
+.plmap{position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--line);aspect-ratio:932/430;min-height:300px;background:#7fb9df}.plmap>svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;transform-origin:0 0;overflow:visible}.plmap.mv>svg{will-change:transform}.plmap.mz>svg g[transform],.plmap.mz>svg text,.plmap.mz>svg .plsel,.plmap.mz>svg .gzm{visibility:hidden}
 .plmap .zctl{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:4px}.plmap .zctl button{width:36px;height:36px;border-radius:8px;border:1px solid var(--line);background:#fff;font-size:16px;cursor:pointer;color:#222}
 .pllg{position:absolute;left:10px;bottom:10px;background:rgba(255,255,255,.92);border-radius:10px;padding:5px 9px;font-size:11.5px;display:flex;gap:10px;flex-wrap:wrap;color:#222}.pllg span{display:inline-flex;align-items:center;gap:4px}.pllg i{width:16px;height:4px;border-radius:2px;display:inline-block}
 #plOut h3{margin:26px 0 10px;font-size:20px}
@@ -1317,7 +1317,7 @@ function applyT(el,o){const T=el.__T,svg=el.querySelector('svg');if(!T||!svg)ret
 /* hareket durumu: açıkken drawMap bekletilir, konvoy durur, will-change yalnız bu sırada verilir */
 function mvOn(el){if(!el.__mv){el.__mv=1;el.classList.add('mv')}}
 function mvBusy(el){return !!(el.__g||el.__IN||el.__AZ||el.__AZW||el.__WT||el.__WR)}
-function mvEnd(el){if(mvBusy(el))return;const T=el.__T,need=el.__dq||(T&&(T.s!==1||T.tx||T.ty));el.__mv=0;el.__dq=0;el.__mz=0;const o=maps.get(el);el.classList.remove('mv','mz');if(o&&need)drawMap(el,o)}
+function mvEnd(el){if(mvBusy(el))return;const T=el.__T,need=el.__dq||(T&&(T.s!==1||T.tx||T.ty));el.__mv=0;el.__dq=0;el.__mz=0;const o=maps.get(el);if(o&&need)drawMap(el,o);el.classList.remove('mv','mz')}
 /* bırakınca işaretler yeni çizimle aynı karede geri gelir. Hayalet katman ve 0,15 sn belirme denendi; ikisi de bırakış sonrası kareleri 1bac9d4'ten kötüleştirdi (2026-12-23 ölçümü), kullanılmıyor. */
 function mvKill(el){el.__stopIn&&el.__stopIn();cancelAnimationFrame(el.__AZ||0);el.__AZ=0;el.__AZs=null;clearTimeout(el.__AZW);el.__AZW=0;cancelAnimationFrame(el.__WR||0);el.__WR=0;clearTimeout(el.__WT);el.__WT=0;el.__T=null;el.__mv=0;el.__dq=0;el.__mz=0;el.classList.remove('mv','mz');const s=el.querySelector('svg');if(s&&s.style.transform)s.style.transform=''}
 function panT(el,o,dx,dy){if(!o||!el.__D)return;if(o.view)o.view.u=1;mvOn(el);const T=el.__T||(el.__T={s:1,tx:0,ty:0});T.tx+=dx;T.ty+=dy;applyT(el,o)}
@@ -3494,20 +3494,19 @@ function plAltBarR(){const ab=$('#plAltBar');if(!ab)return;const RV=plRV(),L=RV?
  ab.querySelectorAll('[data-alt]').forEach(b=>b.onclick=()=>{PL.alt=+b.dataset.alt;PL._altLoad=PL.alt;plRun(true)});const g=ab.querySelector('[data-tabgo0]');if(g)g.onclick=()=>tabShow('pl','ozet')}
 function plToMap(){try{plFit();plMap()}catch(e){}const w=document.querySelector('.plmapw');if(w)w.scrollIntoView({behavior:'smooth',block:'start'})}
 function plScale(){const s=$('#plSvg'),el=$('#plScl');if(!s||!el)return;const W=s.clientWidth||932;const kmPerPx=PV.w/W*111/60;const km=niceKm(kmPerPx,120),px=km/kmPerPx;el.innerHTML=`<span style="width:${px.toFixed(0)}px"></span><b>${km} km</b>`}
-/* planlayıcı hareketi (Emre'nin kararı, 2026-12-23): sürükleme, iki parmak, atalet, tekerlek ve +/− sırasında viewBox değişmez, SVG'ye CSS dönüşümü (PT) uygulanır; kutunun ölçüsü hareket başında bir kez alınır (PG). Hareket bitince görünüm bir kez katılır (plFold) ve harita bir kez çizilir (plMvEnd); işaretlerin boyu eskisinden yenisine kısa bir geçişle iner (plGhost). */
+/* planlayıcı hareketi (Emre'nin kararı, 2026-12-23): sürükleme, iki parmak, atalet, tekerlek ve +/− sırasında viewBox değişmez, SVG'ye CSS dönüşümü (PT) uygulanır; kutunun ölçüsü hareket başında bir kez alınır (PG). Hareket bitince görünüm bir kez katılır (plFold) ve harita bir kez çizilir (plMvEnd); ölçek değişince işaretler gizlenir (mz). */
 var PT=null,PG=null;
 function plG(){if(!PG){const s=$('#plSvg'),b=s.getBoundingClientRect(),W=b.width||932,H=b.height||430,a=Math.min(W/PV.w,H/PV.h);PG={b,W,H,a,ox:(W-PV.w*a)/2,oy:(H-PV.h*a)/2,sx:scrollX,sy:scrollY,w:PV.w}}return PG}
-function plMv(on){const m=$('.plmap');if(on&&!PL._mv&&m)m.querySelectorAll('svg.plgh').forEach(n=>n.remove());PL._mv=on?1:0;if(m)m.classList.toggle('mv',!!on)}
+function plMv(on){const m=$('.plmap');PL._mv=on?1:0;if(!on)PL._mz=0;if(m){if(on)m.classList.add('mv');else m.classList.remove('mv','mz')}}
 function plBusy(){return !!(PL._g||PL._in||PL._az||PL._azw||PL._wt||PL._wr)}
-function plApplyT(){const s=$('#plSvg');if(s&&PT)s.style.transform=`translate(${PT.tx.toFixed(1)}px,${PT.ty.toFixed(1)}px) scale(${PT.s.toFixed(4)})`}
+function plApplyT(){const s=$('#plSvg');if(!s||!PT)return;s.style.transform=`translate(${PT.tx.toFixed(1)}px,${PT.ty.toFixed(1)}px) scale(${PT.s.toFixed(4)})`;
+ /* ölçek %15'ten çok değişince yazılar, noktalar, ⛽/otel simgeleri, seçili duraklar, alternatif etiketleri ve gezi durakları bir kez gizlenir (ana motordaki mz ile aynı) */if(!PL._mz&&Math.abs(Math.log(PT.s))>.14){PL._mz=1;const m=$('.plmap');if(m)m.classList.add('mz')}}
 function plPanT(dx,dy){plG();if(!PL._mv)plMv(1);PT=PT||{s:1,tx:0,ty:0};PT.tx+=dx;PT.ty+=dy;plApplyT()}
 function plZoomT(f,px,py){const G=plG();if(!PL._mv)plMv(1);PT=PT||{s:1,tx:0,ty:0};const ns=Math.max(G.w/1400,Math.min(G.w/60,PT.s*f));f=ns/PT.s;PT.tx=px-(px-PT.tx)*f;PT.ty=py-(py-PT.ty)*f;PT.s=ns;plApplyT()}
 /* dönüşümü görünüme kat: kutu noktası q, dönüşümden önce (q−t)/s noktasıydı (viewBox "meet" ile ortalanmış) */
 function plFold(){const T=PT,G=PG;PT=null;PG=null;if(!T||!G||(T.s===1&&!T.tx&&!T.ty))return false;const a=G.a*T.s;PV.x-=(T.tx+(T.s-1)*G.ox)/a;PV.y-=(T.ty+(T.s-1)*G.oy)/a;PV.w=G.w/T.s;PV.h=PV.w*430/932;return true}
-/* eski çizim (büyümüş/küçülmüş işaretlerle) yeni çizimin üstünde kısa sürede solar: bırakınca sıçrama olmaz */
-function plGhost(s){const m=$('.plmap');if(!s||!m||!s.firstChild||matchMedia('(prefers-reduced-motion: reduce)').matches)return;const g=document.createElementNS('http://www.w3.org/2000/svg','svg');g.setAttribute('viewBox',s.getAttribute('viewBox')||'');g.setAttribute('aria-hidden','true');g.className.baseVal='plgh';g.style.transform=s.style.transform;
- const fr=document.createDocumentFragment();while(s.firstChild)fr.appendChild(s.firstChild);g.appendChild(fr);s.after(g);requestAnimationFrame(()=>requestAnimationFrame(()=>{g.style.opacity='0'}));const rm=()=>g.remove();g.addEventListener('transitionend',rm);setTimeout(rm,500)}
-function plMvEnd(){if(plBusy())return;const s=$('#plSvg'),dq=PL._dq;PL._dq=0;const k=PT?PT.s:1;if(s&&PT&&Math.abs(Math.log(k))>.08)plGhost(s);const f=plFold();if(s&&s.style.transform)s.style.transform='';plMv(0);if(f||dq)plMap()}
+/* hareket sonu: ana motordaki gibi görünüm bir kez katılır ve bir kez çizilir; sınıflar çizimden sonra kalkar (stil yalnız yeni içerikte bir kez hesaplanır) */
+function plMvEnd(){if(plBusy())return;const s=$('#plSvg'),dq=PL._dq;PL._dq=0;const f=plFold();PL._mv=0;if(f||dq)plMap();if(s&&s.style.transform)s.style.transform='';plMv(0)}
 /* planlayıcı ataleti ve hareketi: yeni görünüm (sığdır, TR, +/−) gelince durur, dönüşüm atılır */
 function plHalt(){if(PL._in){cancelAnimationFrame(PL._in);PL._in=0}if(PL._az){cancelAnimationFrame(PL._az);PL._az=0;PL._azs=null}clearTimeout(PL._azw);PL._azw=0}
 function plStopIn(){plHalt();cancelAnimationFrame(PL._wr||0);PL._wr=0;clearTimeout(PL._wt);PL._wt=0;PT=null;PG=null;PL._dq=0;const s=$('#plSvg');if(s&&s.style.transform)s.style.transform='';if(PL._mv)plMv(0)}
