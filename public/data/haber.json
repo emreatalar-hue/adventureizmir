@@ -18,9 +18,7 @@
           "marka": "Honda",
           "model": [
             "nc750x",
-            "nc 750 x",
-            "nc750",
-            "nc 750"
+            "nc 750 x"
           ],
           "yil": [
             2024,
@@ -55,6 +53,12 @@
           "yil": [
             2025,
             2026
+          ],
+          "haric": [
+            "dark horse",
+            "sport chief",
+            "super chief",
+            "vintage"
           ]
         }
       ],
@@ -74,7 +78,7 @@
       "t": "2026-11-03",
       "marka": "Harley-Davidson",
       "tur": "geri",
-      "baslik": "2026 Street Glide ve Road Glide: vites viteste iken boş görünebilir",
+      "baslik": "2026 Street Glide ve Road Glide: viteste iken gösterge boşta görünebilir",
       "modeller": "2026 model Street Glide, Street Glide Limited, Road Glide, Road Glide Limited, Road Glide Police ve CVO Street Glide / Street Glide Limited / Street Glide ST / Road Glide ST (FLHX, FLHXL, FLTRX, FLTRXL, FLTRXP, FLHXSE, FLHXLSE, FLHXSTSE, FLTRXSTSE)",
       "ozet": "Vites konum sensöründe kalıptan kalan fazla plastik, motor beynine yanlış bilgi gönderebilir. Motosiklet viteste olduğu halde boşta sanılabilir ya da gösterge boş ile vites arasında gidip gelebilir; motor beklenmedik biçimde ileri hareket edebilir. Üretici sorunun motorların çok küçük bir kısmında görülmesini bekliyor; ABD'de 21.643 motosiklet kapsamda.",
       "cozum": "Yetkili Harley-Davidson bayisi vites konum sensörünü yeni kalıpla üretilmiş parçayla ücretsiz değiştirir. Onarıma kadar kalkıştan önce vitesin gerçekten boşta olduğundan emin ol.",
@@ -85,12 +89,56 @@
           "model": [
             "street glide",
             "road glide",
+            "street glide limited",
+            "road glide limited",
+            "road glide police",
+            "street glide st",
+            "road glide st",
             "flhx",
-            "fltrx"
+            "flhxl",
+            "fltrx",
+            "fltrxl",
+            "fltrxp",
+            "flhxse",
+            "flhxlse",
+            "flhxstse",
+            "fltrxstse"
           ],
           "yil": [
             2026,
             2026
+          ],
+          "haric": [
+            "road glide 3",
+            "fltrt",
+            "tri glide",
+            "trike",
+            "street glide ultra",
+            "ultra",
+            "street glide special",
+            "road glide special",
+            "flhxs",
+            "fltrxs",
+            "street glide 3",
+            "glide 3",
+            "cvo road glide",
+            "road glide cvo",
+            "fltrxse"
+          ]
+        },
+        {
+          "marka": "Harley-Davidson",
+          "model": [
+            "cvo road glide st",
+            "road glide cvo st",
+            "fltrxstse"
+          ],
+          "yil": [
+            2026,
+            2026
+          ],
+          "haric": [
+            "trike"
           ]
         }
       ],
@@ -152,11 +200,27 @@
         {
           "marka": "KTM",
           "model": [
-            "super duke"
+            "1290 super duke r",
+            "1390 super duke r",
+            "1290 super duke evo",
+            "1390 super duke evo",
+            "1290 super duke",
+            "1390 super duke",
+            "super duke r"
           ],
           "yil": [
             2020,
             2026
+          ],
+          "haric": [
+            "990",
+            "890",
+            "790",
+            "690",
+            "390",
+            "200",
+            "125",
+            "gt"
           ]
         }
       ],
@@ -216,7 +280,8 @@
           "marka": "Honda",
           "model": [
             "fury",
-            "vt1300"
+            "vt1300",
+            "vt1300cx"
           ],
           "yil": [
             2023,
@@ -227,7 +292,8 @@
           "marka": "Honda",
           "model": [
             "shadow",
-            "vt750"
+            "vt750",
+            "vt750c"
           ],
           "yil": [
             2024,
@@ -260,15 +326,60 @@
         {
           "marka": "Yamaha",
           "model": [
-            "mt-09",
-            "mt09",
-            "mt 09",
-            "tracer 9",
-            "tracer9"
+            "mt 09 y amt",
+            "mt09 y amt",
+            "mt 09 yamt"
           ],
           "yil": [
             2024,
             2026
+          ]
+        },
+        {
+          "marka": "Yamaha",
+          "model": [
+            "tracer 9 gt y amt",
+            "tracer9 gt y amt",
+            "tracer 9 y amt",
+            "tracer9 y amt"
+          ],
+          "yil": [
+            2025,
+            2026
+          ]
+        },
+        {
+          "marka": "Yamaha",
+          "model": [
+            "mt-09",
+            "mt09",
+            "mt 09"
+          ],
+          "yil": [
+            2024,
+            2026
+          ],
+          "ek": true,
+          "haric": [
+            "sp",
+            "manuel",
+            "manual"
+          ]
+        },
+        {
+          "marka": "Yamaha",
+          "model": [
+            "tracer 9 gt",
+            "tracer9 gt"
+          ],
+          "yil": [
+            2025,
+            2026
+          ],
+          "ek": true,
+          "haric": [
+            "manuel",
+            "manual"
           ]
         }
       ],
@@ -330,7 +441,7 @@
       "marka": "Honda",
       "tur": "geri",
       "baslik": "Rebel 300, Rebel 500, CL500 ve SCL500: gidon kilit vidası gevşeyebilir",
-      "modeller": "Rebel 300 / CMX300 (2017–2023, 2025–2026), Rebel 500 / CMX500 (2017–2023, 2025), CL500 (2023–2025), SCL500 (2025)",
+      "modeller": "Rebel 300 / CMX300 (2017–2026), Rebel 500 / CMX500 (2017–2025), CL500 (2023–2025), SCL500 (2025)",
       "ozet": "Gidon kilidinin vidası gevşeyip düşebilir ve şasi ile maşa arasına sıkışarak direksiyonu engelleyebilir. Mart 2026'daki kampanya Temmuz'da 2017'ye kadar uzanan modellerle genişletildi; ABD'de yaklaşık 44 bin motosiklet kapsamda.",
       "cozum": "Bayi yeni vida ve vida sabitleyici ile ücretsiz onarır.",
       "pazar": "ABD (NHTSA 26V146, genişletme 26V500)",
@@ -339,19 +450,46 @@
           "marka": "Honda",
           "model": [
             "rebel 300",
-            "rebel 500",
             "cmx300",
-            "cmx500",
-            "cmx 300",
-            "cmx 500",
-            "cl500",
-            "cl 500",
-            "scl500",
-            "scl 500"
+            "cmx 300"
           ],
           "yil": [
             2017,
             2026
+          ]
+        },
+        {
+          "marka": "Honda",
+          "model": [
+            "rebel 500",
+            "cmx500",
+            "cmx 500"
+          ],
+          "yil": [
+            2017,
+            2025
+          ]
+        },
+        {
+          "marka": "Honda",
+          "model": [
+            "cl500",
+            "cl 500"
+          ],
+          "yil": [
+            2023,
+            2025
+          ]
+        },
+        {
+          "marka": "Honda",
+          "model": [
+            "scl500",
+            "scl 500"
+          ],
+          "yil": [
+            2025,
+            2025
           ]
         }
       ],
@@ -494,12 +632,15 @@
         {
           "marka": "Harley-Davidson",
           "model": [
+            "heritage classic",
             "heritage",
             "street bob",
-            "low rider",
+            "low rider s",
+            "low rider st",
             "flhc",
             "fxbb",
-            "fxlrs"
+            "fxlrs",
+            "fxlrst"
           ],
           "yil": [
             2025,
@@ -604,12 +745,19 @@
         {
           "marka": "Honda",
           "model": [
+            "cb1000 hornet",
+            "cb 1000 hornet",
             "cb1000",
             "cb 1000"
           ],
           "yil": [
             2025,
             2025
+          ],
+          "haric": [
+            "r",
+            "cb1000r",
+            "gt"
           ]
         }
       ],
@@ -638,19 +786,25 @@
         {
           "marka": "BMW",
           "model": [
-            "f 900",
-            "f900",
+            "f 900 xr",
+            "f 900 gs",
+            "f 900 r",
             "f 800 gs",
             "f800gs",
-            "f800 gs",
             "s 1000 r",
             "s1000r",
+            "s 1000 rr",
+            "s1000rr",
             "r 1300 rs",
             "r1300rs"
           ],
           "yil": [
             2026,
             2026
+          ],
+          "haric": [
+            "adventure",
+            "gsa"
           ]
         }
       ],
@@ -705,16 +859,39 @@
         {
           "marka": "Triumph",
           "model": [
-            "bonneville t1",
+            "bonneville t100",
+            "bonneville t120",
             "t100",
-            "t120",
+            "t120"
+          ],
+          "yil": [
+            2022,
+            2024
+          ],
+          "haric": [
+            "bobber",
+            "speedmaster"
+          ]
+        },
+        {
+          "marka": "Triumph",
+          "model": [
             "street twin",
-            "street scrambler",
+            "street scrambler"
+          ],
+          "yil": [
+            2022,
+            2022
+          ]
+        },
+        {
+          "marka": "Triumph",
+          "model": [
             "speed twin 900",
             "scrambler 900"
           ],
           "yil": [
-            2022,
+            2023,
             2024
           ]
         }
@@ -741,11 +918,20 @@
           "marka": "Ducati",
           "model": [
             "panigale v4",
-            "streetfighter v4"
+            "streetfighter v4",
+            "panigale v4 s",
+            "streetfighter v4 s"
           ],
           "yil": [
             2025,
             2026
+          ],
+          "haric": [
+            "sp2",
+            "sp",
+            "r",
+            "tricolore",
+            "lamborghini"
           ]
         }
       ],

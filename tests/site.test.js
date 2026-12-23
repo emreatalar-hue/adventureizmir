@@ -83,6 +83,6 @@ test('haber.json geçerli: alanlar, tarih, https kaynak, eşleşme kuralı', () 
     for (const k of ['marka', 'baslik', 'ozet', 'cozum', 'modeller']) assert.ok(typeof it[k] === 'string' && it[k].length > 2, it.id + ' ' + k);
     assert.ok(['geri', 'bilgi', 'garanti'].includes(it.tur), it.id);
     assert.ok(Array.isArray(it.kaynak) && it.kaynak.length && it.kaynak.every(k => /^https:\/\//.test(k.url)), it.id + ' kaynak');
-    for (const e of it.eslesme || []) { assert.ok(e.marka && Array.isArray(e.model) && e.model.length, it.id + ' eşleşme'); if (e.yil) assert.ok(e.yil[0] <= e.yil[1]); }
+    for (const e of it.eslesme || []) { assert.ok(e.marka && Array.isArray(e.model) && e.model.length, it.id + ' eşleşme'); if (e.yil) assert.ok(e.yil[0] <= e.yil[1]); if ('haric' in e) assert.ok(Array.isArray(e.haric) && e.haric.every(k => typeof k === 'string' && k.trim()), it.id + ' haric'); if ('ek' in e) assert.strictEqual(e.ek, true, it.id + ' ek'); }
   }
 });

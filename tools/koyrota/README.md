@@ -5,7 +5,7 @@ Rota Önerilerimiz'deki "Köy" rotaları `public/index.html` içindeki `window.D
 ## Kurallar
 - Çıkış ve dönüş İzmir · Forum Bornova (38.4497, 27.2116). Rota halka olur, dönüş farklı yoldan yapılır; `ov` (tekrar eden km) 30'un altında tutulur.
 - Köy yollarından geçer ve asfalt ağırlıklıdır: toprak/stabilize bölümler toplam 3 km'yi geçmez.
-- Uzunluk 250–380 km arasındadır. Program `plan100.schedule` ile kurulur: 09:00 çıkış, 13:00 lokanta (1 saat), 17:00 dönüş, 100 km'de 10 dk mola, ortalama 100 km/sa (`min = km*0.6`).
+- Uzunluk 250–380 km arasındadır. Program `plan100.schedule` ile kurulur: 13:00 lokanta (1 saat), çıkış/dönüş kademesi `pick_dep` ile seçilir (09:00→17:00; sığmazsa 08:00→18:00; o da sığmazsa 07:00→19:00; CLAUDE.md "Çıkış ve dönüş saati"), 100 km'de 10 dk mola, ortalama 100 km/sa (`min = km*0.6`).
 - Öğle durağı `D.lunch` içinde bulunan bir kasaba olur. Yoksa Pazar açık 3 lokanta eklenir: `{n,id,r,c,sunTxt:"Pazar 09:00–21:00",open:true,few:c<50}`.
 - Önceki köy rotalarındaki köy ve güzergâhlar tekrarlanmaz.
 - `id`: `yk07`, `yk08`… sırayla. `no`: listenin son numarasından devam eder. `tag: 'Köy'`. Yayın tarihleri son `t`'den itibaren 5'er gün ekleyerek verilir.
