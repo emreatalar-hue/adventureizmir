@@ -180,7 +180,7 @@ function createPush({ S, save, publicUrl, levelOf, indexFile, liveFile, log = co
     if (Array.isArray(L.kgm)) {
       const recs = L.kgm.filter(nbIzKgm), lastT = Math.max(0, ...L.kgm.map(k => Date.parse(k && k[8]) || 0));
       const base = !S.pushKgmBase;
-      if (now - lastT < 48 * 3600e3) for (const k of recs.slice(0, 10)) { const key = 'kgm|' + k[0] + '|' + k[7]; if (base || seen(key)) { S.pushSeen[key] = now; continue; } once(key, { cat: 'kgm', title: '⚠️ KGM uyarısı · İzmir', body: `${String(k[0] || '').trim()}: ${k[1]}${k[6] ? ' – ' + String(k[6]).trim().slice(0, 120) : ''}`, url: 'https://yol.kgm.gov.tr/kapaliyollar', tag: 'kgm' }); }
+      if (now - lastT < 48 * 3600e3) for (const k of recs.slice(0, 10)) { const key = 'kgm|' + k[0] + '|' + k[7]; if (base || seen(key)) { S.pushSeen[key] = now; continue; } once(key, { cat: 'kgm', title: '⚠️ Karayolları uyarısı · İzmir', body: `${String(k[0] || '').trim()}: ${k[1]}${k[6] ? ' – ' + String(k[6]).trim().slice(0, 120) : ''}`, url: 'https://yol.kgm.gov.tr/kapaliyollar', tag: 'kgm' }); }
       if (base && now - lastT < 48 * 3600e3) S.pushKgmBase = now; save();
     }
     const age = L.d0 ? (Date.parse(today) - Date.parse(L.d0)) / 864e5 : 99;
