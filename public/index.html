@@ -132,7 +132,7 @@ button,input,select{font:inherit;font-size:16px}
 .maptag b{color:var(--sun2)}
 .zctl{position:absolute;right:12px;bottom:12px;display:grid;gap:4px;z-index:3}
 .zctl button{width:36px;height:36px;border-radius:8px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);font-size:18px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.12)}
-.fig{touch-action:pan-y}.fig.pz{touch-action:none;cursor:grab}.fig.pz{overflow:hidden}.fig.pz>svg{transform-origin:0 0;overflow:visible}.fig.pz.mv>svg{will-change:transform}.fig.fx{touch-action:none}.whint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(22,24,26,.78);color:#fff;padding:8px 14px;border-radius:10px;font-size:14px;font-weight:600;pointer-events:none;opacity:0;transition:opacity .2s;z-index:5;white-space:nowrap}.whint.on{opacity:1}.fig.drag{cursor:grabbing}#heroMap{touch-action:pan-y}
+.fig{touch-action:pan-y}.fig.pz{touch-action:none;cursor:grab}.fig.pz{overflow:hidden}.fig.pz>svg{transform-origin:0 0;overflow:visible}.fig.pz.mv>svg{will-change:transform}.fig.pz.mz>svg .mko,.fig.pz.mz>svg text{visibility:hidden}.fig.pz>svg.mgh{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;transform-origin:0 0;transition:opacity .2s ease-out}.fig.fx{touch-action:none}.whint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(22,24,26,.78);color:#fff;padding:8px 14px;border-radius:10px;font-size:14px;font-weight:600;pointer-events:none;opacity:0;transition:opacity .2s;z-index:5;white-space:nowrap}.whint.on{opacity:1}.fig.drag{cursor:grabbing}#heroMap{touch-action:pan-y}
 .bklg{position:absolute;left:12px;bottom:40px;max-width:min(330px,62%);background:color-mix(in srgb,var(--bg2) 92%,transparent);border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:11.5px;line-height:1.5;display:flex;flex-wrap:wrap;gap:1px 10px;z-index:2;pointer-events:none}
 .bklg b{width:100%;font-size:12px}.bklg span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.bklg i{width:10px;height:10px;border-radius:3px;border:2px solid}
 .bklg small{width:100%;color:var(--mute);font-size:11px}
@@ -1055,7 +1055,7 @@ document.addEventListener('keydown',e=>{const g=e.target.closest&&e.target.close
 function niceKm(kmPerPx,target=110){const raw=kmPerPx*target;const st=[0.5,1,2,5,10,20,25,50,100,200,250,500,1000];return st.reduce((a,b)=>Math.abs(b-raw)<Math.abs(a-raw)?b:a)}
 function scaleBar(kmPerPx,W,H){const km=niceKm(kmPerPx),px=km/kmPerPx;const lab=km<1?(km*1000)+' m':km+' km';return `<g class="scl" transform="translate(16,${H-22})"><rect x="-6" y="-19" width="${px+12}" height="30" rx="6" fill="rgba(255,255,255,.75)"/><rect width="${px}" height="5" fill="#1d1b16"/><rect width="${px/2}" height="5" fill="#fff" stroke="#1d1b16"/><text y="-6" font-size="11" fill="#1d1b16">0</text><text x="${px}" y="-6" font-size="11" fill="#1d1b16" text-anchor="end">${lab}</text></g>`}
 function drawMap(el,o){
- /* hareket sürerken çizilmez; bitince bir kez (mvEnd) */if(el.__mv){if(mvBusy(el)){el.__dq=1;if(!o._m&&el.__D)o._m=el.__D;return}el.__mv=0;el.classList.remove('mv')}
+ /* hareket sürerken çizilmez; bitince bir kez (mvEnd) */if(el.__mv){if(mvBusy(el)){el.__dq=1;if(!o._m&&el.__D)o._m=el.__D;return}el.__mv=0;el.__mz=0;el.classList.remove('mv','mz')}
  const svg=el.querySelector('svg');const W=el.clientWidth,H=el.clientHeight;if(!W||!H)return;foldT(el,o);if(svg&&svg.style.transform)svg.style.transform='';
  let pts=o.fit;let w=Math.min(...pts.map(p=>p[0])),e=Math.max(...pts.map(p=>p[0])),s=Math.min(...pts.map(p=>p[1])),n=Math.max(...pts.map(p=>p[1]));
  const pad=o.pad??.18,dx=Math.max(e-w,.3),dy=Math.max(n-s,.25);w-=dx*pad;e+=dx*pad;s-=dy*pad;n+=dy*pad;
@@ -1072,6 +1072,7 @@ function drawMap(el,o){
   h+=`<polyline ${l.id?`data-id="${l.id}" style="cursor:pointer;${l.anim?'--l:'+len.toFixed(0):''}"`:l.anim?`style="--l:${len.toFixed(0)}"`:''} class="${l.anim?'drawln':''}" points="${d}" fill="none" stroke="${l.c}" stroke-width="${l.w}" stroke-opacity="${l.o??1}"${l.dash?` stroke-dasharray="${l.dash}"`:''} stroke-linecap="round" stroke-linejoin="round">${l.title?`<title>${esc(l.title)}</title>`:''}</polyline>`;
   if(l.id)h+=`<polyline data-id="${l.id}" points="${d}" fill="none" stroke="transparent" stroke-width="14" style="cursor:pointer"/>`});
  const SOFT=[];if(o.extra)h+=o.extra({P,W,H,sc,kx,land,soft:SOFT});
+ /* işaret ve etiket katmanı (.mko): iki parmakla ölçek değişirken gizlenir, dönüşüm yalnız kara ve çizgilere uygulanır */h+='<g class="mko">';
  if(!o.noScale)h+=scaleBar(111/sc,W,H);
  const fs=o.fs||(W<480?11:13);const LB=[],OB=[];
  (o.markers||[]).forEach(m=>{const [x,y]=P(m.p);
@@ -1099,7 +1100,7 @@ function drawMap(el,o){
     put.push({b});PL0.push({t:m.label,x,y});h+=`<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="${an}" font-size="${f}" font-weight="${m.big?700:600}" fill="var(--ink)" paint-order="stroke" stroke="${land}" stroke-width="4" stroke-linejoin="round">${esc(m.label)}</text>`;return}});
   /* nehir, dağ, deniz adları: düşük öncelik, çakışan gizlenir */
   SOFT.forEach(t=>{const tw=String(t.t).length*t.f*.56+(t.ls||0)*String(t.t).length,b=[t.x-tw/2-2,t.y-t.f,t.x+tw/2+2,t.y+3];if(b[0]<2||b[2]>W-2||b[1]<2||b[3]>H-2)return;if(put.some(p=>hit(b,p.b)))return;put.push({b});h+=t.svg})}
- h+='<g class="cv"></g>'+fotoSVG(o,P)+gpsSVG(el,o,P,sc);
+ h+='<g class="cv"></g>'+fotoSVG(o,P)+gpsSVG(el,o,P,sc)+'</g>';
  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=h;
  if(o.convoy)prepConvoy(el,o);gpsUI(el,o);}
 /* ---------- canlı konum: rotayı GPS ile takip (konum yalnız bu cihazda kalır) ---------- */
@@ -1311,12 +1312,16 @@ document.addEventListener('submit',async e=>{if(e.target.id!=='grForm')return;e.
 /* dönüşüm, haritanın son çizildiği ölçüye (el.__D) göre görünüme katılır; setMap yeni nesne verse bile hareket kaybolmaz */
 function foldT(el,o){const T=el.__T,D=el.__D;if(!T||(T.s===1&&!T.tx&&!T.ty))return;el.__T={s:1,tx:0,ty:0};if(!o||!D||!o.view)return;const qx=(D.cx-T.tx)/T.s,qy=(D.cy-T.ty)/T.s,v=o.view;
  v.c=[D.c[0]+(qx-D.cx)/(D.kx*D.sc),D.c[1]-(qy-D.cy)/D.sc];v.z=Math.max(.6,Math.min(14,D.z*T.s));v.u=1}
-function applyT(el,o){const T=el.__T,svg=el.querySelector('svg');if(!T||!svg)return;svg.style.transform=(T.s===1&&!T.tx&&!T.ty)?'':`translate(${T.tx.toFixed(1)}px,${T.ty.toFixed(1)}px) scale(${T.s.toFixed(4)})`}
+function applyT(el,o){const T=el.__T,svg=el.querySelector('svg');if(!T||!svg)return;svg.style.transform=(T.s===1&&!T.tx&&!T.ty)?'':`translate(${T.tx.toFixed(1)}px,${T.ty.toFixed(1)}px) scale(${T.s.toFixed(4)})`;
+ /* ölçek %15'ten çok değişince işaret ve etiketler bir kez gizlenir (büyüyüp küçülmezler; tek boyama, her karede güncelleme yok) */if(!el.__mz&&Math.abs(Math.log(T.s))>.14){el.__mz=1;el.classList.add('mz')}}
 /* hareket durumu: açıkken drawMap bekletilir, konvoy durur, will-change yalnız bu sırada verilir */
-function mvOn(el){if(!el.__mv){el.__mv=1;el.classList.add('mv')}}
+function mvOn(el){if(!el.__mv){el.__mv=1;el.classList.add('mv');el.querySelectorAll(':scope>svg.mgh').forEach(n=>n.remove())}}
 function mvBusy(el){return !!(el.__g||el.__IN||el.__AZ||el.__AZW||el.__WT||el.__WR)}
-function mvEnd(el){if(mvBusy(el))return;const T=el.__T,need=el.__dq||(T&&(T.s!==1||T.tx||T.ty));el.__mv=0;el.__dq=0;el.classList.remove('mv');const o=maps.get(el);if(o&&need)drawMap(el,o)}
-function mvKill(el){el.__stopIn&&el.__stopIn();cancelAnimationFrame(el.__AZ||0);el.__AZ=0;el.__AZs=null;clearTimeout(el.__AZW);el.__AZW=0;cancelAnimationFrame(el.__WR||0);el.__WR=0;clearTimeout(el.__WT);el.__WT=0;el.__T=null;el.__mv=0;el.__dq=0;el.classList.remove('mv');const s=el.querySelector('svg');if(s&&s.style.transform)s.style.transform=''}
+function mvEnd(el){if(mvBusy(el))return;const T=el.__T,need=el.__dq||(T&&(T.s!==1||T.tx||T.ty)),mz=el.__mz;el.__mv=0;el.__dq=0;el.__mz=0;const o=maps.get(el);if(o&&need&&mz)mapGhost(el);el.classList.remove('mv','mz');if(o&&need)drawMap(el,o)}
+/* bırakınca: eski çizim (işaretsiz) yeni çizimin üstünde 0,2 sn'de solar, işaretler yumuşakça belirir (planlayıcıdaki plGhost gibi; yalnız saydamlık, birleştiricide) */
+function mapGhost(el){const svg=el.querySelector('svg'),D=el.__D;if(!svg||!D||!svg.firstChild||matchMedia('(prefers-reduced-motion: reduce)').matches)return;const g=document.createElementNS('http://www.w3.org/2000/svg','svg');g.setAttribute('viewBox',svg.getAttribute('viewBox')||'');g.setAttribute('aria-hidden','true');g.setAttribute('class','mgh');g.style.width=D.W+'px';g.style.height=D.H+'px';g.style.transform=svg.style.transform;
+ const fr=document.createDocumentFragment();while(svg.firstChild)fr.appendChild(svg.firstChild);fr.querySelectorAll('.mko,text').forEach(n=>n.remove());g.appendChild(fr);svg.after(g);requestAnimationFrame(()=>requestAnimationFrame(()=>{g.style.opacity='0'}));const rm=()=>g.remove();g.addEventListener('transitionend',rm);setTimeout(rm,500)}
+function mvKill(el){el.__stopIn&&el.__stopIn();cancelAnimationFrame(el.__AZ||0);el.__AZ=0;el.__AZs=null;clearTimeout(el.__AZW);el.__AZW=0;cancelAnimationFrame(el.__WR||0);el.__WR=0;clearTimeout(el.__WT);el.__WT=0;el.__T=null;el.__mv=0;el.__dq=0;el.__mz=0;el.classList.remove('mv','mz');const s=el.querySelector('svg');if(s&&s.style.transform)s.style.transform=''}
 function panT(el,o,dx,dy){if(!o||!el.__D)return;if(o.view)o.view.u=1;mvOn(el);const T=el.__T||(el.__T={s:1,tx:0,ty:0});T.tx+=dx;T.ty+=dy;applyT(el,o)}
 function zoomT(el,o,f,px,py){if(!o||!el.__D)return;if(o.view)o.view.u=1;mvOn(el);const T=el.__T||(el.__T={s:1,tx:0,ty:0}),z=el.__D.z,ns=Math.max(.6/z,Math.min(14/z,T.s*f));f=ns/T.s;T.tx=px-(px-T.tx)*f;T.ty=py-(py-T.ty)*f;T.s=ns;applyT(el,o)}
 function zoomAt(el,o,f,px,py){if(!o||!o.view||!o._m)return;foldT(el,o);const m=o._m,v=o.view;const nz=Math.max(.6,Math.min(14,v.z*f));f=nz/v.z;
@@ -1340,7 +1345,7 @@ function enablePanZoom(el){if(el.__pz)return;el.__pz=1;el.classList.add('pz');
   clearTimeout(el.__WT);el.__WT=setTimeout(()=>{el.__WT=0;mvEnd(el)},180)},{passive:false});
  /* parmak ve fare: olaylar yalnız konumu saklar, hareket karede bir kez (frame) uygulanır. İki parmak dokunmatik olaylarla da izlenir: tarayıcı ilk parmağı sayfa kaydırmasına almış olsa bile (ana sayfa haritası, touch-action:pan-y) iki parmak haritayı yakınlaştırır. */
  const TE='ontouchstart' in window;
- const pts=new Map();let moved=0,pinch=false,smp=[],tap=null,R=null,ref=null,raf=0,TP=null,tpOn=0,wl=0,dT=0;
+ const pts=new Map();let moved=0,pinch=false,smp=[],tap=null,R=null,ref=null,raf=0,TP=null,tpOn=0,wl=0,dT=0,tw=0,tOffF=null;
  const stopIn=()=>{if(el.__IN){cancelAnimationFrame(el.__IN);el.__IN=0}};el.__stopIn=stopIn;
  const halt=()=>{stopIn();if(el.__AZ){cancelAnimationFrame(el.__AZ);el.__AZ=0;el.__AZs=null}clearTimeout(el.__AZW);el.__AZW=0};
  /* kutu hareket başında bir kez ölçülür; sayfa kayarsa kayma farkı eklenir */
@@ -1352,7 +1357,7 @@ function enablePanZoom(el){if(el.__pz)return;el.__pz=1;el.classList.add('pz');
  const qOf=(P,n)=>{const [bx,by]=box();return n===1?[P[0][0]-bx,P[0][1]-by,0,1]:[(P[0][0]+P[1][0])/2-bx,(P[0][1]+P[1][1])/2-by,Math.hypot(P[0][0]-P[1][0],P[0][1]-P[1][1]),2]};
  const seed=()=>{const P=tpOn&&TP?TP:[...pts.values()],n=Math.min(2,P.length);ref=n?qOf(P,n):null};
  const sched=()=>{if(!raf)raf=requestAnimationFrame(frame)};
- const fin=e=>{el.__g=0;if(wl){removeEventListener('pointerup',up,true);removeEventListener('pointercancel',up,true);wl=0}el.classList.remove('drag');R=null;ref=null;TP=null;if(raf){cancelAnimationFrame(raf);raf=0}const o=O();
+ const fin=e=>{el.__g=0;if(tOffF&&(tpOn||tw))tOffF();if(wl){removeEventListener('pointerup',up,true);removeEventListener('pointercancel',up,true);wl=0}el.classList.remove('drag');R=null;ref=null;TP=null;if(raf){cancelAnimationFrame(raf);raf=0}const o=O();
   /* çift dokunuş: yakınlaştır (fotoğraf ekleme modunda ve tıklanabilir öğede değil; rota çizgisinde de yakınlaştırır) */
   if(moved<=4&&!pinch&&e&&e.type==='pointerup'&&o&&el.__D){const now=performance.now(),tg=e.target,ln=tg&&tg.closest&&tg.closest('polyline[data-id]');const ok=!el.classList.contains('fx')&&(!!ln||!(tg&&tg.nodeType===1&&getComputedStyle(tg).cursor==='pointer'));
    if(ok&&tap&&dT-tap[0]<300&&Math.hypot(e.clientX-tap[1],e.clientY-tap[2])<30){tap=null;clearTimeout(el.__CT);el.__CT=0;el.__CTf=null;el.__dtz=now;const r=el.getBoundingClientRect();animZoom(el,o,2,e.clientX-r.left,e.clientY-r.top,260);return}tap=ok?[now,e.clientX,e.clientY]:null}
@@ -1369,10 +1374,13 @@ function enablePanZoom(el){if(el.__pz)return;el.__pz=1;el.classList.add('pz');
  /* bırakma pencerede de dinlenir: fare kutudan çıkıp bırakılsa da hareket biter */
  const up=e=>{if(!pts.has(e.pointerId))return;pts.delete(e.pointerId);if(pts.size===1&&!tpOn){const r=[...pts.values()][0];smp=[[performance.now(),r[0],r[1]]]}if(pts.size||tpOn){seed();return}fin(e)};
  if(TE){const TID=new Set(),tt=e=>{const L=[...e.touches].filter(t=>TID.has(t.identifier));return L.length>=2?[[L[0].clientX,L[0].clientY],[L[1].clientX,L[1].clientY]]:null};/* bu haritada başlamış parmaklar, kimlikleriyle (targetTouches yalnız aynı öğedekileri verir; harita yeniden çizilince ilk parmağın öğesi sayfadan çıkmış olabilir) */
-  el.addEventListener('touchstart',e=>{for(const t of e.changedTouches)TID.add(t.identifier);const P=tt(e);if(!P)return;if(e.cancelable)e.preventDefault();if(!tpOn){halt();if(!pts.size)R=null;tpOn=1;pinch=true;moved=99;el.__g=1}TP=P;seed()},{passive:false});
-  el.addEventListener('touchmove',e=>{if(!tpOn)return;const P=tt(e);if(!P)return;if(e.cancelable)e.preventDefault();TP=P;sched()},{passive:false});
-  const te=e=>{for(const t of e.changedTouches)TID.delete(t.identifier);if(!e.touches.length)TID.clear();if(!tpOn)return;const P=tt(e);if(P){TP=P;seed();return}tpOn=0;TP=null;if(!pts.size)fin(null);else{if(pts.size===1){const r=[...pts.values()][0];smp=[[performance.now(),r[0],r[1]]]}seed()}};
-  el.addEventListener('touchend',te);el.addEventListener('touchcancel',te)}
+  /* touchstart pasiftir (tek parmak sayfa kaydırması ana iş parçacığını beklemez). İkinci parmak gelince pencereye passive:false touchmove ve bitiş dinleyicileri eklenir, hareket bitince kaldırılır; öğe sayfadan çıksa da bitiş kaçmaz. touch-action:none haritalarda tarayıcı zaten kaydırmaz, işaretçi olayları yeter: bu yol hiç kullanılmaz. */
+  const tmv=e=>{if(!tpOn)return;const P=tt(e);if(!P)return;if(e.cancelable)e.preventDefault();TP=P;sched()};
+  const tOff=()=>{if(!tw)return;tw=0;removeEventListener('touchmove',tmv,true);removeEventListener('touchend',te,true);removeEventListener('touchcancel',te,true)};tOffF=()=>{tpOn=0;TP=null;tOff()};
+  const te=e=>{for(const t of e.changedTouches)TID.delete(t.identifier);if(!e.touches.length)TID.clear();if(!tpOn)return;const P=tt(e);if(P){TP=P;seed();return}tpOn=0;TP=null;tOff();if(!pts.size)fin(null);else{if(pts.size===1){const r=[...pts.values()][0];smp=[[performance.now(),r[0],r[1]]]}seed()}};
+  el.addEventListener('touchstart',e=>{const on=new Set([...e.touches].map(t=>t.identifier));for(const i of [...TID])if(!on.has(i))TID.delete(i);for(const t of e.changedTouches)TID.add(t.identifier);const P=tt(e);if(!P)return;if(!tpOn&&getComputedStyle(el).touchAction==='none')return;
+   if(!tpOn){halt();if(!pts.size)R=null;tpOn=1;pinch=true;moved=99;el.__g=1;if(!tw){tw=1;addEventListener('touchmove',tmv,{capture:true,passive:false});addEventListener('touchend',te,true);addEventListener('touchcancel',te,true)}}TP=P;seed()},{passive:true});
+  const te0=e=>{if(!tw)te(e)};el.addEventListener('touchend',te0,{passive:true});el.addEventListener('touchcancel',te0,{passive:true})}
  /* iPhone: iki parmak sayfanın kendisini yakınlaştırmasın */
  el.addEventListener('gesturestart',e=>e.preventDefault());el.addEventListener('gesturechange',e=>e.preventDefault());
  /* sürüklemeden sonra tıklama sayılmaz; rota çizgisine tek dokunuş çift dokunuş süresi kadar bekletilir (çift dokunuş yakınlaştırır, rota açılmaz) */
@@ -3489,7 +3497,7 @@ function plScale(){const s=$('#plSvg'),el=$('#plScl');if(!s||!el)return;const W=
 /* planlayıcı hareketi (Emre'nin kararı, 2026-12-23): sürükleme, iki parmak, atalet, tekerlek ve +/− sırasında viewBox değişmez, SVG'ye CSS dönüşümü (PT) uygulanır; kutunun ölçüsü hareket başında bir kez alınır (PG). Hareket bitince görünüm bir kez katılır (plFold) ve harita bir kez çizilir (plMvEnd); işaretlerin boyu eskisinden yenisine kısa bir geçişle iner (plGhost). */
 var PT=null,PG=null;
 function plG(){if(!PG){const s=$('#plSvg'),b=s.getBoundingClientRect(),W=b.width||932,H=b.height||430,a=Math.min(W/PV.w,H/PV.h);PG={b,W,H,a,ox:(W-PV.w*a)/2,oy:(H-PV.h*a)/2,sx:scrollX,sy:scrollY,w:PV.w}}return PG}
-function plMv(on){const m=$('.plmap');PL._mv=on?1:0;if(m)m.classList.toggle('mv',!!on)}
+function plMv(on){const m=$('.plmap');if(on&&!PL._mv&&m)m.querySelectorAll('svg.plgh').forEach(n=>n.remove());PL._mv=on?1:0;if(m)m.classList.toggle('mv',!!on)}
 function plBusy(){return !!(PL._g||PL._in||PL._az||PL._azw||PL._wt||PL._wr)}
 function plApplyT(){const s=$('#plSvg');if(s&&PT)s.style.transform=`translate(${PT.tx.toFixed(1)}px,${PT.ty.toFixed(1)}px) scale(${PT.s.toFixed(4)})`}
 function plPanT(dx,dy){plG();if(!PL._mv)plMv(1);PT=PT||{s:1,tx:0,ty:0};PT.tx+=dx;PT.ty+=dy;plApplyT()}

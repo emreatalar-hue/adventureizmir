@@ -17,10 +17,10 @@ function kur() {
   assert.ok(a > 0 && b > a, 'pan/zoom bölümü bulundu');
   let raf = [], rid = 0, now = 0, timers = [], tid = 0;
   const win = olaylar();
-  const cls = () => { const s = new Set(); return { add: c => s.add(c), remove: c => s.delete(c), contains: c => s.has(c), toggle: (c, v) => (v ? s.add(c) : s.delete(c)) }; };
+  const cls = () => { const s = new Set(); return { add: (...c) => c.forEach(x => s.add(x)), remove: (...c) => c.forEach(x => s.delete(x)), contains: c => s.has(c), toggle: (c, v) => (v ? s.add(c) : s.delete(c)) }; };
   const svg = { style: { transform: '' } };
   const el = Object.assign(olaylar(), {
-    id: 'harita', classList: cls(), style: {}, querySelector: s => (s === 'svg' ? svg : null), appendChild: c => { el._ctl = c; },
+    id: 'harita', classList: cls(), style: {}, querySelector: s => (s === 'svg' ? svg : null), querySelectorAll: () => [], appendChild: c => { el._ctl = c; },
     getBoundingClientRect: () => { el._rect = (el._rect || 0) + 1; return { left: 0, top: 0, width: 400, height: 300, right: 400, bottom: 300 }; },
     closest: () => null, setPointerCapture() {}, contains: () => true
   });
@@ -68,9 +68,21 @@ test('iki parmak: olaylar karede bir uygulanır, sırasında çizim yok, bırak�
   assert.strictEqual(k.ctx.drawn, 0, 'yakınlaştırma 1,7 katı aşsa da hareket sırasında çizim yok');
   assert.ok(applied <= 30, 'karede en çok bir uygulama');
   assert.ok(/scale\((1\.[5-9]|2\.)/.test(T0()), 'iki parmak arası 100 → 280 px: ölçek ~2,8 (sınır içinde) ' + T0());
+  assert.ok(k.el.classList.contains('mz'), 'ölçek değişince işaret/etiket katmanı gizli (büyümez)');
   k.win.fire('pointerup', k.pe('pointerup', 1, 60, 150)); k.win.fire('pointerup', k.pe('pointerup', 2, 340, 150));
   assert.strictEqual(k.ctx.drawn, 1, 'bırakınca tek çizim');
   assert.ok(k.o.view.z > 2.5 && k.o.view.z < 3, 'yakınlaşma görünüme katıldı: ' + k.o.view.z);
+  assert.ok(!k.el.classList.contains('mz') && !k.el.classList.contains('mv'), 'bırakınca katman geri gelir');
+});
+
+test('dokunmatik: touchstart pasif, passive:false touchmove yalnız iki parmak sürerken pencerede', () => {
+  const k = kur(); k.ctx.window.ontouchstart = null; k.ctx.ontouchstart = null; k.ctx.enablePanZoom(k.el);
+  assert.ok((k.el.h.touchstart || []).length === 1, 'touchstart dinleyicisi var');
+  assert.ok(!(k.el.h.touchmove || []).length, 'haritada kalıcı touchmove dinleyicisi yok');
+  const a = html.indexOf('function enablePanZoom('), src = html.slice(a, html.indexOf('/* ---------- convoy', a));
+  assert.ok(/el\.addEventListener\('touchstart',[\s\S]*?\},\{passive:true\}\);/.test(src), 'touchstart pasif');
+  assert.ok(!/el\.addEventListener\('touch(start|move)'[^;]*passive:false/.test(src), 'haritada passive:false yok');
+  assert.ok(/addEventListener\('touchmove',tmv,\{capture:true,passive:false\}\)/.test(src) && /removeEventListener\('touchmove',tmv,true\)/.test(src), 'pencere touchmove yalnız hareket sırasında');
 });
 
 test('art arda +/− basışları tek çizimde birleşir', () => {
