@@ -278,3 +278,13 @@ test('kart saatleri: St. Jean ve Ayasuluk ayrı resmi kayıtlarından; Koza Han 
   const k = y1.find(p => p.n === 'Koza Han'); assert.ok(k.saat && !/teyit/.test(k.saat), k.saat);
   D.routes.slice(ESKI).forEach(r => r.poi.forEach(p => assert.ok(p.saat || p.sun, r.id + ' ' + p.n + ' saat bilgisi yok')));
 });
+
+test('Görülecek yerler notu programdaki satırlara uygun (ikindi/serbest zaman yoksa söylenmez)', () => {
+  const poiTx = new Function(line('const poiTx=') + ';return poiTx')();
+  D.routes.forEach(r => {
+    const n = r.plan.rows.map(x => x[3] || ''), t = poiTx(r);
+    if (/ikindi/.test(t)) assert.ok(n.some(x => /ikindi/i.test(x)), r.id + ' ikindi yok');
+    if (/Serbest zaman/.test(t)) assert.ok(n.some(x => /serbest zaman/i.test(x)), r.id + ' serbest zaman yok');
+  });
+  assert.strictEqual(poiTx(D.routes.find(r => r.id === 'yu01')), ' Programdaki gezi sürelerinde bu yerlere uğrayabilirsin.');
+});

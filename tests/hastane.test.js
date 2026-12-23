@@ -10,7 +10,7 @@ const line = p => { const i = s.indexOf(p); assert.ok(i >= 0, p); return s.slice
 const grab = n => { const i = s.indexOf('function ' + n + '('); assert.ok(i >= 0, n); let d = 0; const j = s.indexOf('{', i); for (let k = j; k < s.length; k++) { if (s[k] === '{') d++; else if (s[k] === '}') { d--; if (!d) return s.slice(i, k + 1); } } };
 const D = (() => { const i = s.indexOf('<script>window.D='), j = s.indexOf('</script>', i); const c = { window: {} }; vm.createContext(c); vm.runInContext(s.slice(i + 8, j), c); return c.window.D; })();
 D.hosp = JSON.parse(fs.readFileSync(path.join(__dirname, '../public/data/osm.json'), 'utf8')).hosp;
-const F = new Function('D', [line('const kmD='), 'const GSC=new WeakMap();' + grab('geoSample'), grab('along'), line('const hospNm='), line('const hospAs='), line('const HL='), line('const HOSPV='), line('const HOSPP='),line('const HOSPU='),line('const HOSPG='),line('const HOSPAD='), line('const hospLo='), grab('hospUz'), line('const HOSPK='), line('const hospIn='), line('const hospRank='),line('const HOSPE='), line('const HOSPEX='), 'return {along,hospNm,hospAs,HOSPAD,hospKind,hospUz,hospIn,hospPick}'].join('\n'))(D);
+const F = new Function('D', [line('const kmD='), 'const GSC=new WeakMap();' + grab('geoSample'), grab('along'), line('const hospNm='), line('const hospAs='), line('const HL='), line('const HOSPV='), line('const HOSPP='),line('const HOSPU='),line('const HOSPG='),line('const HOSPAD='), line('const hospLo='), grab('hospUz'), line('const HOSPK='), line('const hospIn='), line('const hospRank='),line('const HOSPE='), line('const HOSPEX='), 'return {kmD,along,hospNm,hospAs,HOSPAD,hospKind,hospUz,hospIn,hospPick}'].join('\n'))(D);
 const { along, hospNm, hospAs, HOSPAD, hospKind, hospUz, hospIn, hospPick } = F;
 const K = n => F.hospKind([0, 0, n, '', '']);
 
@@ -97,7 +97,7 @@ test('hospIn: genel her zaman, uzman yalnız acil servisle; değil/vet hiç', ()
 test('liste, harita ve CSV aynı süzgeci kullanır', () => {
   assert.match(line('const hospOK='), /filter\(hospIn\)/);
   assert.match(line("if(k==='acil')saveData("), /filter\(hospIn\)/);
-  assert.match(grab('emHTML'), /hospPick\(geo,8\)/);
+  assert.match(grab('emHTML'), /hospPick\(geo,Math\.max\(8,Math\.floor\(gk\/60\)\+1\),key==='pl'\)/);
   assert.strictEqual(line('const HOSPE=').indexOf('HOSPE=/çocuk|diş|ağız|göz|fizik|ruh|kadın doğum|psikiyatri|onkoloji|estetik|kardiyoloji|hayvan|veteriner/i'), 6, 'eski seçim kuralı kodda yeniden kurulmuş olmalı');
   assert.ok(!/HOSPS/.test(s), 'eski uzmanlık süzgeci kalmamalı');
   assert.ok(!/HOSPE\.test/.test(line('const hospIn=')), 'eski süzgeç listeye girişi belirlememeli');
@@ -154,3 +154,28 @@ test('satırda uzman türü görünür', () => {
   const e = grab('emHTML');
   assert.match(e, /hospKind\(s\.x\)==='uzman'\?hospUz\(s\.x\)/);
 });
+
+// Dilim sayısı rotanın uzunluğundan (emHTML: en az 8); uzun turlarda liste 480 km'de kesilmez.
+const gkm = g => { let k = 0; for (let i = 1; i < g.length; i++) k += F.kmD(g[i - 1], g[i]); return k; };
+const NK = g => Math.max(8, Math.floor(gkm(g) / 60) + 1);
+test('her kulüp rotasında yola 12 km içinde genel hastanesi olan her 60 km dilimi listede', () => {
+  assert.strictEqual(D.routes.length, 82);
+  for (const r of D.routes) {
+    const N = hospPick(r.geo, NK(r.geo)), L = along(r.geo, D.hosp.filter(hospIn), 20).filter(x => x.off <= 12 && hospKind(x.x) === 'genel');
+    const bs = new Set(N.map(bk));
+    for (const b of new Set(L.map(bk))) assert.ok(bs.has(b), r.id + ' dilim ' + b + ' (' + b * 60 + '–' + (b + 1) * 60 + ' km) boş');
+  }
+  const y = D.routes.find(r => r.id === 'yu01'); assert.ok(hospPick(y.geo, NK(y.geo)).some(x => x.km > 780), 'yu01 son dilimler');
+});
+
+test('480 km\'ye kadar olan rotalarda liste 8 dilimlik eski sonuçla aynı', () => {
+  for (const r of D.routes) if (gkm(r.geo) < 480) assert.deepStrictEqual(hospPick(r.geo, NK(r.geo)), hospPick(r.geo, 8), r.id);
+});
+
+test('planlayıcı: bütün rota, dilim başına tek satır', () => {
+  const g = PL_IZM_ANT, N = hospPick(g, NK(g), true);
+  const per = {}; N.forEach(x => { per[bk(x)] = (per[bk(x)] || 0) + 1; }); Object.values(per).forEach(c => assert.strictEqual(c, 1));
+  const L = along(g, D.hosp.filter(hospIn), 20).filter(x => x.off <= 12 && hospKind(x.x) === 'genel');
+  for (const b of new Set(L.map(bk))) assert.ok(N.some(x => bk(x) === b), 'planlayıcı dilim ' + b);
+});
+
