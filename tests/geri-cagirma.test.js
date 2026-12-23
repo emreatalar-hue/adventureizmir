@@ -197,6 +197,44 @@ test('marka devralma, sürüm ekinin ayrı parçaya düşmesi, ortak yıl ve gö
   assert.match(PUSHJS, /nm = \(m\.p \|\|/);
 });
 
+test('marka önceliği (tahmin, sonra soldan), kendi motoru sayılan parça, dolgu sözcükleri, ortak yıl gösterimi, tek şasi notu', () => {
+  const k = (m, mk = '', y = '') => hbEsles(H, { marka: mk, model: m, yil: y }).map(x => [x.it.id.replace(/-2026$/, ''), x.neden]);
+  // markasız parçada önce ayırt edici kod tahmini; tek marka çıkarsa o, yoksa soldaki marka
+  for (const [m, id, n] of [['Yamaha MT-07 ve NC750X 2025', 'honda-nc750x-stator', 'kesin'], ['Suzuki V-Strom 650 ve NC750X 2024', 'honda-nc750x-stator', 'kesin'], ['Yamaha MT-07, NC750X 2025', 'honda-nc750x-stator', 'kesin'], ['Yamaha MT-07 2020, NC750X', 'honda-nc750x-stator', 'yilYok'], ['Harley Fat Boy ve Rebel 500 2024', 'honda-rebel-gidon', 'kesin'], ['Harley Fat Boy ve CMX500 2024', 'honda-rebel-gidon', 'kesin'], ['Kawasaki Versys 1000 ve Tracer 9 GT Y-AMT 2025', 'yamaha-yamt-vites-mili', 'kesin'], ['Honda Africa Twin ve MT-09 Y-AMT 2025', 'yamaha-yamt-vites-mili', 'kesin'], ['BMW R 1250 RT ve R 18 2022', 'bmw-r18-geri-vites', 'kesin']]) assert.deepStrictEqual(k(m), [[id, n]], m);
+  assert.deepStrictEqual(k('Yamaha MT-07 ve Heritage Classic'), []);
+  assert.deepStrictEqual(k('Honda CB650R ve MT-07 2024'), []);
+  // Hesabım'daki marka her zaman önce gelir
+  assert.deepStrictEqual(k('Rebel 500', 'Harley-Davidson', '2024'), []);
+  // kendi motoru sayılan parça: harf+rakamlı ham sözcük, yıl olmayan 2–4 basamaklı sayı ya da haber verisinde geçmeyen sözcük
+  for (const m of ['KTM 1290 Super Duke R, 390 Duke 2022', 'KTM 1290 Super Duke R, 890 Duke 2022', 'KTM 1290 Super Duke R / 890 Adventure 2022', 'KTM 1290 Super Duke R + 690 SMC R 2021', 'KTM 1290 Super Duke R ve 390 Duke 2022']) assert.deepStrictEqual(k(m), [['ktm-direksiyon-amortisoru', 'yilYok']], m);
+  for (const m of ['KTM 1290 Super Duke R 2022, 390 Adventure', 'KTM 1290 Super Duke R 2022 / 790 Duke 2019']) assert.deepStrictEqual(k(m), [['ktm-direksiyon-amortisoru', 'kesin']], m);
+  assert.deepStrictEqual(k('Honda CB1000 Hornet 2025 / CBR 1000 RR-R'), [['honda-cb1000-hornet-yakit', 'kesin']]);
+  assert.deepStrictEqual(k('Honda CB1000 Hornet, CBR1000RR 2025'), [['honda-cb1000-hornet-yakit', 'yilYok']]);
+  assert.deepStrictEqual(k('Ducati Panigale V4, Monster SP 2025'), [['ducati-v4-arka-fren', 'yilYok']]);
+  assert.deepStrictEqual(k('Honda NC750X, MT-07 2020'), [['honda-nc750x-stator', 'yilYok']]);
+  assert.deepStrictEqual(k('Honda NC750X 2025, MT-07 2020'), [['honda-nc750x-stator', 'kesin']]);
+  // sürüm eki gibi parçalar yine soldakine katılır
+  for (const m of ['Ducati Panigale V4 / R 2025', 'Harley Street Glide, Ultra 2026', 'Harley Road Glide/3 2026', 'Yamaha MT-09 / SP 2025', 'KTM 1290 Super Duke R / GT 2022', 'Honda CB1000 / R 2025', 'Triumph Bonneville T120, Bobber 2023']) assert.deepStrictEqual(k(m), [], m);
+  assert.deepStrictEqual(k('Yamaha MT-09, Y-AMT 2025'), [['yamaha-yamt-vites-mili', 'kesin']]);
+  assert.deepStrictEqual(k('Honda CB1000 Hornet, SP 2025'), [['honda-cb1000-hornet-yakit', 'kesin']]);
+  // dolgu sözcükleri eşleşmeyi bozmaz ve gösterimde atılır
+  const p = (m, mk = '', y = '') => hbEsles(H, { marka: mk, model: m, yil: y }).map(x => x.p);
+  assert.deepStrictEqual(p('Eskiden Honda NC750X vardı, şimdi Yamaha MT-07'), ['Honda NC750X']);
+  assert.deepStrictEqual(p('önceden NC750X vardı, artık MT-07'), ['Honda NC750X']);
+  // "ikisi de 2025" ile kesinleşen motorun gösteriminde yıl görünür
+  assert.deepStrictEqual(hbEsles(H, { marka: '', model: 'Honda NC750X ve Yamaha MT-07 (ikisi de 2025 model)' }).map(x => [x.neden, x.p]), [['kesin', 'Honda NC750X (2025)']]);
+  // şasi numarası notu kutularda değil, en altta bir kez
+  assert.ok(!/şasi numaranla/.test(grab(SITE, 'hbWarn1')), 'kutuda şasi notu yok');
+  assert.match(grab(SITE, 'hbWarnNote'), /şasi numaranla/);
+  assert.match(grab(SITE, 'hbAcct'), /\+hbWarnNote\(AM\)/);
+  assert.match(grab(SITE, 'hbRender'), /\.join\(''\)\+hbWarnNote\(M\)/);
+  // hbBikeList uzun yazıyı sözcük sınırında keser
+  const L = hbBikeList({ marka: 'Honda', model: 'NC750X DCT Travel Edition ve Yamaha MT-07 Tracer', yil: '2025' }, '');
+  assert.strictEqual(L[0].model, 'NC750X DCT Travel Edition ve Yamaha');
+  assert.ok(L[0].model.length <= 40);
+  assert.strictEqual(hbBikeList(null, 'x'.repeat(100))[0].model.length, 80, 'boşluksuz yazı yine kesilir');
+});
+
 test('sayfa: zil, Haberler ve Hesabım aynı eşleştirmeyi kullanır; haber bildirimi #git/haber açar', () => {
   assert.match(SITE, /function hbMyBikes\(\)\{return \(typeof CL!=='undefined'&&CL\.uid\)\?hbBikeList\(/);
   assert.match(grab(SITE, 'nbItems'), /hbNb\(today\)/);
